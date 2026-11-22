@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Акт № {{ act.id }}</title>
+    <style>
+        body { font-family: "Times New Roman", serif; max-width: 750px; margin: 30px auto; line-height: 1.5; color: #000; }
+        .header { text-align: center; font-weight: bold; margin-bottom: 20px; font-size: 14px; }
+        .title { text-align: center; font-size: 16px; font-weight: bold; margin: 20px 0; }
+        .row-between { display: flex; justify-content: space-between; margin-bottom: 20px; }
+        .content { text-align: justify; margin-bottom: 30px; }
+        .signatures { margin-top: 50px; }
+        .sig-row { display: flex; justify-content: space-between; margin-bottom: 25px; }
+        .line { border-bottom: 1px solid #000; display: inline-block; min-width: 180px; text-align: center; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="no-print" style="margin-bottom: 20px; text-align: right;">
+        <button onclick="window.print()" style="padding: 8px 16px; cursor: pointer;">Распечатать бланк</button>
+    </div>
+
+    <div class="header">
+        Федеральное государственное бюджетное образовательное учреждение высшего образования<br>
+        «Казанский национальный исследовательский технологический университет» (ФГБОУ ВО «КНИТУ»)
+    </div>
+
+    <div class="title">АКТ № {{ act.id }}<br>о нарушении правил внутреннего распорядка в общежитии</div>
+
+    <div class="row-between">
+        <div>г. Казань</div>
+        <div>«{{ act.date|date:"d" }}» {{ act.date|date:"m.Y" }} г.</div>
+    </div>
+
+    <div class="content">
+        Мною, <u>{{ act.issued_by.get_role_display|default:"представителем студсовета" }} {{ act.issued_by.full_name|default:"________________" }}</u>,
+        составлен настоящий акт о нижеследующем:<br><br>
+        Выявлен факт нарушения правил внутреннего распорядка студентом
+        <strong>{{ act.student.user.full_name }}</strong>
+        (группа <u>{{ act.student.group_number|default:"______" }}</u>, комната № <u>{{ act.student.room.number|default:"___" }}</u>).<br><br>
+        <strong>Суть нарушения:</strong> {{ act.reason }}.<br>
+        {% if act.description %}<strong>Подробности:</strong> {{ act.description }}{% endif %}
+    </div>
+
+    <div class="signatures">
+        <div class="sig-row">
+            <div>Ознакомлен (студент):</div>
+            <div><span class="line">{{ act.student.user.full_name }}</span> / <span class="line" style="min-width: 100px;"></span></div>
+        </div>
+        <div class="sig-row">
+            <div>Акт составил:</div>
+            <div><span class="line">{{ act.issued_by.full_name|default:"" }}</span> / <span class="line" style="min-width: 100px;"></span></div>
+        </div>
+        <div class="sig-row">
+            <div>Свидетель / Староста:</div>
+            <div><span class="line"></span> / <span class="line" style="min-width: 100px;"></span></div>
+        </div>
+    </div>
+</body>
+</html>

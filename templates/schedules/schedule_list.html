@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}График дежурств{% endblock %}
+
+{% block content %}
+<style>
+    .duty-table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.85rem;
+    }
+    .duty-table th, .duty-table td {
+        border: 1px solid #000 !important;
+        text-align: center;
+        vertical-align: middle;
+        padding: 4px 2px;
+    }
+    .duty-table th.day-col {
+        background-color: #111 !important;
+        color: #fff !important;
+        min-width: 24px;
+    }
+    .duty-cell-active {
+        background-color: #000 !important;
+        color: #fff !important;
+        font-weight: bold;
+    }
+    .duty-cell-done {
+        background-color: #198754 !important;
+        color: #fff !important;
+        font-weight: bold;
+    }
+    .duty-clickable {
+        cursor: pointer;
+    }
+    .duty-clickable:hover {
+        outline: 2px solid #0d6efd;
+    }
+
+    @media print {
+        @page { size: landscape; margin: 10mm; }
+        nav, .no-print { display: none !important; }
+        body { background: #fff !important; }
+        .container { max-width: 100% !important; padding: 0 !important; }
+        .card { border: none !important; box-shadow: none !important; }
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .duty-cell-done {
+            background-color: #000 !important;
+        }
+    }
+</style>
+
+<!-- Панель управления (скрывается при печати) -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <h4 class="mb-0">График дежурств</h4>
+    <div class="d-flex gap-2">
+        <button onclick="window.print()" class="btn btn-outline-dark btn-sm">Печать (Ч/Б)</button>
+        {% if can_edit and selected_sector %}
+        <form method="post" class="m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="generate">
+            <input type="hidden" name="sector" value="{{ selected_sector.id }}">
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <button type="submit" class="btn btn-primary btn-sm">Сгенерировать график на месяц</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Фильтры (скрываются при печати) -->
+<form method="get" class="row g-2 mb-3 no-print">
+    <div class="col-md-4">
+        <select name="sector" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for sec in sectors %}
+                <option value="{{ sec.id }}" {% if selected_sector and selected_sector.id == sec.id %}selected{% endif %}>{{ sec.name }}</option>
+            {% empty %}
+                <option value="">Участки не созданы (добавьте в Админке)</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="month" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for m_num, m_name in months %}
+                <option value="{{ m_num }}" {% if month == m_num %}selected{% endif %}>{{ m_name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input type="number" name="year" value="{{ year }}" class="form-control form-control-sm" onchange="this.form.submit()">
+    </div>
+</form>
+
+{% if can_edit and selected_sector %}
+<p class="small text-muted mb-2 no-print">
+    Подсказка: клик по пустой ячейке — назначить комнату на этот день; клик по черной ячейке — отметить дежурство выполненным (станет зеленой).
+</p>
+<form method="post" id="cellForm" class="d-none">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="toggle_cell">
+    <input type="hidden" name="sector" value="{{ selected_sector.id }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="room_id" id="cellRoomId">
+    <input type="hidden" name="day" id="cellDay">
+</form>
+<script>
+    function toggleDutyCell(roomId, day) {
+        document.getElementById("cellRoomId").value = roomId;
+        document.getElementById("cellDay").value = day;
+        document.getElementById("cellForm").submit();
+    }
+</script>
+{% endif %}
+
+<!-- Печатная область: Матрица графика -->
+<div class="card shadow-sm p-3 bg-white">
+    <h5 class="text-center fw-bold mb-3">
+        ГРАФИК ДЕЖУРСТВ — {{ month_name }} {{ year }} {% if selected_sector %}({{ selected_sector.name }}){% endif %}
+    </h5>
+
+    <div class="table-responsive">
+        <table class="duty-table">
+            <thead>
+                <tr>
+                    <th style="width: 32px;">№</th>
+                    <th style="width: 75px;">Комната</th>
+                    {% for d in days %}
+                        <th class="day-col">{{ d }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in matrix_rows %}
+                <tr>
+                    <td>{{ row.index }}</td>
+                    <td class="fw-bold">{{ row.room.number }}</td>
+                    {% for cell in row.cells %}
+                        <td
+                            class="{% if cell.is_completed %}duty-cell-done{% elif cell.is_duty %}duty-cell-active{% endif %} {% if can_edit %}duty-clickable{% endif %}"
+                            {% if can_edit %}onclick="toggleDutyCell({{ row.room.id }}, {{ cell.day }})"{% endif %}
+                        >
+                            {% if cell.is_duty %}✓{% endif %}
+                        </td>
+                    {% endfor %}
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="33" class="text-muted py-4">
+                        В этом участке нет комнат. Добавьте их в Админке и нажмите «Сгенерировать график на месяц».
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-3 small">
+        <div class="fw-bold mb-1">ПРАВИЛА ДЕЖУРСТВА И ИНФОРМАЦИЯ</div>
+        <div>1. Дежурство проходит в 23:00–00:00 в умывальной комнате и на кухне.</div>
+        <div>2. В случае если вы не можете продежурить, необходимо найти замену и сообщить старосте.</div>
+        {% if selected_sector and selected_sector.elder %}
+            <div>3. Староста ({{ selected_sector.name }}): {{ selected_sector.elder.full_name }}</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

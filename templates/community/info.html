@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Информация и FAQ{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Важная информация об общежитии</h4>
+<div class="row g-3 mb-4">
+    {% for art in articles %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="card-title">{{ art.title }}</h6>
+                <p class="card-text small mb-0">{{ art.content|linebreaksbr }}</p>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+        <p class="text-muted">Статьи пока не добавлены (их можно добавить в Админке → Инфо об общежитии и FAQ).</p>
+    {% endfor %}
+</div>
+
+<h4 class="mb-3">Часто задаваемые вопросы (FAQ)</h4>
+<div class="accordion shadow-sm" id="faqAccordion">
+    {% for faq in faqs %}
+    <div class="accordion-item">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ faq.id }}">
+                {{ faq.title }}
+            </button>
+        </h2>
+        <div id="faq{{ faq.id }}" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+            <div class="accordion-body small">{{ faq.content|linebreaksbr }}</div>
+        </div>
+    </div>
+    {% empty %}
+        <div class="p-3 bg-white border rounded text-muted small">Вопросы FAQ пока не добавлены.</div>
+    {% endfor %}
+</div>
+{% endblock %}

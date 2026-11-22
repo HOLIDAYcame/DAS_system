@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Заявки на ремонт{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Форма подачи заявки -->
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Новая заявка</h5>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create">
+
+                    <div class="mb-3">
+                        <label class="form-label">Категория</label>
+                        <select name="category" class="form-select">
+                            {% for code, label in categories %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Комната</label>
+                        <select name="room" class="form-select">
+                            <option value="">— Выберите комнату —</option>
+                            {% for r in rooms %}
+                                <option value="{{ r.id }}" {% if user_room and user_room.id == r.id %}selected{% endif %}>
+                                    Комната {{ r.number }} ({{ r.floor }} эт.)
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Описание проблемы</label>
+                        <textarea name="description" class="form-control" rows="3" placeholder="Например: течет кран, не горит лампа..." required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Отправить заявку</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Список заявок -->
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">
+                    {% if can_manage %}Все заявки общежития{% else %}Мои заявки{% endif %}
+                </h5>
+
+                {% if requests %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Комната</th>
+                                <th>Категория и описание</th>
+                                <th>Статус</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in requests %}
+                            <tr>
+                                <td class="text-muted small">{{ item.id }}</td>
+                                <td>
+                                    <strong>{{ item.room.number|default:"—" }}</strong><br>
+                                    <span class="text-muted small">{{ item.author.full_name }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary mb-1">{{ item.get_category_display }}</span>
+                                    <div class="small">{{ item.description }}</div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">{{ item.created_at|date:"d.m.Y H:i" }}</div>
+                                </td>
+                                <td>
+                                    {% if can_manage %}
+                                    <form method="post" class="d-flex gap-1">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="request_id" value="{{ item.id }}">
+                                        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                                            {% for code, label in statuses %}
+                                                <option value="{{ code }}" {% if item.status == code %}selected{% endif %}>{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </form>
+                                    {% else %}
+                                        <span class="badge bg-info text-dark">{{ item.get_status_display }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                    <p class="text-muted mb-0">Заявок пока нет.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Явочный лист: {{ event.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0">Явочный лист: {{ event.title }}</h4>
+        <small class="text-muted">{{ event.date|date:"d.m.Y" }} · Баллы за явку: +{{ event.points }}</small>
+    </div>
+    <a href="{% url 'community_home' %}" class="btn btn-outline-secondary btn-sm">Назад</a>
+</div>
+
+<form method="post" class="card shadow-sm">
+    {% csrf_token %}
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="small text-muted">Отметьте присутствующих студентов галочками:</span>
+            <button type="submit" class="btn btn-success btn-sm">Сохранить явку</button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 40px;">Явка</th>
+                        <th>Комната</th>
+                        <th>ФИО</th>
+                        <th>Группа</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students %}
+                    <tr>
+                        <td>
+                            <input type="checkbox" name="students" value="{{ s.id }}" class="form-check-input" {% if s.id in attended_ids %}checked{% endif %}>
+                        </td>
+                        <td><strong>{{ s.room.number|default:"—" }}</strong></td>
+                        <td>{{ s.user.full_name }}</td>
+                        <td class="text-muted small">{{ s.group_number }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center text-muted py-3">В базе нет студентов.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</form>
+{% endblock %}

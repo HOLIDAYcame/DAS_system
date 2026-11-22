@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Мероприятия и новости{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Левая колонка: Мероприятия -->
+    <div class="col-md-6">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Мероприятия</h4>
+        </div>
+
+        {% if can_event %}
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h6 class="card-title">Создать мероприятие</h6>
+                <form method="post" class="row g-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_event">
+                    <div class="col-12">
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Название (напр. Квиз по мемам)" required>
+                    </div>
+                    <div class="col-md-5">
+                        <select name="category" class="form-select form-select-sm">
+                            {% for code, label in categories %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="date" name="date" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="number" name="points" value="5" class="form-control form-control-sm" placeholder="Баллы">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Добавить</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        {% for ev in events %}
+        <div class="card shadow-sm mb-2">
+            <div class="card-body py-2 px-3">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="badge bg-secondary">{{ ev.get_category_display }}</span>
+                        <span class="badge bg-success">+{{ ev.points }} б.</span>
+                        <h6 class="mt-1 mb-0">{{ ev.title }}</h6>
+                        <small class="text-muted">{{ ev.date|date:"d.m.Y" }} · Пришло: {{ ev.attendances.count }}</small>
+                    </div>
+                    {% if can_mark %}
+                    <a href="{% url 'event_attendance' ev.id %}" class="btn btn-outline-primary btn-sm">Явочный лист</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+            <p class="text-muted">Мероприятий пока нет.</p>
+        {% endfor %}
+    </div>
+
+    <!-- Правая колонка: Новости и посты -->
+    <div class="col-md-6">
+        <h4 class="mb-3">Новости общежития</h4>
+
+        {% if can_post %}
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h6 class="card-title">Новый пост (Медиа)</h6>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_post">
+                    <input type="text" name="title" class="form-control form-control-sm mb-2" placeholder="Заголовок поста" required>
+                    <textarea name="content" class="form-control form-control-sm mb-2" rows="2" placeholder="Текст объявления..." required></textarea>
+                    <button type="submit" class="btn btn-dark btn-sm w-100">Опубликовать</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        {% for post in posts %}
+        <div class="card shadow-sm mb-2">
+            <div class="card-body">
+                <h6 class="card-title mb-1">{{ post.title }}</h6>
+                <p class="card-text small mb-1">{{ post.content|linebreaksbr }}</p>
+                <small class="text-muted">{{ post.created_at|date:"d.m.Y H:i" }}</small>
+            </div>
+        </div>
+        {% empty %}
+            <p class="text-muted">Новостей пока нет.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

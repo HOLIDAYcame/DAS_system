@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}База студентов{% endblock %}
+
+{% block content %}
+<style>
+    @media print {
+        nav, .no-print { display: none !important; }
+        .container { max-width: 100% !important; }
+    }
+</style>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small no-print">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <h4 class="mb-0">База проживающих ({{ students|length }})</h4>
+    <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'import_students_excel' %}" enctype="multipart/form-data" class="d-flex gap-1 m-0">
+            {% csrf_token %}
+            <input type="file" name="excel_file" accept=".xlsx" class="form-control form-control-sm" style="max-width: 220px;" required>
+            <button type="submit" class="btn btn-primary btn-sm text-nowrap">Импорт Excel</button>
+        </form>
+        <form method="post" action="{% url 'import_sectors_excel' %}" enctype="multipart/form-data" class="d-flex gap-1 m-0">
+            {% csrf_token %}
+            <input type="file" name="sectors_file" accept=".xlsx" class="form-control form-control-sm" style="max-width: 200px;" required>
+            <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Импорт участков</button>
+        </form>
+        <button onclick="window.print()" class="btn btn-outline-secondary btn-sm">Печать</button>
+        <a href="{% url 'export_students_excel' %}" class="btn btn-success btn-sm">Скачать Excel (.xlsx)</a>
+    </div>
+</div>
+
+<form method="get" class="row g-2 mb-3 no-print">
+    <div class="col-md-4">
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по фамилии, комнате или группе...">
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary btn-sm">Найти</button>
+        {% if q %}<a href="{% url 'student_database' %}" class="btn btn-link btn-sm">Сбросить</a>{% endif %}
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>В папке</th>
+                    <th>ФИО</th>
+                    <th>Комн.</th>
+                    <th>Группа</th>
+                    <th>Основа</th>
+                    <th>086/у</th>
+                    <th>Флюра до</th>
+                    <th>Оплата</th>
+                    <th>Договор</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in students %}
+                <tr class="{% if s.has_debt_or_med_issue %}table-danger{% endif %}">
+                    <td>{{ s.id }}</td>
+                    <td>{% if s.in_folder %}да{% else %}нет{% endif %}</td>
+                    <td><strong>{{ s.user.full_name }}</strong></td>
+                    <td>{{ s.room.number|default:"—" }}</td>
+                    <td>{{ s.group_number }} ({{ s.course }} к.)</td>
+                    <td>{{ s.get_funding_type_display }}</td>
+                    <td>{{ s.med_086_date|date:"d.m.Y"|default:"—" }}</td>
+                    <td>{{ s.fluorography_until|date:"d.m.Y"|default:"—" }}</td>
+                    <td>{{ s.payment_amount }} ₽</td>
+                    <td>{{ s.contract_number|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="10" class="text-center text-muted py-3">Студентов пока нет. Добавьте их через Админку.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

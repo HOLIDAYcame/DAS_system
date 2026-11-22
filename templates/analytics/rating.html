@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Аттестация и рейтинг активности{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Аттестация (Рейтинг активности)</h4>
+        <small class="text-muted">Закрытый раздел студсовета и администрации</small>
+    </div>
+    <a href="{% url 'export_rating_excel' %}{% if selected_sector_id %}?sector={{ selected_sector_id }}{% endif %}" class="btn btn-success btn-sm">Скачать в Excel (.xlsx)</a>
+</div>
+
+<!-- Сводная статистика общежития -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+        <div class="card shadow-sm text-center p-2">
+            <div class="text-muted small">Студентов</div>
+            <div class="fs-4 fw-bold">{{ dorm_stats.total_students }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card shadow-sm text-center p-2">
+            <div class="text-muted small">Мероприятий</div>
+            <div class="fs-4 fw-bold text-primary">{{ dorm_stats.total_events }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card shadow-sm text-center p-2">
+            <div class="text-muted small">Сан. дней</div>
+            <div class="fs-4 fw-bold text-info">{{ dorm_stats.total_sanitary_days }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card shadow-sm text-center p-2">
+            <div class="text-muted small">Дежурств</div>
+            <div class="fs-4 fw-bold text-success">{{ dorm_stats.total_completed_duties }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card shadow-sm text-center p-2">
+            <div class="text-muted small">Актов</div>
+            <div class="fs-4 fw-bold text-danger">{{ dorm_stats.total_acts }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card shadow-sm text-center p-2">
+            <div class="text-muted small">Средний балл</div>
+            <div class="fs-4 fw-bold">{{ dorm_stats.avg_score }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Фильтр по участку -->
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <select name="sector" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Все участки общежития</option>
+            {% for sec in sectors %}
+                <option value="{{ sec.id }}" {% if selected_sector_id == sec.id %}selected{% endif %}>{{ sec.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</form>
+
+<!-- Таблица рейтинга -->
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>ФИО</th>
+                    <th>Комн.</th>
+                    <th>Дежурства</th>
+                    <th>Мероприятия</th>
+                    <th>Сан. дни</th>
+                    <th>Штрафы (Акты)</th>
+                    <th class="text-end">ИТОГ</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rating_rows %}
+                <tr>
+                    <td class="text-muted">{{ forloop.counter }}</td>
+                    <td>
+                        <strong>{{ row.student.user.full_name }}</strong>
+                        <div class="text-muted small">{{ row.student.group_number }}</div>
+                    </td>
+                    <td>{{ row.student.room.number|default:"—" }}</td>
+                    <td>{{ row.duties_cnt }} раз <span class="text-success small">(+{{ row.duties_pts }})</span></td>
+                    <td>{{ row.events_cnt }} раз <span class="text-primary small">(+{{ row.events_pts }})</span></td>
+                    <td>{{ row.sanitary_cnt }} раз <span class="text-info small">(+{{ row.sanitary_pts }})</span></td>
+                    <td>
+                        {% if row.acts_cnt > 0 %}
+                            <span class="badge bg-danger">{{ row.acts_cnt }} ({{ row.penalty_pts }})</span>
+                        {% else %}
+                            <span class="text-muted">0</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-bold fs-6">{{ row.total_score }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">Нет данных для расчета.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

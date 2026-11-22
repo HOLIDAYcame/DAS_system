@@ -1,0 +1,96 @@
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from accounts.models import Room
+from .models import RepairRequest
+from datetime import date
+from django.http import HttpResponseForbidden
+from accounts.models import Room, StudentProfile
+from .models import LinenRecord, RepairRequest
+
+
+def _can_manage_repairs(user):
+    return user.role in {"commandant", "manager"} or user.is_superuser
+
+
+@login_required
+def repair_list(request):
+    can_manage = _can_manage_repairs(request.user)
+    profile = getattr(request.user, "student_profile", None)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create":
+            category = request.POST.get("category", RepairRequest.Category.OTHER)
+            description = request.POST.get("description", "").strip()
+            room_id = request.POST.get("room")
+            room = Room.objects.filter(id=room_id).first() if room_id else (profile.room if profile else None)
+
+            if description:
+                RepairRequest.objects.create(
+                    author=request.user,
+                    room=room,
+                    category=category,
+                    description=description,
+                )
+            return redirect("repair_list")
+
+        if action == "update_status" and can_manage:
+            req_id = request.POST.get("request_id")
+            new_status = request.POST.get("status")
+            repair_req = get_object_or_404(RepairRequest, id=req_id)
+            if new_status in dict(RepairRequest.Status.choices):
+                repair_req.status = new_status
+                repair_req.save()
+            return redirect("repair_list")
+
+    if can_manage:
+        requests_qs = RepairRequest.objects.select_related("author", "room").all()
+    else:
+        requests_qs = RepairRequest.objects.select_related("room").filter(author=request.user)
+
+    return render(
+        request,
+        "maintenance/repair_list.html",
+        {
+            "requests": requests_qs,
+            "categories": RepairRequest.Category.choices,
+            "statuses": RepairRequest.Status.choices,
+            "rooms": Room.objects.all(),
+            "user_room": profile.room if profile else None,
+            "can_manage": can_manage,
+        },
+    )
+
+@login_required
+def linen_list(request):
+    if not _can_manage_repairs(request.user):
+        return HttpResponseForbidden("Доступ только для завхоза и коменданта.")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "issue":
+            student_id = request.POST.get("student_id")
+            sets_count = int(request.POST.get("sets_count") or 1)
+            student = StudentProfile.objects.filter(id=student_id).first()
+            if student:
+                LinenRecord.objects.create(
+                    student=student,
+                    sets_count=sets_count,
+                    issued_by=request.user,
+                )
+        elif action == "toggle_return":
+            record = get_object_or_404(LinenRecord, id=request.POST.get("record_id"))
+            record.is_returned = not record.is_returned
+            record.returned_date = date.today() if record.is_returned else None
+            record.save()
+        return redirect("linen_list")
+
+    records = LinenRecord.objects.select_related("student__user", "student__room").all()
+    students = StudentProfile.objects.select_related("user", "room").filter(is_evicted=False).order_by("room__number")
+
+    return render(
+        request,
+        "maintenance/linen_list.html",
+        {"records": records, "students": students},
+    )

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Журнал белья{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Выдать белье</h5>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="issue">
+                    <div class="mb-3">
+                        <label class="form-label small">Студент</label>
+                        <select name="student_id" class="form-select form-select-sm" required>
+                            <option value="">— Выберите студента —</option>
+                            {% for s in students %}
+                                <option value="{{ s.id }}">{{ s.user.full_name }} (комн. {{ s.room.number|default:"—" }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">Количество комплектов</label>
+                        <input type="number" name="sets_count" value="1" min="1" class="form-control form-control-sm">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Записать выдачу</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Журнал выдачи и сдачи белья</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Студент</th>
+                                <th>Комплектов</th>
+                                <th>Выдано</th>
+                                <th>Статус</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for rec in records %}
+                            <tr class="{% if rec.is_returned %}table-success{% endif %}">
+                                <td>
+                                    <strong>{{ rec.student.user.full_name }}</strong>
+                                    <div class="small text-muted">комн. {{ rec.student.room.number|default:"—" }}</div>
+                                </td>
+                                <td>{{ rec.sets_count }}</td>
+                                <td class="small">{{ rec.issued_date|date:"d.m.Y" }}</td>
+                                <td>
+                                    <form method="post" class="m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="toggle_return">
+                                        <input type="hidden" name="record_id" value="{{ rec.id }}">
+                                        <button type="submit" class="btn btn-sm {% if rec.is_returned %}btn-success{% else %}btn-outline-secondary{% endif %}">
+                                            {% if rec.is_returned %}Сдано ({{ rec.returned_date|date:"d.m.Y" }}){% else %}Отметить сдачу{% endif %}
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">Записей пока нет.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,351 @@
+from datetime import date
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, HttpResponseForbidden
+from django.shortcuts import render
+import openpyxl
+from .models import StudentProfile
+from django.shortcuts import get_object_or_404, redirect, render
+from .models import StudentProfile, ViolationAct
+from datetime import date, datetime
+from django.contrib import messages
+from .models import Room, StudentProfile, User, ViolationAct
+
+
+def _can_view_students_db(user):
+    return user.role in {"commandant", "chairman", "secretary"} or user.is_superuser
+
+
+@login_required
+def dashboard(request):
+    profile = getattr(request.user, "student_profile", None)
+    return render(
+        request,
+        "accounts/dashboard.html",
+        {
+            "profile": profile,
+            "can_view_db": _can_view_students_db(request.user),
+        },
+    )
+
+
+@login_required
+def student_database(request):
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ запрещен")
+
+    students = StudentProfile.objects.select_related("user", "room", "room__sector").filter(
+        is_evicted=False
+    )
+
+    # Поиск по ФИО, комнате или группе
+    q = request.GET.get("q", "").strip()
+    if q:
+        students = students.filter(user__last_name__icontains=q) | students.filter(
+            room__number__icontains=q
+        ) | students.filter(group_number__icontains=q)
+
+    today = date.today()
+    for s in students:
+        # Автоматическая проверка проблем (подсветка красным)
+        s.has_debt_or_med_issue = (
+            s.payment_amount <= 0
+            or not s.med_086_date
+            or not s.fluorography_until
+            or s.fluorography_until < today
+        )
+
+    return render(
+        request,
+        "accounts/student_database.html",
+        {"students": students, "q": q},
+    )
+
+
+@login_required
+def export_students_excel(request):
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ запрещен")
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "База студентов"
+
+    headers = [
+        "ID", "В папке", "ФИО", "Комната", "Институт", "Группа", "Курс",
+        "Основа", "Паспорт", "Регион", "Дата рождения", "Телефон",
+        "Заселение", "086/у", "Флюорография до", "Оплата", "СНИЛС",
+        "Дерматолог", "Договор",
+    ]
+    ws.append(headers)
+
+    students = StudentProfile.objects.select_related("user", "room").filter(is_evicted=False)
+    for s in students:
+        ws.append([
+            s.id,
+            "да" if s.in_folder else "нет",
+            s.user.full_name,
+            s.room.number if s.room else "",
+            s.institute,
+            s.group_number,
+            s.course,
+            s.get_funding_type_display(),
+            s.passport_number,
+            s.origin,
+            s.birth_date.strftime("%d.%m.%Y") if s.birth_date else "",
+            s.user.phone,
+            s.check_in_date.strftime("%d.%m.%Y") if s.check_in_date else "",
+            s.med_086_date.strftime("%d.%m.%Y") if s.med_086_date else "",
+            s.fluorography_until.strftime("%d.%m.%Y") if s.fluorography_until else "",
+            float(s.payment_amount),
+            s.snils,
+            "да" if s.has_dermatologist else "нет",
+            s.contract_number,
+        ])
+
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = 'attachment; filename="students_db.xlsx"'
+    wb.save(response)
+    return response
+
+@login_required
+def acts_list(request):
+    if request.user.role == "student" and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    if request.method == "POST":
+        student_id = request.POST.get("student_id")
+        reason = request.POST.get("reason", "").strip()
+        description = request.POST.get("description", "").strip()
+        student = StudentProfile.objects.filter(id=student_id).first()
+        if student and reason:
+            ViolationAct.objects.create(
+                student=student,
+                reason=reason,
+                description=description,
+                issued_by=request.user,
+            )
+        return redirect("acts_list")
+
+    acts = ViolationAct.objects.select_related("student__user", "student__room", "issued_by").all()
+    students = StudentProfile.objects.select_related("user", "room").filter(is_evicted=False).order_by("room__number")
+
+    return render(
+        request,
+        "accounts/acts_list.html",
+        {"acts": acts, "students": students},
+    )
+
+
+@login_required
+def act_print(request, act_id):
+    if request.user.role == "student" and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ запрещен.")
+
+    act = get_object_or_404(
+        ViolationAct.objects.select_related("student__user", "student__room", "issued_by"),
+        id=act_id,
+    )
+    return render(request, "accounts/act_print.html", {"act": act})
+
+def _parse_excel_date(val):
+    if isinstance(val, datetime):
+        return val.date()
+    if isinstance(val, date):
+        return val
+    if isinstance(val, str):
+        val = val.strip()
+        for fmt in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                return datetime.strptime(val, fmt).date()
+            except ValueError:
+                continue
+    return None
+
+
+def _parse_bool(val):
+    return str(val or "").strip().lower() in {"да", "yes", "true", "1", "+"}
+
+def _clean_room_number(val):
+    if val is None:
+        return ""
+    if isinstance(val, (int, float)):
+        return str(int(val))
+    s = str(val).strip()
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s
+
+
+@login_required
+def import_students_excel(request):
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ запрещен")
+
+    if request.method == "POST" and request.FILES.get("excel_file"):
+        excel_file = request.FILES["excel_file"]
+        wb = openpyxl.load_workbook(excel_file, data_only=True)
+        ws = wb.active
+
+        created_count = 0
+        updated_count = 0
+
+        for idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+            if not row or len(row) < 3 or not row[2]:
+                continue  # Пропускаем пустые строки без ФИО
+
+            fio = str(row[2]).strip()
+            parts = fio.split()
+            last_name = parts[0] if len(parts) > 0 else fio
+            first_name = parts[1] if len(parts) > 1 else ""
+            patronymic = parts[2] if len(parts) > 2 else ""
+
+            # Комната и этаж (по первой цифре номера комнаты)
+            room_val = _clean_room_number(row[3]) if len(row) > 3 else ""
+            room = None
+            if room_val:
+                floor = int(room_val[0]) if room_val[0].isdigit() else 1
+                room, _ = Room.objects.get_or_create(
+                    number=room_val, defaults={"floor": floor, "capacity": 3}
+                )
+
+            # Основа обучения
+            fund_raw = str(row[7] or "").strip().lower() if len(row) > 7 else ""
+            if "в/б" in fund_raw or "внеб" in fund_raw:
+                funding = StudentProfile.FundingType.CONTRACT
+            elif "г/л" in fund_raw or "линия" in fund_raw:
+                funding = StudentProfile.FundingType.STATE_LINE
+            elif "цел" in fund_raw:
+                funding = StudentProfile.FundingType.TARGET
+            else:
+                funding = StudentProfile.FundingType.BUDGET
+
+            # Курс и оплата
+            try:
+                course = int(row[6]) if len(row) > 6 and row[6] else 1
+            except (ValueError, TypeError):
+                course = 1
+
+            try:
+                payment = float(str(row[15]).replace(" ", "").replace(",", ".")) if len(row) > 15 and row[15] else 0
+            except (ValueError, TypeError):
+                payment = 0
+
+            # Создаем или находим пользователя
+            username = f"imp_{idx}_{room_val or '0'}"
+            user, u_created = User.objects.get_or_create(
+                username=username,
+                defaults={
+                    "last_name": last_name,
+                    "first_name": first_name,
+                    "patronymic": patronymic,
+                    "role": User.Role.STUDENT,
+                    "phone": str(row[11] or "").strip() if len(row) > 11 else "",
+                },
+            )
+            if u_created:
+                user.set_password("12345")
+                user.save()
+
+            profile_data = {
+                "in_folder": _parse_bool(row[1]) if len(row) > 1 else False,
+                "room": room,
+                "institute": str(row[4] or "").strip() if len(row) > 4 else "",
+                "group_number": str(row[5] or "").strip() if len(row) > 5 else "",
+                "course": course,
+                "funding_type": funding,
+                "passport_number": str(row[8] or "").strip() if len(row) > 8 else "",
+                "origin": str(row[9] or "").strip() if len(row) > 9 else "",
+                "birth_date": _parse_excel_date(row[10]) if len(row) > 10 else None,
+                "check_in_date": _parse_excel_date(row[12]) if len(row) > 12 else None,
+                "med_086_date": _parse_excel_date(row[13]) if len(row) > 13 else None,
+                "fluorography_until": _parse_excel_date(row[14]) if len(row) > 14 else None,
+                "payment_amount": payment,
+                "snils": str(row[17] or "").strip() if len(row) > 17 else "",
+                "has_dermatologist": _parse_bool(row[19]) if len(row) > 19 else False,
+                "contract_number": str(row[20] or "").strip() if len(row) > 20 else "",
+            }
+
+            profile, p_created = StudentProfile.objects.update_or_create(
+                user=user, defaults=profile_data
+            )
+            if p_created:
+                created_count += 1
+            else:
+                updated_count += 1
+
+            # Если в колонке АКТЫ (S / индекс 18) есть текст — создаем акт
+            act_text = str(row[18] or "").strip() if len(row) > 18 else ""
+            if act_text and act_text.lower() not in {"нет", "0", "-"}:
+                ViolationAct.objects.get_or_create(
+                    student=profile,
+                    reason=act_text[:250],
+                    defaults={"issued_by": request.user},
+                )
+
+        messages.success(
+            request, f"Импорт завершен: добавлено {created_count}, обновлено {updated_count} записей."
+        )
+
+    return redirect("student_database")
+
+@login_required
+def import_sectors_excel(request):
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ запрещен")
+
+    if request.method == "POST" and request.FILES.get("sectors_file"):
+        # 1. Сначала чистим существующие комнаты от хвоста ".0"
+        for bad_room in Room.objects.filter(number__endswith=".0"):
+            clean_num = bad_room.number[:-2]
+            good_room = Room.objects.filter(number=clean_num).first()
+            if good_room:
+                StudentProfile.objects.filter(room=bad_room).update(room=good_room)
+                bad_room.delete()
+            else:
+                bad_room.number = clean_num
+                bad_room.save()
+
+        # 2. Читаем все вкладки (кроме "ВСЕ") и привязываем комнаты к участкам
+        from .models import Sector
+        wb = openpyxl.load_workbook(request.FILES["sectors_file"], data_only=True)
+        sectors_count = 0
+        rooms_linked = 0
+
+        for sheet_name in wb.sheetnames:
+            name_clean = sheet_name.strip()
+            if name_clean.lower() in {"все", "итого", "сводка"}:
+                continue
+
+            sector, created = Sector.objects.get_or_create(name=name_clean)
+            if created:
+                sectors_count += 1
+
+            ws = wb[sheet_name]
+            seen_rooms = set()
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                if not row or len(row) < 3 or not row[2]:
+                    continue
+                room_num = _clean_room_number(row[2])
+                if not room_num or room_num in seen_rooms:
+                    continue
+                seen_rooms.add(room_num)
+
+                floor = int(room_num[0]) if room_num[0].isdigit() else 1
+                room, _ = Room.objects.get_or_create(
+                    number=room_num,
+                    defaults={"floor": floor, "sector": sector, "capacity": 3},
+                )
+                if room.sector_id != sector.id:
+                    room.sector = sector
+                    room.save()
+                rooms_linked += 1
+
+        messages.success(
+            request,
+            f"Участки обновлены! Новых участков: {sectors_count}, распределено комнат: {rooms_linked}.",
+        )
+
+    return redirect("student_database")

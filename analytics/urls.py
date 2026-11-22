@@ -1,0 +1,7 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("", views.rating_view, name="rating_view"),
+    path("export/", views.export_rating_excel, name="export_rating_excel"),
+]

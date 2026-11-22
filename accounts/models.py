@@ -1,0 +1,203 @@
+from django.db import models
+
+# Create your models here.
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+
+class User(AbstractUser):
+    class Role(models.TextChoices):
+        STUDENT = "student", "Студент"
+        COMMANDANT = "commandant", "Комендант"
+        CHAIRMAN = "chairman", "Председатель студсовета"
+        ELDER = "elder", "Староста"
+        SANITARY = "sanitary", "Сансектор"
+        CULTURAL = "cultural", "Культорг"
+        SPORT = "sport", "Спорторг"
+        MEDIA = "media", "Медийщик"
+        PROFORG = "proforg", "Профорг"
+        SECRETARY = "secretary", "Секретарь"
+        MANAGER = "manager", "Завхоз"
+
+    patronymic = models.CharField("Отчество", max_length=150, blank=True)
+    role = models.CharField(
+        "Роль",
+        max_length=20,
+        choices=Role.choices,
+        default=Role.STUDENT,
+    )
+    phone = models.CharField("Номер телефона", max_length=20, blank=True)
+    telegram_id = models.BigIntegerField(
+        "Telegram ID", null=True, blank=True, unique=True
+    )
+
+    class Meta:
+        verbose_name = "Пользователь"
+        verbose_name_plural = "Пользователи"
+
+    @property
+    def full_name(self):
+        parts = [self.last_name, self.first_name, self.patronymic]
+        return " ".join(p for p in parts if p) or self.username
+
+    @property
+    def is_student_council(self):
+        """Является ли пользователь членом студсовета."""
+        return self.role in {
+            self.Role.CHAIRMAN,
+            self.Role.ELDER,
+            self.Role.SANITARY,
+            self.Role.CULTURAL,
+            self.Role.SPORT,
+            self.Role.MEDIA,
+            self.Role.PROFORG,
+            self.Role.SECRETARY,
+        }
+
+    @property
+    def can_view_activity_score(self):
+        """Закрытый рейтинг активности видят все, кроме обычных студентов."""
+        return self.role != self.Role.STUDENT
+    
+    @property
+    def can_manage_schedules(self):
+        return self.role in {self.Role.ELDER, self.Role.SANITARY, self.Role.CHAIRMAN}
+    
+    def __str__(self):
+        return f"{self.full_name} ({self.get_role_display()})"
+
+
+class Sector(models.Model):
+    """Универсальная зона ответственности старосты (этаж, крыло, блок и т.д.)."""
+    name = models.CharField("Название участка", max_length=100, unique=True)
+    elder = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        limit_choices_to={"role": User.Role.ELDER},
+        related_name="managed_sectors",
+        verbose_name="Ответственный староста",
+    )
+
+    class Meta:
+        verbose_name = "Участок (зона старосты)"
+        verbose_name_plural = "Участки (зоны старост)"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Room(models.Model):
+    number = models.CharField("Номер комнаты", max_length=15, unique=True)
+    floor = models.PositiveSmallIntegerField("Этаж")
+    sector = models.ForeignKey(
+        Sector,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="rooms",
+        verbose_name="Участок",
+    )
+    capacity = models.PositiveSmallIntegerField("Вместимость (мест)", default=3)
+
+    class Meta:
+        verbose_name = "Комната"
+        verbose_name_plural = "Комнаты"
+        ordering = ["floor", "number"]
+
+    def __str__(self):
+        return f"Комната {self.number} ({self.floor} этаж)"
+
+
+class StudentProfile(models.Model):
+    """Карточка проживающего (есть у обычных студентов и у членов студсовета)."""
+    class FundingType(models.TextChoices):
+        BUDGET = "budget", "Госбюджет"
+        TARGET = "target", "Целевик"
+        CONTRACT = "contract", "Внебюджет"
+        STATE_LINE = "state_line", "Гослиния"
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="student_profile",
+        verbose_name="Пользователь",
+    )
+    room = models.ForeignKey(
+        Room,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="residents",
+        verbose_name="Комната",
+    )
+
+    # Учебные данные
+    institute = models.CharField("Институт", max_length=150, blank=True)
+    group_number = models.CharField("Номер группы", max_length=30, blank=True)
+    course = models.PositiveSmallIntegerField("Курс", default=1)
+    funding_type = models.CharField(
+        "Основа обучения",
+        max_length=20,
+        choices=FundingType.choices,
+        default=FundingType.BUDGET,
+    )
+
+    # Личные данные и документы
+    passport_number = models.CharField("Серия и номер паспорта", max_length=30, blank=True)
+    snils = models.CharField("СНИЛС", max_length=20, blank=True)
+    origin = models.CharField("Регион / страна", max_length=150, blank=True)
+    birth_date = models.DateField("Дата рождения", null=True, blank=True)
+    contract_number = models.CharField("Номер договора", max_length=50, blank=True)
+    check_in_date = models.DateField("Дата заселения", null=True, blank=True)
+    in_folder = models.BooleanField("Документы в папке", default=False)
+
+    # Медицина
+    med_086_date = models.DateField("Справка 086/у (от числа)", null=True, blank=True)
+    fluorography_until = models.DateField("Флюорография (до числа)", null=True, blank=True)
+    has_dermatologist = models.BooleanField("Справка от дерматолога", default=False)
+
+    # Финансы и статус
+    payment_amount = models.DecimalField(
+        "Оплачено (руб.)", max_digits=10, decimal_places=2, default=0
+    )
+    is_evicted = models.BooleanField("Выселен", default=False)
+
+    class Meta:
+        verbose_name = "Карточка студента"
+        verbose_name_plural = "Карточки студентов"
+
+    def __str__(self):
+        room_str = f"комн. {self.room.number}" if self.room else "без комнаты"
+        return f"#{self.id} {self.user.full_name} ({room_str})"
+
+
+class ViolationAct(models.Model):
+    """Акты о правонарушениях (мусор, шум и т.д.)."""
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="acts",
+        verbose_name="Студент",
+    )
+    date = models.DateField("Дата составления", auto_now_add=True)
+    reason = models.CharField("Причина (мусор, шум и т.д.)", max_length=255)
+    description = models.TextField("Подробности", blank=True)
+    issued_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_acts",
+        verbose_name="Кто составил",
+    )
+
+    class Meta:
+        verbose_name = "Акт о правонарушении"
+        verbose_name_plural = "Акты о правонарушениях"
+        ordering = ["-date"]
+
+    def __str__(self):
+        return f"Акт от {self.date} — {self.student.user.full_name} ({self.reason})"

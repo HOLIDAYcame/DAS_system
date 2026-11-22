@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Личный кабинет{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">{{ user.full_name }}</h5>
+        <p class="text-muted mb-2">{{ user.get_role_display }}</p>
+        <hr />
+        {% if profile %}
+        <p class="mb-1">
+          <strong>Комната:</strong> {{ profile.room|default:"Не назначена" }}
+        </p>
+        <p class="mb-1">
+          <strong>Группа:</strong> {{ profile.group_number|default:"—" }} ({{
+          profile.course }} курс)
+        </p>
+        <p class="mb-1">
+          <strong>Оплачено:</strong> {{ profile.payment_amount }} ₽
+        </p>
+        <p class="mb-0"><strong>Акты:</strong> {{ profile.acts.count }}</p>
+        {% else %}
+        <p class="text-muted small mb-0">
+          Учетная запись сотрудника / администратора.
+        </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title mb-3">Панель управления</h5>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="p-3 border rounded bg-body">
+              <h6>Заявки на ремонт</h6>
+              <p class="small text-muted mb-2">
+                Подача и отслеживание статуса заявок.
+              </p>
+              <a href="{% url 'repair_list' %}" class="btn btn-sm btn-primary">Открыть</a>
+            </div>
+          </div>
+
+          {% if user.can_manage_schedules %}
+          <div class="col-sm-6">
+            <div class="p-3 border rounded bg-body border-primary">
+              <h6>Управление графиками</h6>
+              <p class="small text-muted mb-2">
+                Автогенерация дежурств и проверок чистоты.
+              </p>
+              <span class="badge bg-primary">В разработке (Этап 3)</span>
+            </div>
+          </div>
+          {% endif %} {% if user.can_view_activity_score %}
+          <div class="col-sm-6">
+            <div class="p-3 border rounded bg-body border-warning">
+              <h6>Оценка активности (Закрыто)</h6>
+              <p class="small text-muted mb-2">
+                Внутренний рейтинг студентов для СС.
+              </p>
+              <span class="badge bg-warning text-dark">Доступ открыт</span>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

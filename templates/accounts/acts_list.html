@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Акты о нарушениях{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Оформить акт</h5>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small">Студент</label>
+                        <select name="student_id" class="form-select form-select-sm" required>
+                            <option value="">— Выберите студента —</option>
+                            {% for s in students %}
+                                <option value="{{ s.id }}">{{ s.user.full_name }} (комн. {{ s.room.number|default:"—" }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">Причина (кратко)</label>
+                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Например: шум после 23:00, мусор" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">Подробности нарушения</label>
+                        <textarea name="description" class="form-control form-control-sm" rows="3" placeholder="Время, место, свидетели..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-danger btn-sm w-100">Составить акт (-40 баллов)</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Журнал актов о правонарушениях</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Дата</th>
+                                <th>Студент</th>
+                                <th>Нарушение</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for act in acts %}
+                            <tr>
+                                <td class="small text-nowrap">{{ act.date|date:"d.m.Y" }}</td>
+                                <td>
+                                    <strong>{{ act.student.user.full_name }}</strong>
+                                    <div class="small text-muted">комн. {{ act.student.room.number|default:"—" }}</div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-danger">{{ act.reason }}</span>
+                                    <div class="small text-muted">{{ act.description }}</div>
+                                </td>
+                                <td class="text-end">
+                                    <a href="{% url 'act_print' act.id %}" target="_blank" class="btn btn-outline-secondary btn-sm">Печать</a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-3">Актов пока нет.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
