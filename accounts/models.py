@@ -201,3 +201,42 @@ class ViolationAct(models.Model):
 
     def __str__(self):
         return f"Акт от {self.date} — {self.student.user.full_name} ({self.reason})"
+
+class DormSettings(models.Model):
+    """Настройки брендинга общежития (White-label)."""
+    dorm_name = models.CharField("Название общежития", max_length=100, default="ДАС № 2")
+    university_name = models.CharField(
+        "Название вуза (для бланков)",
+        max_length=255,
+        default="ФГБОУ ВО «КНИТУ»",
+    )
+    primary_color = models.CharField(
+        "Основной акцентный цвет (HEX)",
+        max_length=7,
+        default="#dc3545",
+        help_text="Например: #dc3545 (красный для ДАС-2) или #0d6efd (синий для ДАС-1)",
+    )
+    navbar_color = models.CharField(
+        "Цвет верхней панели (HEX)",
+        max_length=7,
+        default="#212529",
+    )
+    logo_url = models.URLField(
+        "Ссылка на логотип / талисман",
+        blank=True,
+        help_text="Прямая ссылка на PNG/SVG логотипа (если пусто — используется стандартная иконка).",
+    )
+
+    class Meta:
+        verbose_name = "Настройки брендинга"
+        verbose_name_plural = "Настройки брендинга"
+
+    def __str__(self):
+        return f"Брендинг: {self.dorm_name}"
+
+    @classmethod
+    def get_solo(cls):
+        obj = cls.objects.first()
+        if obj is None:
+            obj = cls.objects.create()
+        return obj

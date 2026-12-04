@@ -1,7 +1,17 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import Room, Sector, StudentProfile, User, ViolationAct
+from django import forms
+from .models import DormSettings
 
+class DormSettingsForm(forms.ModelForm):
+    class Meta:
+        model = DormSettings
+        fields = "__all__"
+        widgets = {
+            "primary_color": forms.TextInput(attrs={"type": "color", "style": "width: 60px; height: 35px; padding: 2px;"}),
+            "navbar_color": forms.TextInput(attrs={"type": "color", "style": "width: 60px; height: 35px; padding: 2px;"}),
+        }
 
 class ViolationActInline(admin.TabularInline):
     model = ViolationAct
@@ -60,3 +70,12 @@ class ViolationActAdmin(admin.ModelAdmin):
     list_display = ("date", "student", "reason", "issued_by")
     list_filter = ("date",)
     search_fields = ("student__user__last_name", "reason")
+
+@admin.register(DormSettings)
+class DormSettingsAdmin(admin.ModelAdmin):
+    form = DormSettingsForm
+    list_display = ("dorm_name", "university_name", "primary_color", "navbar_color")
+
+    def has_add_permission(self, request):
+        # Не даем создать больше одной записи настроек
+        return not DormSettings.objects.exists()
