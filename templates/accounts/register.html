@@ -137,6 +137,16 @@
                             <label class="form-label small">Справка от дерматолога *</label>
                             <input type="file" name="doc_dermatologist" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small">Дата справки 086/у *</label>
+                                <input type="date" name="med_086_date" value="{{ post.med_086_date|default:'' }}" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Флюорография действительна до *</label>
+                                <input type="date" name="fluorography_until" value="{{ post.fluorography_until|default:'' }}" class="form-control form-control-sm" required>
+                            </div>
+                        </div>
                     </div>
 
                     <button type="submit" class="btn btn-primary w-100 fw-semibold">Отправить карточку на проверку</button>

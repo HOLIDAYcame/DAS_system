@@ -33,8 +33,10 @@ def student_database(request):
     if not _can_view_students_db(request.user):
         return HttpResponseForbidden("Доступ запрещен")
 
-    students = StudentProfile.objects.select_related("user", "room", "room__sector").filter(
-        is_evicted=False
+    
+    students = StudentProfile.objects.select_related("user", "room").filter(
+            is_evicted=False,
+            approval_status=StudentProfile.ApprovalStatus.APPROVED,
     )
 
     # Поиск по ФИО, комнате или группе
@@ -371,6 +373,8 @@ def register_student(request):
         marital_status = request.POST.get("marital_status", StudentProfile.MaritalStatus.SINGLE)
         group_number = request.POST.get("group_number", "").strip()
         birth_date = request.POST.get("birth_date") or None
+        med_086_date = request.POST.get("med_086_date") or None
+        fluorography_until = request.POST.get("fluorography_until") or None
         passport_number = request.POST.get("passport_number", "").strip()
         home_address = request.POST.get("home_address", "").strip()
         dorm_number = int(request.POST.get("dorm_number") or 2)
@@ -416,6 +420,9 @@ def register_student(request):
                 marital_status=marital_status,
                 group_number=group_number,
                 birth_date=birth_date,
+                med_086_date=med_086_date,
+                fluorography_until=fluorography_until,
+                has_dermatologist=True,  # т.к. скан справки прикреплен
                 check_in_date=date.today(),  # Автоматически сегодняшняя дата
                 passport_number=passport_number,
                 home_address=home_address,
@@ -447,25 +454,54 @@ def register_student(request):
 
 @login_required
 def pending_registrations(request):
-    """Панель проверки заявок на заселение для коменданта и студсовета."""
+    """Панель проверки и редактирования заявок на заселение перед добавлением в базу."""
     if request.user.role == "student" and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
     if request.method == "POST":
         profile_id = request.POST.get("profile_id")
         action = request.POST.get("action")
-        room_id = request.POST.get("room_id")
-
         profile = get_object_or_404(StudentProfile.objects.select_related("user"), id=profile_id)
 
         if action == "approve":
-            if room_id:
-                profile.room = Room.objects.filter(id=room_id).first()
+            # 1. Сохраняем возможные правки в User
+            u = profile.user
+            u.last_name = request.POST.get("last_name", u.last_name).strip()
+            u.first_name = request.POST.get("first_name", u.first_name).strip()
+            u.patronymic = request.POST.get("patronymic", u.patronymic).strip()
+            u.phone = request.POST.get("phone", u.phone).strip()
+            u.is_active = True
+            u.save()
+
+            # 2. Сохраняем правки и поля для базы в StudentProfile
+            room_id = request.POST.get("room_id")
+            profile.room = Room.objects.filter(id=room_id).first() if room_id else None
+            profile.group_number = request.POST.get("group_number", "").strip()
+            profile.institute = request.POST.get("institute", "").strip()
+            profile.course = int(request.POST.get("course") or 1)
+            profile.dorm_number = int(request.POST.get("dorm_number") or 2)
+            profile.marital_status = request.POST.get("marital_status", profile.marital_status)
+            profile.funding_type = request.POST.get("funding_type", profile.funding_type)
+            profile.birth_date = request.POST.get("birth_date") or None
+            profile.passport_number = request.POST.get("passport_number", "").strip()
+            profile.snils = request.POST.get("snils", "").strip()
+            profile.home_address = request.POST.get("home_address", "").strip()
+            profile.med_086_date = request.POST.get("med_086_date") or None
+            profile.fluorography_until = request.POST.get("fluorography_until") or None
+            profile.contract_number = request.POST.get("contract_number", "").strip()
+
+            try:
+                profile.payment_amount = float(str(request.POST.get("payment_amount") or 0).replace(",", "."))
+            except ValueError:
+                profile.payment_amount = 0
+
+            profile.has_dermatologist = request.POST.get("has_dermatologist") == "on"
+            profile.in_folder = request.POST.get("in_folder") == "on"
             profile.approval_status = StudentProfile.ApprovalStatus.APPROVED
             profile.save()
-            profile.user.is_active = True
-            profile.user.save()
-            messages.success(request, f"Студент {profile.user.full_name} одобрен и получил доступ к системе.")
+
+            messages.success(request, f"Студент {u.full_name} одобрен, добавлен в базу и получил доступ к системе.")
+
         elif action == "reject":
             profile.approval_status = StudentProfile.ApprovalStatus.REJECTED
             profile.save()
@@ -483,5 +519,10 @@ def pending_registrations(request):
     return render(
         request,
         "accounts/pending_registrations.html",
-        {"pending_list": pending, "rooms": rooms},
+        {
+            "pending_list": pending,
+            "rooms": rooms,
+            "marital_choices": StudentProfile.MaritalStatus.choices,
+            "funding_choices": StudentProfile.FundingType.choices,
+        },
     )

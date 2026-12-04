@@ -11,54 +11,162 @@
 {% endif %}
 
 {% for p in pending_list %}
-<div class="card shadow-sm mb-3">
+<form method="post" class="card shadow-sm mb-4">
+    {% csrf_token %}
+    <input type="hidden" name="profile_id" value="{{ p.id }}">
+
     <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
             <div>
                 <h5 class="mb-0 fw-bold">{{ p.user.full_name }}</h5>
                 <small class="text-body-secondary">
-                    Логин: <strong>{{ p.user.username }}</strong> · ДАС № {{ p.dorm_number }} · Вселение: {{ p.check_in_date|date:"d.m.Y" }}
+                    Логин: <strong>{{ p.user.username }}</strong> · Дата вселения: {{ p.check_in_date|date:"d.m.Y" }}
                 </small>
             </div>
-            <span class="badge bg-warning text-dark">На проверке</span>
+            <span class="badge bg-warning text-dark">На проверке (можно редактировать)</span>
         </div>
 
-        <div class="row g-2 small mb-3">
-            <div class="col-md-4"><strong>Группа / курс:</strong> {{ p.group_number }} ({{ p.course }} к.)</div>
-            <div class="col-md-4"><strong>Дата рождения:</strong> {{ p.birth_date|date:"d.m.Y"|default:"—" }}</div>
-            <div class="col-md-4"><strong>Семейное положение:</strong> {{ p.get_marital_status_display }}</div>
-            <div class="col-md-4"><strong>Телефон:</strong> {{ p.user.phone|default:"—" }}</div>
-            <div class="col-md-4"><strong>Паспорт:</strong> {{ p.passport_number|default:"—" }}</div>
-            <div class="col-md-4"><strong>Домашний адрес:</strong> {{ p.home_address|default:"—" }}</div>
-        </div>
-
+        <!-- Сканы документов -->
         <div class="mb-3">
-            <div class="small fw-semibold mb-1">Прикреплённые документы:</div>
+            <div class="small fw-semibold mb-1">Прикреплённые документы для сверки:</div>
             <div class="d-flex flex-wrap gap-2">
-                {% if p.doc_med_086 %}<a href="{{ p.doc_med_086.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">086/у</a>{% endif %}
-                {% if p.doc_payment_receipt %}<a href="{{ p.doc_payment_receipt.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Чек оплаты</a>{% endif %}
-                {% if p.doc_passport %}<a href="{{ p.doc_passport.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Паспорт</a>{% endif %}
-                {% if p.doc_fluorography %}<a href="{{ p.doc_fluorography.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Флюорография</a>{% endif %}
-                {% if p.doc_snils %}<a href="{{ p.doc_snils.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">СНИЛС</a>{% endif %}
-                {% if p.doc_dermatologist %}<a href="{{ p.doc_dermatologist.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Дерматолог</a>{% endif %}
+                {% if p.doc_med_086 %}<a href="{{ p.doc_med_086.url }}" target="_blank" class="btn btn-outline-primary btn-sm">086/у</a>{% endif %}
+                {% if p.doc_payment_receipt %}<a href="{{ p.doc_payment_receipt.url }}" target="_blank" class="btn btn-outline-primary btn-sm">Чек оплаты</a>{% endif %}
+                {% if p.doc_passport %}<a href="{{ p.doc_passport.url }}" target="_blank" class="btn btn-outline-primary btn-sm">Паспорт</a>{% endif %}
+                {% if p.doc_fluorography %}<a href="{{ p.doc_fluorography.url }}" target="_blank" class="btn btn-outline-primary btn-sm">Флюорография</a>{% endif %}
+                {% if p.doc_snils %}<a href="{{ p.doc_snils.url }}" target="_blank" class="btn btn-outline-primary btn-sm">СНИЛС</a>{% endif %}
+                {% if p.doc_dermatologist %}<a href="{{ p.doc_dermatologist.url }}" target="_blank" class="btn btn-outline-primary btn-sm">Дерматолог</a>{% endif %}
             </div>
         </div>
 
-        <form method="post" class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top">
-            {% csrf_token %}
-            <input type="hidden" name="profile_id" value="{{ p.id }}">
-            <label class="small mb-0">Назначить комнату:</label>
-            <select name="room_id" class="form-select form-select-sm" style="max-width: 160px;">
-                <option value="">— Без комнаты —</option>
-                {% for r in rooms %}
-                    <option value="{{ r.id }}" {% if p.room_id == r.id %}selected{% endif %}>Комн. {{ r.number }}</option>
-                {% endfor %}
-            </select>
-            <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">Одобрить и выдать доступ</button>
-            <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">Отклонить</button>
-        </form>
+        <!-- Редактируемые поля студента -->
+        <div class="row g-2 mb-2">
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Фамилия</label>
+                <input type="text" name="last_name" value="{{ p.user.last_name }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Имя</label>
+                <input type="text" name="first_name" value="{{ p.user.first_name }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Отчество</label>
+                <input type="text" name="patronymic" value="{{ p.user.patronymic }}" class="form-control form-control-sm">
+            </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Телефон</label>
+                <input type="text" name="phone" value="{{ p.user.phone }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Дата рождения</label>
+                <input type="date" name="birth_date" value="{{ p.birth_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Семейное положение</label>
+                <select name="marital_status" class="form-select form-select-sm">
+                    {% for code, label in marital_choices %}
+                        <option value="{{ code }}" {% if p.marital_status == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Паспорт</label>
+                <input type="text" name="passport_number" value="{{ p.passport_number }}" class="form-control form-control-sm">
+            </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+            <div class="col-md-6">
+                <label class="form-label small mb-0">Домашний адрес</label>
+                <input type="text" name="home_address" value="{{ p.home_address }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Дата справки 086/у</label>
+                <input type="date" name="med_086_date" value="{{ p.med_086_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Флюорография до</label>
+                <input type="date" name="fluorography_until" value="{{ p.fluorography_until|date:'Y-m-d' }}" class="form-control form-control-sm">
+            </div>
+        </div>
+
+        <!-- Поля для занесения в базу проживающих -->
+        <div class="row g-2 mb-2 pt-2 border-top">
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Комната</label>
+                <select name="room_id" class="form-select form-select-sm">
+                    <option value="">— Выбрать —</option>
+                    {% for r in rooms %}
+                        <option value="{{ r.id }}" {% if p.room_id == r.id %}selected{% endif %}>{{ r.number }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Группа</label>
+                <input type="text" name="group_number" value="{{ p.group_number }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Институт</label>
+                <input type="text" name="institute" value="{{ p.institute }}" placeholder="ИХНМ..." class="form-control form-control-sm">
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small mb-0">Курс</label>
+                <input type="number" name="course" value="{{ p.course }}" min="1" max="6" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small mb-0">ДАС</label>
+                <input type="number" name="dorm_number" value="{{ p.dorm_number }}" min="1" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Основа</label>
+                <select name="funding_type" class="form-select form-select-sm">
+                    {% for code, label in funding_choices %}
+                        <option value="{{ code }}" {% if p.funding_type == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">СНИЛС</label>
+                <input type="text" name="snils" value="{{ p.snils }}" placeholder="000-000-000 00" class="form-control form-control-sm">
+            </div>
+        </div>
+
+        <div class="row g-2 align-items-end mb-3">
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Оплата (₽)</label>
+                <input type="number" step="0.01" name="payment_amount" value="{{ p.payment_amount|default:0 }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Номер договора</label>
+                <input type="text" name="contract_number" value="{{ p.contract_number }}" placeholder="Напр. 740-с" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+                <div class="form-check form-check-inline small">
+                    <input class="form-check-input" type="checkbox" name="has_dermatologist" id="derm_{{ p.id }}" {% if p.has_dermatologist %}checked{% endif %}>
+                    <label class="form-check-label" for="derm_{{ p.id }}">Дерматолог есть</label>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check form-check-inline small">
+                    <input class="form-check-input" type="checkbox" name="in_folder" id="folder_{{ p.id }}" {% if p.in_folder %}checked{% endif %}>
+                    <label class="form-check-label" for="folder_{{ p.id }}">Дело в папке</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 pt-2 border-top">
+            <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                <i class="bi bi-check-lg me-1"></i>Одобрить и добавить в базу
+            </button>
+            <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">
+                Отклонить
+            </button>
+        </div>
     </div>
-</div>
+</form>
 {% empty %}
 <div class="card shadow-sm">
     <div class="card-body text-center text-body-secondary py-4">Новых заявок на заселение пока нет.</div>
