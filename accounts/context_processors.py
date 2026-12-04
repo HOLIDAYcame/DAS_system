@@ -9,6 +9,7 @@ def dorm_branding(request):
 
     unread_notifications = 0
     unread_messages = 0
+    pending_reg_count = 0
 
     if getattr(request, "user", None) and request.user.is_authenticated:
         try:
@@ -19,6 +20,11 @@ def dorm_branding(request):
             unread_messages = DirectMessage.objects.filter(
                 recipient=request.user, is_read=False
             ).count()
+            from .models import StudentProfile
+            if request.user.role != "student" or request.user.is_superuser:
+                pending_reg_count = StudentProfile.objects.filter(
+                    approval_status=StudentProfile.ApprovalStatus.PENDING
+                ).count()
         except Exception:
             pass
 
@@ -27,4 +33,5 @@ def dorm_branding(request):
         "unread_notifications_count": unread_notifications,
         "unread_messages_count": unread_messages,
         "total_unread_count": unread_notifications + unread_messages,
+        "pending_reg_count": pending_reg_count,
     }

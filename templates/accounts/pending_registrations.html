@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Заявки на заселение{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Заявки на заселение (на проверке: {{ pending_list|length }})</h4>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+{% for p in pending_list %}
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div>
+                <h5 class="mb-0 fw-bold">{{ p.user.full_name }}</h5>
+                <small class="text-body-secondary">
+                    Логин: <strong>{{ p.user.username }}</strong> · ДАС № {{ p.dorm_number }} · Вселение: {{ p.check_in_date|date:"d.m.Y" }}
+                </small>
+            </div>
+            <span class="badge bg-warning text-dark">На проверке</span>
+        </div>
+
+        <div class="row g-2 small mb-3">
+            <div class="col-md-4"><strong>Группа / курс:</strong> {{ p.group_number }} ({{ p.course }} к.)</div>
+            <div class="col-md-4"><strong>Дата рождения:</strong> {{ p.birth_date|date:"d.m.Y"|default:"—" }}</div>
+            <div class="col-md-4"><strong>Семейное положение:</strong> {{ p.get_marital_status_display }}</div>
+            <div class="col-md-4"><strong>Телефон:</strong> {{ p.user.phone|default:"—" }}</div>
+            <div class="col-md-4"><strong>Паспорт:</strong> {{ p.passport_number|default:"—" }}</div>
+            <div class="col-md-4"><strong>Домашний адрес:</strong> {{ p.home_address|default:"—" }}</div>
+        </div>
+
+        <div class="mb-3">
+            <div class="small fw-semibold mb-1">Прикреплённые документы:</div>
+            <div class="d-flex flex-wrap gap-2">
+                {% if p.doc_med_086 %}<a href="{{ p.doc_med_086.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">086/у</a>{% endif %}
+                {% if p.doc_payment_receipt %}<a href="{{ p.doc_payment_receipt.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Чек оплаты</a>{% endif %}
+                {% if p.doc_passport %}<a href="{{ p.doc_passport.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Паспорт</a>{% endif %}
+                {% if p.doc_fluorography %}<a href="{{ p.doc_fluorography.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Флюорография</a>{% endif %}
+                {% if p.doc_snils %}<a href="{{ p.doc_snils.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">СНИЛС</a>{% endif %}
+                {% if p.doc_dermatologist %}<a href="{{ p.doc_dermatologist.url }}" target="_blank" class="btn btn-outline-secondary btn-sm">Дерматолог</a>{% endif %}
+            </div>
+        </div>
+
+        <form method="post" class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top">
+            {% csrf_token %}
+            <input type="hidden" name="profile_id" value="{{ p.id }}">
+            <label class="small mb-0">Назначить комнату:</label>
+            <select name="room_id" class="form-select form-select-sm" style="max-width: 160px;">
+                <option value="">— Без комнаты —</option>
+                {% for r in rooms %}
+                    <option value="{{ r.id }}" {% if p.room_id == r.id %}selected{% endif %}>Комн. {{ r.number }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">Одобрить и выдать доступ</button>
+            <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">Отклонить</button>
+        </form>
+    </div>
+</div>
+{% empty %}
+<div class="card shadow-sm">
+    <div class="card-body text-center text-body-secondary py-4">Новых заявок на заселение пока нет.</div>
+</div>
+{% endfor %}
+{% endblock %}

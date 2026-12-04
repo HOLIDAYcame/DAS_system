@@ -16,4 +16,6 @@ urlpatterns = [
     path("acts/<int:act_id>/print/", views.act_print, name="act_print"),
     path("students/import/", views.import_students_excel, name="import_students_excel"),
     path("students/import-sectors/", views.import_sectors_excel, name="import_sectors_excel"),
+    path("register/", views.register_student, name="register_student"),
+    path("registrations/", views.pending_registrations, name="pending_registrations"),
 ]

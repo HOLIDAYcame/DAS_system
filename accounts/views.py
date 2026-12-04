@@ -349,3 +349,139 @@ def import_sectors_excel(request):
         )
 
     return redirect("student_database")
+
+def register_student(request):
+    """Публичная регистрация студента при заселении (с отправкой на проверку)."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    rooms = Room.objects.all().order_by("number")
+    error = None
+
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        password2 = request.POST.get("password2", "")
+
+        last_name = request.POST.get("last_name", "").strip()
+        first_name = request.POST.get("first_name", "").strip()
+        patronymic = request.POST.get("patronymic", "").strip()
+        phone = request.POST.get("phone", "").strip()
+
+        marital_status = request.POST.get("marital_status", StudentProfile.MaritalStatus.SINGLE)
+        group_number = request.POST.get("group_number", "").strip()
+        birth_date = request.POST.get("birth_date") or None
+        passport_number = request.POST.get("passport_number", "").strip()
+        home_address = request.POST.get("home_address", "").strip()
+        dorm_number = int(request.POST.get("dorm_number") or 2)
+        course = int(request.POST.get("course") or 1)
+        room_id = request.POST.get("room_id") or None
+
+        required_files = [
+            "doc_med_086",
+            "doc_payment_receipt",
+            "doc_passport",
+            "doc_fluorography",
+            "doc_snils",
+            "doc_dermatologist",
+        ]
+
+        if not username or not password:
+            error = "Укажите логин и пароль."
+        elif password != password2:
+            error = "Пароли не совпадают."
+        elif len(password) < 5:
+            error = "Пароль должен быть не короче 5 символов."
+        elif User.objects.filter(username=username).exists():
+            error = "Пользователь с таким логином уже существует."
+        elif not all(request.FILES.get(f) for f in required_files):
+            error = "Необходимо прикрепить все 6 обязательных документов."
+        else:
+            user = User.objects.create_user(
+                username=username,
+                password=password,
+                last_name=last_name,
+                first_name=first_name,
+                patronymic=patronymic,
+                phone=phone,
+                role=User.Role.STUDENT,
+                is_active=False,  # Доступ закрыт до одобрения
+            )
+
+            room = Room.objects.filter(id=room_id).first() if room_id else None
+
+            StudentProfile.objects.create(
+                user=user,
+                room=room,
+                marital_status=marital_status,
+                group_number=group_number,
+                birth_date=birth_date,
+                check_in_date=date.today(),  # Автоматически сегодняшняя дата
+                passport_number=passport_number,
+                home_address=home_address,
+                dorm_number=dorm_number,
+                course=course,
+                doc_med_086=request.FILES["doc_med_086"],
+                doc_payment_receipt=request.FILES["doc_payment_receipt"],
+                doc_passport=request.FILES["doc_passport"],
+                doc_fluorography=request.FILES["doc_fluorography"],
+                doc_snils=request.FILES["doc_snils"],
+                doc_dermatologist=request.FILES["doc_dermatologist"],
+                approval_status=StudentProfile.ApprovalStatus.PENDING,
+            )
+
+            return render(request, "accounts/register_done.html", {"full_name": user.full_name})
+
+    return render(
+        request,
+        "accounts/register.html",
+        {
+            "rooms": rooms,
+            "marital_choices": StudentProfile.MaritalStatus.choices,
+            "error": error,
+            "today": date.today(),
+            "post": request.POST,
+        },
+    )
+
+
+@login_required
+def pending_registrations(request):
+    """Панель проверки заявок на заселение для коменданта и студсовета."""
+    if request.user.role == "student" and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    if request.method == "POST":
+        profile_id = request.POST.get("profile_id")
+        action = request.POST.get("action")
+        room_id = request.POST.get("room_id")
+
+        profile = get_object_or_404(StudentProfile.objects.select_related("user"), id=profile_id)
+
+        if action == "approve":
+            if room_id:
+                profile.room = Room.objects.filter(id=room_id).first()
+            profile.approval_status = StudentProfile.ApprovalStatus.APPROVED
+            profile.save()
+            profile.user.is_active = True
+            profile.user.save()
+            messages.success(request, f"Студент {profile.user.full_name} одобрен и получил доступ к системе.")
+        elif action == "reject":
+            profile.approval_status = StudentProfile.ApprovalStatus.REJECTED
+            profile.save()
+            profile.user.is_active = False
+            profile.user.save()
+            messages.warning(request, f"Заявка студента {profile.user.full_name} отклонена.")
+
+        return redirect("pending_registrations")
+
+    pending = StudentProfile.objects.select_related("user", "room").filter(
+        approval_status=StudentProfile.ApprovalStatus.PENDING
+    ).order_by("-id")
+    rooms = Room.objects.all().order_by("number")
+
+    return render(
+        request,
+        "accounts/pending_registrations.html",
+        {"pending_list": pending, "rooms": rooms},
+    )

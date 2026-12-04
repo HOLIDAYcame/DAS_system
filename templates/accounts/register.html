@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Регистрация при заселении{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-lg-8">
+        <div class="card shadow border-0 rounded-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h4 class="fw-bold mb-0">Регистрация при заселении</h4>
+                        <small class="text-body-secondary">После проверки данных студсоветом вам откроется доступ к системе</small>
+                    </div>
+                    <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-sm">Назад ко входу</a>
+                </div>
+
+                {% if error %}
+                    <div class="alert alert-danger py-2 small">{{ error }}</div>
+                {% endif %}
+
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <h6 class="text-primary fw-bold mt-3 mb-2">1. Данные для входа</h6>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small">Логин *</label>
+                            <input type="text" name="username" value="{{ post.username|default:'' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Пароль *</label>
+                            <input type="password" name="password" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Подтверждение пароля *</label>
+                            <input type="password" name="password2" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+
+                    <h6 class="text-primary fw-bold mt-3 mb-2">2. Личная карточка</h6>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small">Фамилия *</label>
+                            <input type="text" name="last_name" value="{{ post.last_name|default:'' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Имя *</label>
+                            <input type="text" name="first_name" value="{{ post.first_name|default:'' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Отчество</label>
+                            <input type="text" name="patronymic" value="{{ post.patronymic|default:'' }}" class="form-control form-control-sm">
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small">Семейное положение *</label>
+                            <select name="marital_status" class="form-select form-select-sm">
+                                {% for code, label in marital_choices %}
+                                    <option value="{{ code }}" {% if post.marital_status == code %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Дата рождения *</label>
+                            <input type="date" name="birth_date" value="{{ post.birth_date|default:'' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Телефон *</label>
+                            <input type="text" name="phone" value="{{ post.phone|default:'' }}" placeholder="+7..." class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small">Номер учебной группы *</label>
+                            <input type="text" name="group_number" value="{{ post.group_number|default:'' }}" placeholder="Напр. 261-021" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Курс *</label>
+                            <input type="number" name="course" value="{{ post.course|default:1 }}" min="1" max="6" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Номер ДАС *</label>
+                            <input type="number" name="dorm_number" value="{{ post.dorm_number|default:2 }}" min="1" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Дата вселения</label>
+                            <input type="text" value="{{ today|date:'d.m.Y' }}" class="form-control form-control-sm" disabled>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small">Серия и номер паспорта *</label>
+                            <input type="text" name="passport_number" value="{{ post.passport_number|default:'' }}" placeholder="0000 000000" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small">Домашний адрес *</label>
+                            <input type="text" name="home_address" value="{{ post.home_address|default:'' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Комната (необязательно)</label>
+                            <select name="room_id" class="form-select form-select-sm">
+                                <option value="">Назначит студсовет</option>
+                                {% for r in rooms %}
+                                    <option value="{{ r.id }}">{{ r.number }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <h6 class="text-primary fw-bold mt-3 mb-2">3. Документы (фото или PDF)</h6>
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small">Справка 086/у *</label>
+                            <input type="file" name="doc_med_086" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Чек об оплате *</label>
+                            <input type="file" name="doc_payment_receipt" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Ксерокопия паспорта *</label>
+                            <input type="file" name="doc_passport" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Флюорография *</label>
+                            <input type="file" name="doc_fluorography" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">СНИЛС *</label>
+                            <input type="file" name="doc_snils" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Справка от дерматолога *</label>
+                            <input type="file" name="doc_dermatologist" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">Отправить карточку на проверку</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

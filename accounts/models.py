@@ -119,6 +119,39 @@ class StudentProfile(models.Model):
         CONTRACT = "contract", "Внебюджет"
         STATE_LINE = "state_line", "Гослиния"
 
+    class MaritalStatus(models.TextChoices):
+        SINGLE = "single", "Холост / не замужем"
+        MARRIED = "married", "Женат / замужем"
+
+    class ApprovalStatus(models.TextChoices):
+        PENDING = "pending", "На проверке"
+        APPROVED = "approved", "Одобрено"
+        REJECTED = "rejected", "Отклонено"
+
+    marital_status = models.CharField(
+        "Семейное положение",
+        max_length=15,
+        choices=MaritalStatus.choices,
+        default=MaritalStatus.SINGLE,
+    )
+    home_address = models.CharField("Домашний адрес", max_length=255, blank=True)
+    dorm_number = models.PositiveSmallIntegerField("Номер ДАС", default=2)
+
+    # Сканы документов при заселении
+    doc_med_086 = models.FileField("Справка 086/у", upload_to="student_docs/086/", blank=True, null=True)
+    doc_payment_receipt = models.FileField("Чек об оплате", upload_to="student_docs/payment/", blank=True, null=True)
+    doc_passport = models.FileField("Ксерокопия паспорта", upload_to="student_docs/passport/", blank=True, null=True)
+    doc_fluorography = models.FileField("Флюорография", upload_to="student_docs/fluro/", blank=True, null=True)
+    doc_snils = models.FileField("СНИЛС", upload_to="student_docs/snils/", blank=True, null=True)
+    doc_dermatologist = models.FileField("Справка от дерматолога", upload_to="student_docs/derma/", blank=True, null=True)
+
+    approval_status = models.CharField(
+        "Статус проверки",
+        max_length=15,
+        choices=ApprovalStatus.choices,
+        default=ApprovalStatus.APPROVED,
+    )
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
