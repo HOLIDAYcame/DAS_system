@@ -136,3 +136,71 @@ class InfoArticle(models.Model):
 
     def __str__(self):
         return self.title
+
+class Notification(models.Model):
+    """Официальные уведомления и рассылки от студсовета / администрации."""
+    class Category(models.TextChoices):
+        INFO = "info", "Информация"
+        EVENT = "event", "Мероприятие"
+        SUMMON = "summon", "Вызов в студсовет"
+        WARNING = "warning", "Важно / Предупреждение"
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        verbose_name="Получатель",
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_notifications",
+        verbose_name="Отправитель",
+    )
+    category = models.CharField(
+        "Тип",
+        max_length=20,
+        choices=Category.choices,
+        default=Category.INFO,
+    )
+    title = models.CharField("Заголовок", max_length=200)
+    message = models.TextField("Текст уведомления")
+    is_read = models.BooleanField("Прочитано", default=False)
+    created_at = models.DateTimeField("Отправлено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Уведомление"
+        verbose_name_plural = "Уведомления и рассылки"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} → {self.recipient.full_name}"
+
+
+class DirectMessage(models.Model):
+    """Личные сообщения между пользователями."""
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_messages",
+        verbose_name="Отправитель",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="received_messages",
+        verbose_name="Получатель",
+    )
+    text = models.TextField("Сообщение")
+    is_read = models.BooleanField("Прочитано", default=False)
+    created_at = models.DateTimeField("Время", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Личное сообщение"
+        verbose_name_plural = "Личные сообщения"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.sender.full_name} → {self.recipient.full_name}"

@@ -100,6 +100,14 @@
                 <li class="nav-item"><a class="nav-link" href="{% url 'schedule_list' %}">Графики</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'sanitary_log' %}">Сан. обходы</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'community_home' %}">Мероприятия</a></li>
+                <li class="nav-item">
+                <a class="nav-link d-flex align-items-center gap-1" href="{% url 'messages_hub' %}">
+                    Сообщения
+                    {% if total_unread_count %}
+                        <span class="badge rounded-pill bg-danger">{{ total_unread_count }}</span>
+                    {% endif %}
+                </a>
+                </li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'info_page' %}">Инфо / FAQ</a></li>
                 {% if user.role == 'proforg' or user.role == 'chairman' or user.role == 'commandant' or user.is_superuser %}
                 <li class="nav-item"><a class="nav-link text-warning" href="{% url 'budget_list' %}">Сметы</a></li>

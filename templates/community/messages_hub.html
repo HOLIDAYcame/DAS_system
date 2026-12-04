@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Сообщения и уведомления{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <ul class="nav nav-pills">
+        <li class="nav-item">
+            <a class="nav-link active" href="{% url 'messages_hub' %}">
+                Уведомления {% if unread_notifications_count %}<span class="badge bg-danger ms-1">{{ unread_notifications_count }}</span>{% endif %}
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'direct_messages' %}">
+                Личные сообщения {% if unread_messages_count %}<span class="badge bg-danger ms-1">{{ unread_messages_count }}</span>{% endif %}
+            </a>
+        </li>
+    </ul>
+
+    {% if unread_notifications_count %}
+    <form method="post" class="m-0">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="mark_all_read">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Прочитать все</button>
+    </form>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    {% if can_broadcast %}
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-2">Сделать рассылку</h5>
+                <div class="d-flex flex-wrap gap-1 mb-3">
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="fillTemplate('summon', 'Вызов в студсовет', 'Просим явиться на заседание студсовета сегодня в 19:00.')">Вызов в студсовет</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="fillTemplate('event', 'Анонс мероприятия', 'Приглашаем на мероприятие общежития! За участие начисляются баллы в аттестацию.')">Мероприятие</button>
+                    <button type="button" class="btn btn-outline-warning btn-sm" onclick="fillTemplate('warning', 'Санитарный день', 'Напоминаем: завтра пройдет обход комнат сансектором. Просьба навести порядок.')">Сан. день</button>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="broadcast">
+
+                    <div class="mb-2">
+                        <label class="form-label small">Кому отправить</label>
+                        <select name="target" id="targetSelect" class="form-select form-select-sm" onchange="toggleTargetFields()">
+                            <option value="all">Всему общежитию</option>
+                            <option value="sector">Выбранному участку (крылу)</option>
+                            <option value="user">Конкретному пользователю</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2 d-none" id="sectorBox">
+                        <label class="form-label small">Участок</label>
+                        <select name="sector_id" class="form-select form-select-sm">
+                            {% for sec in sectors %}
+                                <option value="{{ sec.id }}">{{ sec.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-2 d-none" id="userBox">
+                        <label class="form-label small">Получатель</label>
+                        <select name="user_id" class="form-select form-select-sm">
+                            {% for u in all_users %}
+                                <option value="{{ u.id }}">{{ u.full_name }} ({{ u.get_role_display }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small">Тип уведомления</label>
+                        <select name="category" id="catSelect" class="form-select form-select-sm">
+                            {% for code, label in categories %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small">Заголовок</label>
+                        <input type="text" name="title" id="titleInput" class="form-control form-control-sm" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Текст</label>
+                        <textarea name="message" id="msgInput" class="form-control form-control-sm" rows="3" required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Отправить рассылку</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{% if can_broadcast %}col-md-7{% else %}col-12{% endif %}">
+        <h5 class="mb-3">Входящие уведомления</h5>
+        {% for n in notifications %}
+        <div class="card shadow-sm mb-2 {% if not n.is_read %}border-primary{% endif %}">
+            <div class="card-body py-2 px-3">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <span class="badge {% if n.category == 'summon' %}bg-danger{% elif n.category == 'warning' %}bg-warning text-dark{% elif n.category == 'event' %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ n.get_category_display }}
+                        </span>
+                        {% if not n.is_read %}<span class="badge bg-primary">Новое</span>{% endif %}
+                        <h6 class="mt-1 mb-1">{{ n.title }}</h6>
+                        <p class="small mb-1">{{ n.message|linebreaksbr }}</p>
+                        <small class="text-body-secondary">
+                            От: {{ n.sender.full_name|default:"Система" }} · {{ n.created_at|date:"d.m.Y H:i" }}
+                        </small>
+                    </div>
+                    {% if not n.is_read %}
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="mark_read">
+                        <input type="hidden" name="notif_id" value="{{ n.id }}">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Ок</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="card shadow-sm">
+            <div class="card-body text-center text-body-secondary py-4">Уведомлений пока нет.</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    function toggleTargetFields() {
+        const val = document.getElementById("targetSelect").value;
+        document.getElementById("sectorBox").classList.toggle("d-none", val !== "sector");
+        document.getElementById("userBox").classList.toggle("d-none", val !== "user");
+    }
+    function fillTemplate(cat, title, text) {
+        document.getElementById("catSelect").value = cat;
+        document.getElementById("titleInput").value = title;
+        document.getElementById("msgInput").value = text;
+        if (cat === "summon") {
+            document.getElementById("targetSelect").value = "user";
+            toggleTargetFields();
+        }
+    }
+</script>
+{% endblock %}

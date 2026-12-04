@@ -1,10 +1,10 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q, Sum
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
-from accounts.models import StudentProfile
-from .models import Event, EventAttendance, InfoArticle, NewsPost
-from django.db.models import Sum
-from .models import BudgetItem, Event, EventAttendance, InfoArticle, NewsPost
+from accounts.models import Sector, StudentProfile, User
+from .models import BudgetItem, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification
 
 
 def _can_create_event(user):
@@ -162,5 +162,140 @@ def budget_list(request):
             "items": items,
             "statuses": BudgetItem.Status.choices,
             "total_sum": total_sum,
+        },
+    )
+
+def _can_broadcast(user):
+    return user.role != "student" or user.is_superuser
+
+
+@login_required
+def messages_hub(request):
+    can_broadcast = _can_broadcast(request.user)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "mark_all_read":
+            Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+            return redirect("messages_hub")
+
+        if action == "mark_read":
+            notif_id = request.POST.get("notif_id")
+            Notification.objects.filter(id=notif_id, recipient=request.user).update(is_read=True)
+            return redirect("messages_hub")
+
+        if action == "broadcast" and can_broadcast:
+            target = request.POST.get("target")
+            category = request.POST.get("category", Notification.Category.INFO)
+            title = request.POST.get("title", "").strip()
+            text = request.POST.get("message", "").strip()
+
+            if title and text:
+                recipients = User.objects.none()
+                if target == "all":
+                    recipients = User.objects.filter(is_active=True).exclude(id=request.user.id)
+                elif target == "sector":
+                    sector_id = request.POST.get("sector_id")
+                    if sector_id:
+                        recipients = User.objects.filter(
+                            student_profile__room__sector_id=sector_id,
+                            student_profile__is_evicted=False,
+                        ).distinct()
+                elif target == "user":
+                    user_id = request.POST.get("user_id")
+                    if user_id:
+                        recipients = User.objects.filter(id=user_id)
+
+                notifs = [
+                    Notification(
+                        recipient=u,
+                        sender=request.user,
+                        category=category,
+                        title=title,
+                        message=text,
+                    )
+                    for u in recipients
+                ]
+                Notification.objects.bulk_create(notifs)
+                messages.success(request, f"Рассылка отправлена ({len(notifs)} чел.).")
+            return redirect("messages_hub")
+
+    notifications = Notification.objects.select_related("sender").filter(recipient=request.user)[:50]
+    sectors = Sector.objects.all()
+    all_users = User.objects.filter(is_active=True).exclude(id=request.user.id).order_by("last_name", "first_name")
+
+    return render(
+        request,
+        "community/messages_hub.html",
+        {
+            "notifications": notifications,
+            "can_broadcast": can_broadcast,
+            "categories": Notification.Category.choices,
+            "sectors": sectors,
+            "all_users": all_users,
+        },
+    )
+
+
+@login_required
+def direct_messages(request, user_id=None):
+    # Собираем список всех, с кем уже есть переписка
+    all_my_msgs = DirectMessage.objects.filter(
+        Q(sender=request.user) | Q(recipient=request.user)
+    ).select_related("sender", "recipient").order_by("-created_at")
+
+    dialogs_map = {}
+    for msg in all_my_msgs:
+        partner = msg.recipient if msg.sender_id == request.user.id else msg.sender
+        if partner.id not in dialogs_map:
+            dialogs_map[partner.id] = {
+                "user": partner,
+                "last_message": msg,
+                "unread": 0,
+            }
+        if msg.recipient_id == request.user.id and not msg.is_read:
+            dialogs_map[partner.id]["unread"] += 1
+
+    active_partner = None
+    chat_messages = []
+
+    if user_id:
+        active_partner = get_object_or_404(User, id=user_id)
+        if active_partner.id == request.user.id:
+            return redirect("direct_messages")
+
+        if request.method == "POST":
+            text = request.POST.get("text", "").strip()
+            if text:
+                DirectMessage.objects.create(
+                    sender=request.user,
+                    recipient=active_partner,
+                    text=text,
+                )
+            return redirect("direct_messages_chat", user_id=active_partner.id)
+
+        # Отмечаем входящие от этого собеседника прочитанными
+        DirectMessage.objects.filter(
+            sender=active_partner, recipient=request.user, is_read=False
+        ).update(is_read=True)
+        if active_partner.id in dialogs_map:
+            dialogs_map[active_partner.id]["unread"] = 0
+
+        chat_messages = DirectMessage.objects.filter(
+            Q(sender=request.user, recipient=active_partner)
+            | Q(sender=active_partner, recipient=request.user)
+        ).select_related("sender")
+
+    all_users = User.objects.filter(is_active=True).exclude(id=request.user.id).order_by("last_name", "first_name")
+
+    return render(
+        request,
+        "community/direct_messages.html",
+        {
+            "dialogs": list(dialogs_map.values()),
+            "active_partner": active_partner,
+            "chat_messages": chat_messages,
+            "all_users": all_users,
         },
     )
