@@ -1,38 +1,154 @@
 {% extends "base.html" %}
-{% block title %}Информация и FAQ{% endblock %}
+{% block title %}Инфо и FAQ{% endblock %}
 
 {% block content %}
-<h4 class="mb-3">Важная информация об общежитии</h4>
-<div class="row g-3 mb-4">
-    {% for art in articles %}
-    <div class="col-md-6">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h6 class="card-title">{{ art.title }}</h6>
-                <p class="card-text small mb-0">{{ art.content|linebreaksbr }}</p>
+<style>
+    .council-slider {
+        display: flex;
+        gap: 1rem;
+        overflow-x: auto;
+        scroll-behavior: smooth;
+        scroll-snap-type: x mandatory;
+        padding-bottom: 0.75rem;
+    }
+    .council-slider::-webkit-scrollbar {
+        height: 6px;
+    }
+    .council-slider::-webkit-scrollbar-thumb {
+        background: rgba(128, 128, 128, 0.4);
+        border-radius: 3px;
+    }
+    .council-card {
+        flex: 0 0 230px;
+        scroll-snap-align: start;
+    }
+    .council-photo {
+        width: 100%;
+        height: 210px;
+        object-fit: cover;
+        border-top-left-radius: 0.75rem;
+        border-top-right-radius: 0.75rem;
+    }
+</style>
+
+<!-- Переключатель вкладок -->
+<ul class="nav nav-pills mb-4" id="infoTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="general-tab" data-bs-toggle="pill" data-bs-target="#general-pane" type="button" role="tab">
+            <i class="bi bi-info-circle me-1"></i>Общее, Студсовет и FAQ
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="guide-tab" data-bs-toggle="pill" data-bs-target="#guide-pane" type="button" role="tab">
+            <i class="bi bi-compass me-1"></i>Гид первокурсника
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="infoTabsContent">
+    <!-- ВКЛАДКА 1: Общее, Студсовет и FAQ -->
+    <div class="tab-pane fade show active" id="general-pane" role="tabpanel">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h4 class="mb-0">Состав студенческого совета</h4>
+                <small class="text-body-secondary">Листайте карточки, чтобы найти нужного ответственного</small>
+            </div>
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollCouncil(-260)">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollCouncil(260)">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
             </div>
         </div>
-    </div>
-    {% empty %}
-        <p class="text-muted">Статьи пока не добавлены (их можно добавить в Админке → Инфо об общежитии и FAQ).</p>
-    {% endfor %}
-</div>
 
-<h4 class="mb-3">Часто задаваемые вопросы (FAQ)</h4>
-<div class="accordion shadow-sm" id="faqAccordion">
-    {% for faq in faqs %}
-    <div class="accordion-item">
-        <h2 class="accordion-header">
-            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ faq.id }}">
-                {{ faq.title }}
-            </button>
-        </h2>
-        <div id="faq{{ faq.id }}" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-            <div class="accordion-body small">{{ faq.content|linebreaksbr }}</div>
+        <div class="council-slider mb-4" id="councilSlider">
+            {% for m in council_members %}
+            <div class="card shadow-sm council-card border-0">
+                {% if m.photo_url %}
+                    <img src="{{ m.photo_url }}" alt="{{ m.full_name }}" class="council-photo">
+                {% else %}
+                    <div class="council-photo bg-body-secondary d-flex align-items-center justify-content-center text-body-secondary">
+                        <i class="bi bi-person-circle" style="font-size: 4.5rem;"></i>
+                    </div>
+                {% endif %}
+                <div class="card-body d-flex flex-column p-3">
+                    <span class="badge bg-primary align-self-start mb-2 text-wrap text-start">{{ m.role_title }}</span>
+                    <h6 class="fw-bold mb-1">{{ m.full_name }}</h6>
+                    {% if m.room_number %}
+                        <div class="small text-body-secondary mb-1"><i class="bi bi-door-open me-1"></i>{{ m.room_number }}</div>
+                    {% endif %}
+                    {% if m.phone %}
+                        <div class="small text-body-secondary mb-2"><i class="bi bi-telephone me-1"></i>{{ m.phone }}</div>
+                    {% endif %}
+                    <div class="mt-auto d-flex gap-2 pt-2">
+                        {% if m.vk_url %}<a href="{{ m.vk_url }}" target="_blank" class="btn btn-outline-primary btn-sm flex-fill">VK</a>{% endif %}
+                        {% if m.tg_url %}<a href="{{ m.tg_url }}" target="_blank" class="btn btn-outline-info btn-sm flex-fill">TG</a>{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-body-secondary small">Состав студсовета пока не заполнен.</div>
+            {% endfor %}
+        </div>
+
+        <h4 class="mb-3">Важная информация об общежитии</h4>
+        <div class="row g-3 mb-4">
+            {% for art in articles %}
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title text-primary">{{ art.title }}</h5>
+                        <div class="card-text small">{{ art.content|linebreaksbr|urlize }}</div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <h4 class="mb-3">Правила проживания и частые вопросы (FAQ)</h4>
+        <div class="accordion shadow-sm" id="faqAccordion">
+            {% for faq in faqs %}
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ faq.id }}">
+                        {{ faq.title }}
+                    </button>
+                </h2>
+                <div id="faq{{ faq.id }}" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body small">{{ faq.content|linebreaksbr|urlize }}</div>
+                </div>
+            </div>
+            {% endfor %}
         </div>
     </div>
-    {% empty %}
-        <div class="p-3 bg-white border rounded text-muted small">Вопросы FAQ пока не добавлены.</div>
-    {% endfor %}
+
+    <!-- ВКЛАДКА 2: Гид первокурсника -->
+    <div class="tab-pane fade" id="guide-pane" role="tabpanel">
+        <div class="row g-3">
+            {% for item in guide_articles %}
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title text-primary">{{ item.title }}</h5>
+                        <div class="card-text small">{{ item.content|linebreaksbr|urlize }}</div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12 text-body-secondary small">Раздел «Гид первокурсника» пока пуст.</div>
+            {% endfor %}
+        </div>
+    </div>
 </div>
+
+<script>
+    function scrollCouncil(offset) {
+        const slider = document.getElementById("councilSlider");
+        if (slider) {
+            slider.scrollBy({ left: offset, behavior: "smooth" });
+        }
+    }
+</script>
 {% endblock %}

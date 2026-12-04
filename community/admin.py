@@ -1,6 +1,5 @@
 from django.contrib import admin
-from .models import BudgetItem, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification
-
+from .models import BudgetItem, CouncilMember, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
@@ -40,3 +39,8 @@ class NotificationAdmin(admin.ModelAdmin):
 class DirectMessageAdmin(admin.ModelAdmin):
     list_display = ("sender", "recipient", "is_read", "created_at")
     list_filter = ("is_read", "created_at")
+
+@admin.register(CouncilMember)
+class CouncilMemberAdmin(admin.ModelAdmin):
+    list_display = ("role_title", "full_name", "room_number", "phone", "order")
+    list_editable = ("order",)

@@ -4,7 +4,7 @@ from django.db.models import Q, Sum
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import Sector, StudentProfile, User
-from .models import BudgetItem, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification
+from .models import BudgetItem, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification, CouncilMember
 
 
 def _can_create_event(user):
@@ -118,12 +118,19 @@ def event_attendance(request, event_id):
 
 @login_required
 def info_page(request):
-    articles = InfoArticle.objects.filter(is_faq=False)
+    articles = InfoArticle.objects.filter(is_faq=False, is_guide=False)
+    guide_articles = InfoArticle.objects.filter(is_guide=True)
     faqs = InfoArticle.objects.filter(is_faq=True)
+    council_members = CouncilMember.objects.all()
     return render(
         request,
         "community/info.html",
-        {"articles": articles, "faqs": faqs},
+        {
+            "articles": articles,
+            "guide_articles": guide_articles,
+            "faqs": faqs,
+            "council_members": council_members,
+        },
     )
 
 @login_required

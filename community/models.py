@@ -127,6 +127,7 @@ class InfoArticle(models.Model):
     title = models.CharField("Заголовок / Вопрос", max_length=255)
     content = models.TextField("Текст / Ответ")
     is_faq = models.BooleanField("Это вопрос из FAQ", default=False)
+    is_guide = models.BooleanField("Для вкладки «Гид первокурсника»", default=False)
     order = models.PositiveSmallIntegerField("Порядок вывода", default=0)
 
     class Meta:
@@ -204,3 +205,27 @@ class DirectMessage(models.Model):
 
     def __str__(self):
         return f"{self.sender.full_name} → {self.recipient.full_name}"
+
+class CouncilMember(models.Model):
+    """Карточка члена студенческого совета для карусели в разделе Инфо."""
+    full_name = models.CharField("ФИО / Имя", max_length=150)
+    role_title = models.CharField("Должность", max_length=150)
+    room_number = models.CharField("Комната / Место", max_length=50, blank=True)
+    phone = models.CharField("Телефон", max_length=30, blank=True)
+    vk_url = models.URLField("Ссылка на ВК", blank=True)
+    tg_url = models.URLField("Ссылка на Telegram", blank=True)
+    photo_url = models.CharField(
+        "Фото (URL или путь /static/...)",
+        max_length=300,
+        blank=True,
+        help_text="Можно вставить ссылку на фото из ВК или путь к файлу в static.",
+    )
+    order = models.PositiveSmallIntegerField("Порядок показа", default=0)
+
+    class Meta:
+        verbose_name = "Член студсовета"
+        verbose_name_plural = "Состав студсовета"
+        ordering = ["order", "full_name"]
+
+    def __str__(self):
+        return f"{self.role_title} — {self.full_name}"
