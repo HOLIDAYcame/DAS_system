@@ -9,4 +9,5 @@ urlpatterns = [
     path("messages/", views.messages_hub, name="messages_hub"),
     path("messages/dialogs/", views.direct_messages, name="direct_messages"),
     path("messages/dialogs/<int:user_id>/", views.direct_messages, name="direct_messages_chat"),
+    path("guest/", views.guest_home, name="guest_home"),
 ]

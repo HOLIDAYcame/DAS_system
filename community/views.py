@@ -306,3 +306,23 @@ def direct_messages(request, user_id=None):
             "all_users": all_users,
         },
     )
+
+def guest_home(request):
+    """Гостевая страница: Гид первокурсника, картинки, контакты и ссылки на сообщества."""
+    guide_articles = InfoArticle.objects.filter(is_guide=True)
+    # Список имён файлов-карточек из папки static/img/guide/
+    guide_images = [
+        ("guide/1.jpg", "Как устроено общежитие"),
+        ("guide/2.jpg", "Что где находится"),
+        ("guide/3.jpg", "Какие у нас комнаты"),
+        ("guide/4.jpg", "Что выдают и что привезти"),
+        ("guide/5.jpg", "Остались вопросы?"),
+    ]
+    return render(
+        request,
+        "community/guest_home.html",
+        {
+            "guide_articles": guide_articles,
+            "guide_images": guide_images,
+        },
+    )

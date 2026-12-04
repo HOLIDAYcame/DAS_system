@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Гид первокурсника — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
+
+{% block content %}
+<style>
+    .guide-gallery {
+        display: flex;
+        gap: 1rem;
+        overflow-x: auto;
+        scroll-behavior: smooth;
+        scroll-snap-type: x mandatory;
+        padding-bottom: 0.75rem;
+    }
+    .guide-gallery::-webkit-scrollbar { height: 6px; }
+    .guide-gallery::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.4); border-radius: 3px; }
+    .guide-img-card {
+        flex: 0 0 280px;
+        scroll-snap-align: start;
+    }
+    .guide-img-card img {
+        width: 100%;
+        height: 360px;
+        object-fit: cover;
+        border-radius: 0.75rem;
+        cursor: pointer;
+    }
+</style>
+
+<!-- Шапка гостя -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-3 mb-4 border-bottom">
+    <div class="d-flex align-items-center gap-2">
+        {% if dorm_settings.logo_url %}
+            <img src="{{ dorm_settings.logo_url }}" alt="Логотип" style="height: 36px; width: auto; border-radius: 6px;">
+        {% else %}
+            <i class="bi bi-building-fill fs-3 text-primary"></i>
+        {% endif %}
+        <div>
+            <h5 class="mb-0 fw-bold">{{ dorm_settings.dorm_name|default:"ДАС № 2" }}</h5>
+            <small class="text-body-secondary">Гостевой режим · Гид первокурсника</small>
+        </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <button id="themeToggle" type="button" class="btn btn-outline-secondary btn-sm" title="Сменить тему">
+            <i class="bi bi-moon-stars" id="themeIcon"></i>
+        </button>
+        {% if user.is_authenticated %}
+            <a href="{% url 'dashboard' %}" class="btn btn-primary btn-sm">В личный кабинет</a>
+        {% else %}
+            <a href="{% url 'login' %}" class="btn btn-primary btn-sm">Войти в аккаунт</a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Приветственный баннер -->
+<div class="card border-0 shadow-sm mb-4 overflow-hidden">
+    <img src="{% static 'img/guide/banner.jpg' %}" alt="Добро пожаловать" class="w-100" style="max-height: 280px; object-fit: cover;" onerror="this.style.display='none'">
+    <div class="card-body p-4">
+        <h3 class="fw-bold mb-1">Добро пожаловать в {{ dorm_settings.dorm_name|default:"ДАС № 2" }}!</h3>
+        <p class="text-body-secondary mb-0">
+            Здесь собрано всё самое важное для заселения и первых недель в общежитии: документы, устройство этажей, правила и контакты.
+        </p>
+    </div>
+</div>
+
+<!-- Галерея карточек-памяток -->
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h4 class="mb-0">Памятки в картинках</h4>
+    <div class="d-flex gap-1">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollGallery(-300)"><i class="bi bi-chevron-left"></i></button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollGallery(300)"><i class="bi bi-chevron-right"></i></button>
+    </div>
+</div>
+<div class="guide-gallery mb-4" id="guideGallery">
+    {% for img_path, caption in guide_images %}
+    <div class="guide-img-card" id="card-{{ forloop.counter }}">
+        <a href="{% static 'img/'|add:img_path %}" target="_blank" title="Открыть в полном размере">
+            <img src="{% static 'img/'|add:img_path %}" alt="{{ caption }}" class="shadow-sm" onerror="this.closest('.guide-img-card').style.display='none'">
+        </a>
+        <div class="small text-body-secondary text-center mt-1">{{ caption }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Текстовые карточки Гида первокурсника -->
+<h4 class="mb-3">Гид первокурсника и документы</h4>
+<div class="row g-3 mb-5">
+    {% for item in guide_articles %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title text-primary">{{ item.title }}</h5>
+                <div class="card-text small">{{ item.content|linebreaksbr|urlize }}</div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-body-secondary small">Материалы гида пока не добавлены.</div>
+    {% endfor %}
+</div>
+
+<!-- Нижний блок: контакты по всем вопросам и ссылка на сообщество -->
+<div class="card shadow-sm border-0 bg-body">
+    <div class="card-body p-4">
+        <div class="row g-4 align-items-center">
+            <div class="col-md-7">
+                <h5 class="fw-bold mb-2">Остались вопросы? Мы всегда на связи</h5>
+                <ul class="list-unstyled small mb-0">
+                    <li class="mb-1">
+                        <i class="bi bi-person-badge text-primary me-2"></i>
+                        <strong>Комендант:</strong> Егорова Резеда Ринатовна — <a href="tel:+79172959604" class="text-decoration-none">+7 917 295-96-04</a> (Пн–Пт 8:00–17:00)
+                    </li>
+                    <li class="mb-1">
+                        <i class="bi bi-megaphone text-primary me-2"></i>
+                        <strong>Председатель студсовета:</strong> Симонова Елизавета — комн. 419, <a href="tel:+79177144809" class="text-decoration-none">+7 917 714-48-09</a>
+                    </li>
+                    <li>
+                        <i class="bi bi-geo-alt text-primary me-2"></i>
+                        <strong>Адрес:</strong> {{ dorm_settings.university_name|default:"ФГБОУ ВО «КНИТУ»" }}, {{ dorm_settings.dorm_name|default:"ДАС № 2" }}
+                    </li>
+                </ul>
+            </div>
+            <div class="col-md-5 d-flex flex-column gap-2">
+                <a href="https://vk.com/das2_knrtu" target="_blank" class="btn btn-primary fw-semibold">
+                    <i class="bi bi-people-fill me-1"></i>Сообщество ДАС-2 ВКонтакте
+                </a>
+                <a href="https://t.me/das2life" target="_blank" class="btn btn-outline-primary fw-semibold">
+                    <i class="bi bi-telegram me-1"></i>Telegram-канал ДАС-2
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function scrollGallery(offset) {
+        const g = document.getElementById("guideGallery");
+        if (g) g.scrollBy({ left: offset, behavior: "smooth" });
+    }
+</script>
+{% endblock %}
