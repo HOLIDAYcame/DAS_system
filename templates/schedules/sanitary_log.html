@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Журнал обходов сансектора{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Журнал обходов сансектора</h4>
+        <small class="text-muted">Оценка чистоты комнат (баллы автоматически идут в Аттестацию)</small>
+    </div>
+</div>
+
+<!-- Фильтр участка и даты -->
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <select name="sector" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for sec in sectors %}
+                <option value="{{ sec.id }}" {% if selected_sector and selected_sector.id == sec.id %}selected{% endif %}>{{ sec.name }}</option>
+            {% empty %}
+                <option value="">Участки не созданы</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-3">
+        <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" class="form-control form-control-sm" onchange="this.form.submit()">
+    </div>
+    {% if recent_dates %}
+    <div class="col-md-5 d-flex align-items-center flex-wrap gap-1">
+        <span class="small text-muted me-1">Прошлые обходы:</span>
+        {% for d in recent_dates %}
+            <a href="?sector={{ selected_sector.id }}&date={{ d|date:'Y-m-d' }}" class="badge text-bg-secondary text-decoration-none">{{ d|date:"d.m.Y" }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</form>
+
+<!-- Таблица оценок -->
+<form method="post" class="card shadow-sm">
+    {% csrf_token %}
+    {% if selected_sector %}
+        <input type="hidden" name="sector" value="{{ selected_sector.id }}">
+        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+    {% endif %}
+
+    <div class="card-body">
+        {% if can_edit and room_rows %}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="small text-muted">Выставьте оценки за {{ selected_date|date:"d.m.Y" }} и нажмите «Сохранить»:</span>
+            <button type="submit" class="btn btn-success btn-sm">Сохранить обход</button>
+        </div>
+        {% endif %}
+
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 110px;">Комната</th>
+                        <th style="width: 150px;">Оценка (1–5)</th>
+                        <th>Замечание</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in room_rows %}
+                    <tr class="{% if row.score and row.score <= 2 %}table-danger{% elif row.score == 5 %}table-success{% endif %}">
+                        <td><strong>Комн. {{ row.room.number }}</strong></td>
+                        <td>
+                            {% if can_edit %}
+                            <select name="score_{{ row.room.id }}" class="form-select form-select-sm">
+                                <option value="">— Не оценено —</option>
+                                {% for sc in score_choices %}
+                                    <option value="{{ sc }}" {% if row.score == sc %}selected{% endif %}>{{ sc }}</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}
+                                {% if row.score %}
+                                    <span class="badge {% if row.score <= 2 %}bg-danger{% elif row.score == 5 %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ row.score }} / 5</span>
+                                {% else %}
+                                    <span class="text-muted small">—</span>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if can_edit %}
+                                <input type="text" name="comment_{{ row.room.id }}" value="{{ row.comment }}" class="form-control form-control-sm" placeholder="Например: чисто / не вынесен мусор">
+                            {% else %}
+                                <span class="small">{{ row.comment|default:"—" }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="3" class="text-center text-muted py-4">В этом участке нет комнат.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</form>
+{% endblock %}

@@ -5,6 +5,8 @@ from django.shortcuts import redirect, render
 from accounts.models import Room, Sector
 from .models import DutyEntry
 from .services import generate_monthly_schedule
+from datetime import date, datetime
+from .models import DutyEntry, SanitaryCheck
 
 
 def _can_edit_schedule(user, sector=None):
@@ -106,5 +108,88 @@ def schedule_list(request):
             "days": days,
             "matrix_rows": matrix_rows,
             "can_edit": can_edit,
+        },
+    )
+
+def _can_edit_sanitary(user):
+    return user.role in {"sanitary", "elder", "chairman", "commandant"} or user.is_superuser
+
+
+@login_required
+def sanitary_log(request):
+    today = date.today()
+    sectors = Sector.objects.all()
+
+    sector_id = request.GET.get("sector") or request.POST.get("sector")
+    date_str = request.GET.get("date") or request.POST.get("date")
+
+    try:
+        selected_date = datetime.strptime(date_str, "%Y-%m-%d").date() if date_str else today
+    except ValueError:
+        selected_date = today
+
+    selected_sector = None
+    if sector_id:
+        selected_sector = Sector.objects.filter(id=sector_id).first()
+    elif hasattr(request.user, "student_profile") and request.user.student_profile.room:
+        selected_sector = request.user.student_profile.room.sector
+    if not selected_sector:
+        selected_sector = sectors.first()
+
+    can_edit = _can_edit_sanitary(request.user)
+
+    if request.method == "POST" and can_edit and selected_sector:
+        rooms = Room.objects.filter(sector=selected_sector)
+        for r in rooms:
+            score_val = request.POST.get(f"score_{r.id}")
+            comment_val = request.POST.get(f"comment_{r.id}", "").strip()
+            if score_val and score_val.isdigit():
+                score_int = max(1, min(5, int(score_val)))
+                SanitaryCheck.objects.update_or_create(
+                    room=r,
+                    date=selected_date,
+                    defaults={
+                        "score": score_int,
+                        "comment": comment_val,
+                        "checked_by": request.user,
+                    },
+                )
+        return redirect(f"/schedules/sanitary/?sector={selected_sector.id}&date={selected_date.isoformat()}")
+
+    room_rows = []
+    if selected_sector:
+        rooms = Room.objects.filter(sector=selected_sector).order_by("number")
+        existing = {
+            c.room_id: c
+            for c in SanitaryCheck.objects.filter(room__sector=selected_sector, date=selected_date)
+        }
+        for r in rooms:
+            check = existing.get(r.id)
+            room_rows.append({
+                "room": r,
+                "score": check.score if check else None,
+                "comment": check.comment if check else "",
+            })
+
+    recent_dates = (
+        SanitaryCheck.objects.filter(room__sector=selected_sector)
+        .values_list("date", flat=True)
+        .distinct()
+        .order_by("-date")[:5]
+        if selected_sector
+        else []
+    )
+
+    return render(
+        request,
+        "schedules/sanitary_log.html",
+        {
+            "sectors": sectors,
+            "selected_sector": selected_sector,
+            "selected_date": selected_date,
+            "room_rows": room_rows,
+            "can_edit": can_edit,
+            "recent_dates": recent_dates,
+            "score_choices": [5, 4, 3, 2, 1],
         },
     )

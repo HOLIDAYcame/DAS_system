@@ -35,3 +35,31 @@ class DutyEntry(models.Model):
 
     def __str__(self):
         return f"{self.date} — {self.sector.name}: комн. {self.room.number}"
+
+class SanitaryCheck(models.Model):
+    """Журнал обходов сансектора (оценка чистоты комнат от 1 до 5)."""
+    room = models.ForeignKey(
+        Room,
+        on_delete=models.CASCADE,
+        related_name="sanitary_checks",
+        verbose_name="Комната",
+    )
+    date = models.DateField("Дата обхода")
+    score = models.PositiveSmallIntegerField("Оценка (1–5)", default=5)
+    comment = models.CharField("Замечание", max_length=255, blank=True)
+    checked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Кто проверял",
+    )
+
+    class Meta:
+        verbose_name = "Оценка чистоты комнаты"
+        verbose_name_plural = "Журнал обходов сансектора"
+        ordering = ["-date", "room__number"]
+        unique_together = ("room", "date")
+
+    def __str__(self):
+        return f"{self.date} — комн. {self.room.number}: {self.score}/5"

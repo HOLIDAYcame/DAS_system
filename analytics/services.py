@@ -1,7 +1,7 @@
 from django.db.models import Count, Sum
 from accounts.models import StudentProfile, ViolationAct
 from community.models import Event, EventAttendance
-from schedules.models import DutyEntry
+from schedules.models import DutyEntry, SanitaryCheck
 
 DUTY_POINTS = 8
 ACT_PENALTY = 40
@@ -25,6 +25,13 @@ def calculate_activity_rating(sector_id=None):
         .values_list("room_id")
         .annotate(cnt=Count("id"))
     )
+
+    sanitary_checks_by_room = {
+    row["room_id"]: (row["cnt"], row["pts"] or 0)
+    for row in SanitaryCheck.objects.values("room_id").annotate(
+        cnt=Count("id"), pts=Sum("score")
+    )
+    }
 
     # Считаем посещения обычных мероприятий и сан. дней
     event_stats = {}
@@ -52,6 +59,10 @@ def calculate_activity_rating(sector_id=None):
 
         ev_cnt, ev_pts = event_stats.get(s.id, (0, 0))
         san_cnt, san_pts = sanitary_stats.get(s.id, (0, 0))
+        if s.room_id and s.room_id in sanitary_checks_by_room:
+            chk_cnt, chk_pts = sanitary_checks_by_room[s.room_id]
+            san_cnt += chk_cnt
+            san_pts += chk_pts
 
         acts_cnt = acts_by_student.get(s.id, 0)
         penalty_pts = acts_cnt * ACT_PENALTY
