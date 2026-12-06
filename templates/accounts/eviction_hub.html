@@ -21,12 +21,12 @@
 <!-- Переключатель вкладок -->
 <ul class="nav nav-pills mb-4 d-print-none" role="tablist">
     <li class="nav-item">
-        <button class="nav-link {% if not q %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-process" type="button">
+        <button class="nav-link {% if active_tab == 'process' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-process" type="button">
             Обходные листы <span class="badge bg-warning text-dark ms-1">{{ in_progress|length }}</span>
         </button>
     </li>
     <li class="nav-item">
-        <button class="nav-link {% if q %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-archive" type="button">
+        <button class="nav-link {% if active_tab == 'archive' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-archive" type="button">
             База выселившихся (Архив) <span class="badge bg-secondary ms-1">{{ evicted_list|length }}</span>
         </button>
     </li>
@@ -63,6 +63,26 @@
                 </form>
             </div>
         </div>
+
+        <form method="get" class="row g-2 mb-3 d-print-none">
+            <input type="hidden" name="tab" value="process">
+            <div class="col-md-5">
+                <input type="search" name="q_proc" value="{{ q_proc }}" class="form-control form-control-sm" placeholder="Поиск по ФИО, комнате, группе или причине...">
+            </div>
+            <div class="col-md-4">
+                <select name="sort_proc" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="ready" {% if sort_proc == 'ready' %}selected{% endif %}>Сначала готовые к выселению</option>
+                    <option value="name" {% if sort_proc == 'name' %}selected{% endif %}>По ФИО (А–Я)</option>
+                    <option value="room" {% if sort_proc == 'room' %}selected{% endif %}>По комнате</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill">Найти</button>
+                {% if q_proc or sort_proc != 'ready' %}
+                    <a href="{% url 'eviction_hub' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+                {% endif %}
+            </div>
+        </form>
 
         <!-- Список активных обходных листов -->
         {% for p in in_progress %}
@@ -162,12 +182,24 @@
     <!-- ВКЛАДКА 2: База выселившихся (Архив) -->
     <div class="tab-pane fade {% if q %}show active{% endif %}" id="tab-archive">
         <form method="get" class="row g-2 mb-3 d-print-none">
+            <input type="hidden" name="tab" value="archive">
             <div class="col-md-5">
-                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по ФИО, группе или бывшей комнате...">
+                <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по ФИО, группе, бывшей комнате или причине...">
             </div>
-            <div class="col-auto">
-                <button type="submit" class="btn btn-primary btn-sm">Найти</button>
-                {% if q %}<a href="{% url 'eviction_hub' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>{% endif %}
+            <div class="col-md-4">
+                <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="date_desc" {% if sort_arch == 'date_desc' %}selected{% endif %}>По дате выселения (сначала новые)</option>
+                    <option value="date_asc" {% if sort_arch == 'date_asc' %}selected{% endif %}>По дате выселения (сначала старые)</option>
+                    <option value="name" {% if sort_arch == 'name' %}selected{% endif %}>По ФИО (А–Я)</option>
+                    <option value="room" {% if sort_arch == 'room' %}selected{% endif %}>По бывшей комнате</option>
+                    <option value="group" {% if sort_arch == 'group' %}selected{% endif %}>По группе</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill">Найти</button>
+                {% if q or sort_arch != 'date_desc' %}
+                    <a href="{% url 'eviction_hub' %}?tab=archive" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+                {% endif %}
             </div>
         </form>
 

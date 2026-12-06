@@ -1,6 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Заявки на заселение{% endblock %}
 
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-5">
+        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по ФИО, логину, группе, телефону или паспорту...">
+    </div>
+    <div class="col-md-4">
+        <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Сначала новые заявки</option>
+            <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Сначала старые заявки</option>
+            <option value="name" {% if sort_by == 'name' %}selected{% endif %}>По ФИО (А–Я)</option>
+            <option value="course" {% if sort_by == 'course' %}selected{% endif %}>По курсу</option>
+            <option value="group" {% if sort_by == 'group' %}selected{% endif %}>По группе</option>
+        </select>
+    </div>
+    <div class="col-md-3 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill">Найти</button>
+        {% if q or sort_by != 'newest' %}
+            <a href="{% url 'pending_registrations' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+        {% endif %}
+    </div>
+</form>
+
 {% block content %}
 <h4 class="mb-3">Заявки на заселение (на проверке: {{ pending_list|length }})</h4>
 

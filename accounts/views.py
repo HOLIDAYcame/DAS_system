@@ -85,33 +85,79 @@ def student_database(request):
     if not _can_view_students_db(request.user):
         return HttpResponseForbidden("Доступ запрещен")
 
-    
-    students = StudentProfile.objects.select_related("user", "room").filter(
-            is_evicted=False,
-            approval_status=StudentProfile.ApprovalStatus.APPROVED,
+    students_qs = StudentProfile.objects.select_related(
+        "user", "room", "room__sector"
+    ).filter(
+        is_evicted=False,
+        approval_status=StudentProfile.ApprovalStatus.APPROVED,
     )
 
-    # Поиск по ФИО, комнате или группе
-    q = request.GET.get("q", "").strip()
-    if q:
-        students = students.filter(user__last_name__icontains=q) | students.filter(
-            room__number__icontains=q
-        ) | students.filter(group_number__icontains=q)
-
     today = date.today()
-    for s in students:
-        # Автоматическая проверка проблем (подсветка красным)
+    q = request.GET.get("q", "").strip()
+    q_lower = q.lower()
+    sort_by = request.GET.get("sort", "room")
+    direction = request.GET.get("dir", "asc")
+    reverse = direction == "desc"
+
+    students = []
+    for s in students_qs:
         s.has_debt_or_med_issue = (
             s.payment_amount <= 0
             or not s.med_086_date
             or not s.fluorography_until
             or s.fluorography_until < today
         )
+        if q_lower:
+            haystack = " ".join([
+                s.user.full_name,
+                s.room.number if s.room else "",
+                s.room.sector.name if s.room and s.room.sector else "",
+                s.institute or "",
+                s.group_number or "",
+                s.user.phone or "",
+                s.passport_number or "",
+                s.snils or "",
+                s.contract_number or "",
+                s.origin or "",
+                s.home_address or "",
+            ]).lower()
+            if q_lower not in haystack:
+                continue
+        students.append(s)
+
+    def _room_key(s):
+        num = s.room.number if s.room else ""
+        return (0, int(num)) if num.isdigit() else (1, num.lower() or "яяя")
+
+    min_date = date(1900, 1, 1)
+    sort_keys = {
+        "id": lambda s: s.id,
+        "in_folder": lambda s: s.in_folder,
+        "name": lambda s: s.user.full_name.lower(),
+        "room": _room_key,
+        "institute": lambda s: (s.institute or "").lower(),
+        "group": lambda s: (s.group_number or "").lower(),
+        "course": lambda s: s.course or 0,
+        "funding": lambda s: s.get_funding_type_display().lower(),
+        "birth_date": lambda s: s.birth_date or min_date,
+        "check_in": lambda s: s.check_in_date or min_date,
+        "med_086": lambda s: s.med_086_date or min_date,
+        "fluro": lambda s: s.fluorography_until or min_date,
+        "payment": lambda s: float(s.payment_amount or 0),
+        "contract": lambda s: (s.contract_number or "").lower(),
+    }
+    students.sort(key=sort_keys.get(sort_by, _room_key), reverse=reverse)
 
     return render(
         request,
         "accounts/student_database.html",
-        {"students": students, "q": q},
+        {
+            "students": students,
+            "q": q,
+            "sort_by": sort_by,
+            "direction": direction,
+            "next_dir": "desc" if direction == "asc" else "asc",
+        },
     )
 
 
@@ -596,9 +642,33 @@ def pending_registrations(request):
 
         return redirect("pending_registrations")
 
-    pending = StudentProfile.objects.select_related("user", "room").filter(
+    q = request.GET.get("q", "").strip()
+    sort_by = request.GET.get("sort", "newest")
+
+    pending_qs = StudentProfile.objects.select_related("user", "room").filter(
         approval_status=StudentProfile.ApprovalStatus.PENDING
-    ).order_by("-id")
+    )
+
+    if q:
+        q_lower = q.lower()
+        pending = [
+            p for p in pending_qs
+            if q_lower in f"{p.user.full_name} {p.user.username} {p.group_number} {p.user.phone} {p.passport_number} {p.room.number if p.room else ''}".lower()
+        ]
+    else:
+        pending = list(pending_qs)
+
+    if sort_by == "oldest":
+        pending.sort(key=lambda p: p.id)
+    elif sort_by == "name":
+        pending.sort(key=lambda p: p.user.full_name.lower())
+    elif sort_by == "course":
+        pending.sort(key=lambda p: (p.course, p.user.full_name.lower()))
+    elif sort_by == "group":
+        pending.sort(key=lambda p: ((p.group_number or "").lower(), p.user.full_name.lower()))
+    else:
+        pending.sort(key=lambda p: p.id, reverse=True)
+
     rooms = Room.objects.all().order_by("number")
 
     return render(
@@ -609,6 +679,8 @@ def pending_registrations(request):
             "rooms": rooms,
             "marital_choices": StudentProfile.MaritalStatus.choices,
             "funding_choices": StudentProfile.FundingType.choices,
+            "q": q,
+            "sort_by": sort_by,
         },
     )
 
@@ -704,27 +776,61 @@ def eviction_hub(request):
         .order_by("user__last_name", "user__first_name")
     )
 
-    # Студенты на этапе обходного листа
-    in_progress = (
-        StudentProfile.objects.select_related("user", "room", "room_inspected_by")
-        .filter(is_evicted=False, eviction_in_progress=True)
-        .order_by("user__last_name")
-    )
+    # Поиск и сортировка: Вкладка 1 (Обходные листы)
+    q_proc = request.GET.get("q_proc", "").strip()
+    sort_proc = request.GET.get("sort_proc", "ready")
 
-    # База выселившихся (архив)
+    in_progress_qs = StudentProfile.objects.select_related(
+        "user", "room", "room_inspected_by"
+    ).filter(is_evicted=False, eviction_in_progress=True)
+
+    if q_proc:
+        qp_lower = q_proc.lower()
+        in_progress = [
+            p for p in in_progress_qs
+            if qp_lower in f"{p.user.full_name} {p.room.number if p.room else ''} {p.group_number} {p.eviction_reason}".lower()
+        ]
+    else:
+        in_progress = list(in_progress_qs)
+
+    if sort_proc == "name":
+        in_progress.sort(key=lambda p: p.user.full_name.lower())
+    elif sort_proc == "room":
+        in_progress.sort(key=lambda p: (p.room.number if p.room else "9999", p.user.full_name.lower()))
+    else:
+        # Сначала те, у кого оба пункта выполнены и готовы к выселению
+        in_progress.sort(key=lambda p: (not (p.linen_returned and p.room_inspected), p.user.full_name.lower()))
+
+    # Поиск и сортировка: Вкладка 2 (База выселившихся / Архив)
     q = request.GET.get("q", "").strip()
-    evicted_list = (
-        StudentProfile.objects.select_related("user", "room_inspected_by")
-        .filter(is_evicted=True)
-        .order_by("-eviction_date", "user__last_name")
-    )
+    sort_arch = request.GET.get("sort", "date_desc")
+
+    evicted_qs = StudentProfile.objects.select_related(
+        "user", "room_inspected_by"
+    ).filter(is_evicted=True)
+
     if q:
-        evicted_list = evicted_list.filter(
-            Q(user__last_name__icontains=q)
-            | Q(user__first_name__icontains=q)
-            | Q(evicted_from_room__icontains=q)
-            | Q(group_number__icontains=q)
-        )
+        q_lower = q.lower()
+        evicted_list = [
+            s for s in evicted_qs
+            if q_lower in f"{s.user.full_name} {s.evicted_from_room} {s.group_number} {s.eviction_reason} {s.user.phone}".lower()
+        ]
+    else:
+        evicted_list = list(evicted_qs)
+
+    min_date = date(1900, 1, 1)
+    if sort_arch == "date_asc":
+        evicted_list.sort(key=lambda s: s.eviction_date or min_date)
+    elif sort_arch == "name":
+        evicted_list.sort(key=lambda s: s.user.full_name.lower())
+    elif sort_arch == "room":
+        evicted_list.sort(key=lambda s: (s.evicted_from_room or "9999", s.user.full_name.lower()))
+    elif sort_arch == "group":
+        evicted_list.sort(key=lambda s: ((s.group_number or "").lower(), s.user.full_name.lower()))
+    else:
+        evicted_list.sort(key=lambda s: s.eviction_date or min_date, reverse=True)
+
+    active_tab = "archive" if (request.GET.get("tab") == "archive" or q or "sort" in request.GET) else "process"
 
     return render(
         request,
@@ -734,5 +840,9 @@ def eviction_hub(request):
             "in_progress": in_progress,
             "evicted_list": evicted_list,
             "q": q,
+            "sort_arch": sort_arch,
+            "q_proc": q_proc,
+            "sort_proc": sort_proc,
+            "active_tab": active_tab,
         },
     )

@@ -1,4 +1,5 @@
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import Room
 from .models import RepairRequest
@@ -79,20 +80,50 @@ def linen_list(request):
                     sets_count=sets_count,
                     issued_by=request.user,
                 )
+                messages.success(request, f"Выдача белья записана: {student.user.full_name}.")
         elif action == "toggle_return":
             record = get_object_or_404(LinenRecord, id=request.POST.get("record_id"))
             record.is_returned = not record.is_returned
             record.returned_date = date.today() if record.is_returned else None
             record.save()
+        elif action == "delete":
+            LinenRecord.objects.filter(id=request.POST.get("record_id")).delete()
+            messages.info(request, "Запись удалена из журнала белья.")
         return redirect("linen_list")
 
-    records = LinenRecord.objects.select_related("student__user", "student__room").all()
-    students = StudentProfile.objects.select_related("user", "room").filter(is_evicted=False).order_by("room__number")
+    q = request.GET.get("q", "").strip()
+    status_filter = request.GET.get("status", "all")
+
+    records_qs = LinenRecord.objects.select_related("student__user", "student__room").all()
+    if status_filter == "active":
+        records_qs = records_qs.filter(is_returned=False)
+    elif status_filter == "returned":
+        records_qs = records_qs.filter(is_returned=True)
+
+    if q:
+        q_lower = q.lower()
+        records = [
+            r for r in records_qs
+            if q_lower in f"{r.student.user.full_name} {r.student.room.number if r.student.room else ''} {r.student.group_number}".lower()
+        ]
+    else:
+        records = list(records_qs)
+
+    students = (
+        StudentProfile.objects.select_related("user", "room")
+        .filter(is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        .order_by("room__number", "user__last_name")
+    )
 
     return render(
         request,
         "maintenance/linen_list.html",
-        {"records": records, "students": students},
+        {
+            "records": records,
+            "students": students,
+            "q": q,
+            "status_filter": status_filter,
+        },
     )
 
 @login_required
