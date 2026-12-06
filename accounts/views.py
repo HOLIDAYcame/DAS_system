@@ -9,6 +9,7 @@ from .models import StudentProfile, ViolationAct
 from datetime import date, datetime
 from django.contrib import messages
 from .models import Room, StudentProfile, User, ViolationAct
+from django.db.models import Q
 
 
 def _can_view_students_db(user):
@@ -17,13 +18,64 @@ def _can_view_students_db(user):
 
 @login_required
 def dashboard(request):
+    from community.models import Event, NewsPost, Notification
+    from maintenance.models import RepairRequest
+    from schedules.models import DutyEntry
+
+    today = date.today()
     profile = getattr(request.user, "student_profile", None)
+    is_staff_role = request.user.role != "student" or request.user.is_superuser
+
+    # Общие виджеты для всех
+    latest_post = NewsPost.objects.select_related("author").first()
+    upcoming_event = Event.objects.filter(date__gte=today).order_by("date").first()
+    recent_notifications = Notification.objects.select_related("sender").filter(
+        recipient=request.user
+    )[:3]
+    last_repair = RepairRequest.objects.filter(author=request.user).first()
+
+    # Ближайшее дежурство по комнате студента
+    next_duty = None
+    if profile and profile.room:
+        next_duty = (
+            DutyEntry.objects.filter(room=profile.room, date__gte=today, is_completed=False)
+            .order_by("date")
+            .first()
+        )
+
+    # Оперативная сводка для студсовета и коменданта
+    staff_stats = None
+    if is_staff_role:
+        active_approved = StudentProfile.objects.filter(
+            is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
+        staff_stats = {
+            "pending_regs": StudentProfile.objects.filter(
+                approval_status=StudentProfile.ApprovalStatus.PENDING
+            ).count(),
+            "active_evictions": StudentProfile.objects.filter(
+                is_evicted=False, eviction_in_progress=True
+            ).count(),
+            "new_repairs": RepairRequest.objects.filter(status=RepairRequest.Status.NEW).count(),
+            "med_issues": active_approved.filter(
+                Q(med_086_date__isnull=True)
+                | Q(fluorography_until__isnull=True)
+                | Q(fluorography_until__lt=today)
+            ).count(),
+        }
+
     return render(
         request,
         "accounts/dashboard.html",
         {
             "profile": profile,
-            "can_view_db": _can_view_students_db(request.user),
+            "is_staff_role": is_staff_role,
+            "latest_post": latest_post,
+            "upcoming_event": upcoming_event,
+            "next_duty": next_duty,
+            "recent_notifications": recent_notifications,
+            "last_repair": last_repair,
+            "staff_stats": staff_stats,
         },
     )
 
@@ -524,5 +576,130 @@ def pending_registrations(request):
             "rooms": rooms,
             "marital_choices": StudentProfile.MaritalStatus.choices,
             "funding_choices": StudentProfile.FundingType.choices,
+        },
+    )
+
+@login_required
+def eviction_hub(request):
+    """Управление выселением (обходной лист) и база выселившихся студентов."""
+    if request.user.role == "student" and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        profile_id = request.POST.get("profile_id")
+        profile = get_object_or_404(StudentProfile.objects.select_related("user", "room"), id=profile_id)
+
+        if action == "start_eviction":
+            profile.eviction_in_progress = True
+            profile.eviction_reason = request.POST.get("reason", "").strip() or "По собственному желанию"
+            profile.save()
+            messages.info(request, f"Открыт обходной лист на выселение: {profile.user.full_name}.")
+
+        elif action == "cancel_eviction":
+            profile.eviction_in_progress = False
+            profile.linen_returned = False
+            profile.room_inspected = False
+            profile.room_inspected_by = None
+            profile.save()
+            messages.info(request, f"Выселение для {profile.user.full_name} отменено.")
+
+        elif action == "toggle_linen":
+            profile.linen_returned = not profile.linen_returned
+            profile.save()
+            status_txt = "отмечена" if profile.linen_returned else "снята"
+            messages.success(request, f"Сдача постельного белья ({profile.user.full_name}) {status_txt}.")
+
+        elif action == "toggle_room":
+            if profile.room_inspected:
+                profile.room_inspected = False
+                profile.room_inspected_by = None
+                messages.info(request, f"Отметка о приёмке комнаты снята ({profile.user.full_name}).")
+            else:
+                profile.room_inspected = True
+                profile.room_inspected_by = request.user
+                messages.success(
+                    request,
+                    f"Комната принята ({profile.user.full_name}). Проверяющий: {request.user.full_name}.",
+                )
+            profile.save()
+
+        elif action == "finalize_eviction":
+            if not (profile.linen_returned and profile.room_inspected):
+                messages.error(
+                    request,
+                    "Нельзя завершить выселение: необходимо сдать постельное бельё и принять комнату.",
+                )
+            else:
+                profile.evicted_from_room = profile.room.number if profile.room else ""
+                profile.room = None
+                profile.is_evicted = True
+                profile.eviction_in_progress = False
+                profile.eviction_date = date.today()
+                profile.save()
+
+                profile.user.is_active = False
+                profile.user.save()
+                messages.success(
+                    request,
+                    f"Студент {profile.user.full_name} выселен, удалён из основной базы и перенесён в архив.",
+                )
+
+        elif action == "restore_student":
+            profile.is_evicted = False
+            profile.eviction_in_progress = False
+            profile.linen_returned = False
+            profile.room_inspected = False
+            profile.room_inspected_by = None
+            profile.eviction_date = None
+            profile.save()
+
+            profile.user.is_active = True
+            profile.user.save()
+            messages.success(request, f"Студент {profile.user.full_name} восстановлен в основную базу.")
+
+        return redirect("eviction_hub")
+
+    # Активные студенты, которых можно отправить на выселение
+    active_students = (
+        StudentProfile.objects.select_related("user", "room")
+        .filter(
+            is_evicted=False,
+            eviction_in_progress=False,
+            approval_status=StudentProfile.ApprovalStatus.APPROVED,
+        )
+        .order_by("user__last_name", "user__first_name")
+    )
+
+    # Студенты на этапе обходного листа
+    in_progress = (
+        StudentProfile.objects.select_related("user", "room", "room_inspected_by")
+        .filter(is_evicted=False, eviction_in_progress=True)
+        .order_by("user__last_name")
+    )
+
+    # База выселившихся (архив)
+    q = request.GET.get("q", "").strip()
+    evicted_list = (
+        StudentProfile.objects.select_related("user", "room_inspected_by")
+        .filter(is_evicted=True)
+        .order_by("-eviction_date", "user__last_name")
+    )
+    if q:
+        evicted_list = evicted_list.filter(
+            Q(user__last_name__icontains=q)
+            | Q(user__first_name__icontains=q)
+            | Q(evicted_from_room__icontains=q)
+            | Q(group_number__icontains=q)
+        )
+
+    return render(
+        request,
+        "accounts/eviction_hub.html",
+        {
+            "active_students": active_students,
+            "in_progress": in_progress,
+            "evicted_list": evicted_list,
+            "q": q,
         },
     )

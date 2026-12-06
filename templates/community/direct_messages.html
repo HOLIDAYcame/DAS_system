@@ -16,27 +16,45 @@
 </ul>
 
 <div class="row g-3">
-    <!-- Список диалогов и выбор нового собеседника -->
+    <!-- Список диалогов и живой поиск собеседников -->
     <div class="col-md-4">
         <div class="card shadow-sm mb-3">
             <div class="card-body p-2">
-                <label class="form-label small fw-semibold mb-1">Написать пользователю:</label>
-                <select class="form-select form-select-sm" onchange="if(this.value) window.location.href='/community/messages/dialogs/' + this.value + '/'">
-                    <option value="">— Выберите собеседника —</option>
+                <label class="form-label small fw-semibold mb-1">Поиск собеседника (ФИО, роль, комната):</label>
+                <input type="search" id="dmSearchInput" class="form-control form-control-sm" placeholder="Например: Иванов, староста, 218..." oninput="filterUsersAndDialogs()">
+                <div id="userSearchResults" class="list-group list-group-flush mt-2 d-none" style="max-height: 220px; overflow-y: auto;">
                     {% for u in all_users %}
-                        <option value="{{ u.id }}" {% if active_partner and active_partner.id == u.id %}selected{% endif %}>
-                            {{ u.full_name }} ({{ u.get_role_display }})
-                        </option>
+                    <a
+                        href="{% url 'direct_messages_chat' u.id %}"
+                        class="list-group-item list-group-item-action py-1 px-2 small user-search-item"
+                        data-search="{{ u.full_name|lower }} {{ u.get_role_display|lower }} {% if u.student_profile and u.student_profile.room %}{{ u.student_profile.room.number|lower }}{% endif %}"
+                    >
+                        <div class="fw-semibold">{{ u.full_name }}</div>
+                        <div class="text-body-secondary" style="font-size: 0.78rem;">
+                            {{ u.get_role_display }}{% if u.student_profile and u.student_profile.room %} · комн. {{ u.student_profile.room.number }}{% endif %}
+                        </div>
+                    </a>
                     {% endfor %}
-                </select>
+                    <div id="noUserFound" class="text-body-secondary small text-center py-2 d-none">Никого не найдено</div>
+                </div>
             </div>
         </div>
 
-        <div class="list-group shadow-sm">
+        <div class="small text-body-secondary fw-semibold mb-1 px-1">Ваши диалоги</div>
+        <div class="list-group shadow-sm" id="dialogsList">
             {% for d in dialogs %}
-            <a href="{% url 'direct_messages_chat' d.user.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-start {% if active_partner and active_partner.id == d.user.id %}active{% endif %}">
+            <a
+                href="{% url 'direct_messages_chat' d.user.id %}"
+                class="list-group-item list-group-item-action d-flex justify-content-between align-items-start dialog-item {% if active_partner and active_partner.id == d.user.id %}active{% endif %}"
+                data-search="{{ d.user.full_name|lower }} {{ d.user.get_role_display|lower }} {% if d.user.student_profile and d.user.student_profile.room %}{{ d.user.student_profile.room.number|lower }}{% endif %}"
+            >
                 <div class="me-auto text-truncate">
-                    <div class="fw-semibold small">{{ d.user.full_name }}</div>
+                    <div class="fw-semibold small">
+                        {{ d.user.full_name }}
+                        {% if d.user.student_profile and d.user.student_profile.room %}
+                            <span class="opacity-75 fw-normal">({{ d.user.student_profile.room.number }})</span>
+                        {% endif %}
+                    </div>
                     <div class="small opacity-75 text-truncate" style="max-width: 210px;">{{ d.last_message.text }}</div>
                 </div>
                 {% if d.unread %}
@@ -44,7 +62,7 @@
                 {% endif %}
             </a>
             {% empty %}
-            <div class="list-group-item text-body-secondary small text-center py-3">Диалогов пока нет. Выберите собеседника выше.</div>
+            <div class="list-group-item text-body-secondary small text-center py-3">Диалогов пока нет. Введите имя, роль или комнату выше.</div>
             {% endfor %}
         </div>
     </div>
@@ -93,5 +111,35 @@
 <script>
     const chatBox = document.getElementById("chatBox");
     if (chatBox) { chatBox.scrollTop = chatBox.scrollHeight; }
+
+    function filterUsersAndDialogs() {
+        const q = document.getElementById("dmSearchInput").value.trim().toLowerCase();
+        const resultsBox = document.getElementById("userSearchResults");
+        const userItems = document.querySelectorAll(".user-search-item");
+        const dialogItems = document.querySelectorAll(".dialog-item");
+        const noUserMsg = document.getElementById("noUserFound");
+
+        // Фильтруем существующие диалоги
+        dialogItems.forEach(item => {
+            const hay = item.dataset.search || "";
+            item.classList.toggle("d-none", q !== "" && !hay.includes(q));
+        });
+
+        // Показываем выпадающий список всех пользователей только когда что-то введено
+        if (q === "") {
+            resultsBox.classList.add("d-none");
+            return;
+        }
+        resultsBox.classList.remove("d-none");
+
+        let foundCount = 0;
+        userItems.forEach(item => {
+            const hay = item.dataset.search || "";
+            const match = hay.includes(q);
+            item.classList.toggle("d-none", !match);
+            if (match) foundCount++;
+        });
+        noUserMsg.classList.toggle("d-none", foundCount > 0);
+    }
 </script>
 {% endblock %}

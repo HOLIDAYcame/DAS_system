@@ -1,74 +1,195 @@
 {% extends "base.html" %}
-{% block title %}Личный кабинет{% endblock %}
+{% block title %}Главная — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
 
 {% block content %}
-<div class="row g-4">
-  <div class="col-md-4">
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h5 class="card-title">{{ user.full_name }}</h5>
-        <p class="text-muted mb-2">{{ user.get_role_display }}</p>
-        <hr />
-        {% if profile %}
-        <p class="mb-1">
-          <strong>Комната:</strong> {{ profile.room|default:"Не назначена" }}
-        </p>
-        <p class="mb-1">
-          <strong>Группа:</strong> {{ profile.group_number|default:"—" }} ({{
-          profile.course }} курс)
-        </p>
-        <p class="mb-1">
-          <strong>Оплачено:</strong> {{ profile.payment_amount }} ₽
-        </p>
-        <p class="mb-0"><strong>Акты:</strong> {{ profile.acts.count }}</p>
-        {% else %}
-        <p class="text-muted small mb-0">
-          Учетная запись сотрудника / администратора.
-        </p>
+<!-- Приветствие и быстрые кнопки -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-0">Добро пожаловать, {{ user.first_name|default:user.username }}!</h4>
+        <small class="text-body-secondary">
+            {{ user.get_role_display }}
+            {% if profile and profile.room %} · Комната {{ profile.room.number }}{% endif %}
+        </small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'repair_list' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-wrench me-1"></i>Заявка на ремонт
+        </a>
+        {% if dorm_settings.laundry_url %}
+        <a href="{% url 'laundry_view' %}" class="btn btn-outline-info btn-sm">
+            <i class="bi bi-droplet-half me-1"></i>Прачечная
+        </a>
         {% endif %}
-      </div>
+        <a href="{% url 'messages_hub' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-bell me-1"></i>Сообщения
+            {% if total_unread_count %}<span class="badge bg-danger ms-1">{{ total_unread_count }}</span>{% endif %}
+        </a>
     </div>
-  </div>
+</div>
 
-  <div class="col-md-8">
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h5 class="card-title mb-3">Панель управления</h5>
-        <div class="row g-3">
-          <div class="col-sm-6">
-            <div class="p-3 border rounded bg-body">
-              <h6>Заявки на ремонт</h6>
-              <p class="small text-muted mb-2">
-                Подача и отслеживание статуса заявок.
-              </p>
-              <a href="{% url 'repair_list' %}" class="btn btn-sm btn-primary">Открыть</a>
+<!-- Блок «Требует внимания» только для студсовета и коменданта -->
+{% if staff_stats %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <a href="{% url 'pending_registrations' %}" class="text-decoration-none">
+            <div class="card shadow-sm border-0 h-100 {% if staff_stats.pending_regs %}border-start border-4 border-warning{% endif %}">
+                <div class="card-body py-3">
+                    <div class="small text-body-secondary">Заявки на заселение</div>
+                    <div class="fs-4 fw-bold text-body">{{ staff_stats.pending_regs }}</div>
+                </div>
             </div>
-          </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'eviction_hub' %}" class="text-decoration-none">
+            <div class="card shadow-sm border-0 h-100 {% if staff_stats.active_evictions %}border-start border-4 border-info{% endif %}">
+                <div class="card-body py-3">
+                    <div class="small text-body-secondary">Выселяются сейчас</div>
+                    <div class="fs-4 fw-bold text-body">{{ staff_stats.active_evictions }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'repair_list' %}" class="text-decoration-none">
+            <div class="card shadow-sm border-0 h-100 {% if staff_stats.new_repairs %}border-start border-4 border-danger{% endif %}">
+                <div class="card-body py-3">
+                    <div class="small text-body-secondary">Новые заявки на ремонт</div>
+                    <div class="fs-4 fw-bold text-body">{{ staff_stats.new_repairs }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'student_database' %}" class="text-decoration-none">
+            <div class="card shadow-sm border-0 h-100 {% if staff_stats.med_issues %}border-start border-4 border-danger{% endif %}">
+                <div class="card-body py-3">
+                    <div class="small text-body-secondary">Просрочка мед. справок</div>
+                    <div class="fs-4 fw-bold text-danger">{{ staff_stats.med_issues }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+{% endif %}
 
-          {% if user.can_manage_schedules %}
-          <div class="col-sm-6">
-            <div class="p-3 border rounded bg-body border-primary">
-              <h6>Управление графиками</h6>
-              <p class="small text-muted mb-2">
-                Автогенерация дежурств и проверок чистоты.
-              </p>
-              <span class="badge bg-primary">В разработке (Этап 3)</span>
-            </div>
-          </div>
-          {% endif %} {% if user.can_view_activity_score %}
-          <div class="col-sm-6">
-            <div class="p-3 border rounded bg-body border-warning">
-              <h6>Оценка активности (Закрыто)</h6>
-              <p class="small text-muted mb-2">
-                Внутренний рейтинг студентов для СС.
-              </p>
-              <span class="badge bg-warning text-dark">Доступ открыт</span>
-            </div>
-          </div>
-          {% endif %}
+<div class="row g-4">
+    <!-- Левая колонка: Последний пост из Медиа -->
+    <div class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Последняя новость</h5>
+            <a href="{% url 'media_list' %}" class="small text-decoration-none">Все новости →</a>
         </div>
-      </div>
+        {% if latest_post %}
+        <div class="card shadow-sm mb-4 overflow-hidden">
+            {% if latest_post.image %}
+                <a href="{{ latest_post.image.url }}" target="_blank" class="d-block bg-body-tertiary text-center border-bottom">
+                    <img src="{{ latest_post.image.url }}" alt="{{ latest_post.title }}" class="img-fluid" style="max-height: 400px; width: auto; object-fit: contain;">
+                </a>
+            {% endif %}
+            <div class="card-body">
+                <h5 class="card-title">{{ latest_post.title }}</h5>
+                <p class="card-text small">{{ latest_post.content|truncatechars:260|linebreaksbr }}</p>
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-body-secondary">{{ latest_post.created_at|date:"d.m.Y H:i" }}</small>
+                    <a href="{% url 'media_list' %}" class="btn btn-outline-primary btn-sm">Читать в Медиа</a>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-body text-center text-body-secondary py-4">Новостей пока нет.</div>
+        </div>
+        {% endif %}
+
+        <!-- Последние уведомления -->
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Последние уведомления</h5>
+            <a href="{% url 'messages_hub' %}" class="small text-decoration-none">Все уведомления →</a>
+        </div>
+        <div class="card shadow-sm">
+            <div class="list-group list-group-flush">
+                {% for n in recent_notifications %}
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <strong class="small">{{ n.title }}</strong>
+                        <small class="text-body-secondary">{{ n.created_at|date:"d.m H:i" }}</small>
+                    </div>
+                    <div class="small text-body-secondary">{{ n.message|truncatechars:120 }}</div>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary small py-3">Уведомлений пока нет.</div>
+                {% endfor %}
+            </div>
+        </div>
     </div>
-  </div>
+
+    <!-- Правая колонка: Мероприятие, Дежурство и Ремонт -->
+    <div class="col-lg-5">
+        <!-- Ближайшее мероприятие -->
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Ближайшее мероприятие</h5>
+            <a href="{% url 'events_list' %}" class="small text-decoration-none">Все →</a>
+        </div>
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                {% if upcoming_event %}
+                    <span class="badge bg-primary mb-2">{{ upcoming_event.get_category_display }}</span>
+                    <h6 class="fw-bold mb-1">{{ upcoming_event.title }}</h6>
+                    <div class="small text-body-secondary mb-2">
+                        <i class="bi bi-calendar-event me-1"></i>{{ upcoming_event.date|date:"d.m.Y" }}
+                        {% if upcoming_event.location %} · {{ upcoming_event.location }}{% endif %}
+                    </div>
+                    {% if upcoming_event.description %}
+                        <p class="small mb-2">{{ upcoming_event.description|truncatechars:140 }}</p>
+                    {% endif %}
+                    {% if is_staff_role %}
+                        <a href="{% url 'event_attendance' upcoming_event.id %}" class="btn btn-outline-primary btn-sm">Открыть явочный лист</a>
+                    {% endif %}
+                {% else %}
+                    <p class="small text-body-secondary mb-0">Предстоящих мероприятий пока нет.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Моё ближайшее дежурство -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-calendar-check text-primary me-1"></i>Ближайшее дежурство</h6>
+                    <a href="{% url 'schedule_list' %}" class="small text-decoration-none">График →</a>
+                </div>
+                {% if next_duty %}
+                    <div class="fs-5 fw-bold">{{ next_duty.date|date:"d.m.Y" }}</div>
+                    <small class="text-body-secondary">Комната {{ next_duty.room.number }} · {{ next_duty.sector.name }}</small>
+                {% elif profile and profile.room %}
+                    <small class="text-body-secondary">В ближайшем графике дежурств вашей комнаты нет.</small>
+                {% else %}
+                    <small class="text-body-secondary">Комната не привязана к аккаунту.</small>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Статус последней заявки на ремонт -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-tools text-primary me-1"></i>Последняя заявка на ремонт</h6>
+                    <a href="{% url 'repair_list' %}" class="small text-decoration-none">Все →</a>
+                </div>
+                {% if last_repair %}
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="small">{{ last_repair.get_category_display }}</strong>
+                        <span class="badge {% if last_repair.status == 'done' %}bg-success{% elif last_repair.status == 'in_progress' %}bg-warning text-dark{% elif last_repair.status == 'rejected' %}bg-danger{% else %}bg-secondary{% endif %}">
+                            {{ last_repair.get_status_display }}
+                        </span>
+                    </div>
+                    <div class="small text-body-secondary">{{ last_repair.description|truncatechars:100 }}</div>
+                {% else %}
+                    <small class="text-body-secondary">Вы ещё не подавали заявок на ремонт.</small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}

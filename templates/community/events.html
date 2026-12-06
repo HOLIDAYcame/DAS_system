@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Мероприятия{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Мероприятия общежития</h4>
+        <small class="text-body-secondary">Спортивные, культурные, собрания и санитарные дни</small>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<!-- Фильтры по категориям и сортировка -->
+<form method="get" class="card shadow-sm mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap gap-1">
+            <a href="?sort={{ sort_by }}" class="btn btn-sm {% if not selected_category %}btn-primary{% else %}btn-outline-secondary{% endif %}">Все</a>
+            {% for code, label in categories %}
+                <a href="?category={{ code }}&sort={{ sort_by }}" class="btn btn-sm {% if selected_category == code %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                    {{ label }}
+                </a>
+            {% endfor %}
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+            <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="upcoming" {% if sort_by == 'upcoming' %}selected{% endif %}>Сначала ближайшие</option>
+                <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Сначала новые</option>
+                <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Сначала старые</option>
+            </select>
+        </div>
+    </div>
+</form>
+
+<div class="row g-4">
+    {% if can_event %}
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Создать мероприятие</h5>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_event">
+                    <div class="mb-2">
+                        <label class="form-label small">Название *</label>
+                        <input type="text" name="title" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Категория *</label>
+                        <select name="category" class="form-select form-select-sm">
+                            {% for code, label in categories %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label class="form-label small">Дата *</label>
+                            <input type="date" name="date" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small">Баллы (СС)</label>
+                            <input type="number" name="points" value="5" min="1" max="50" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Место проведения</label>
+                        <input type="text" name="location" placeholder="Напр. Красный уголок (225)" class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">Описание</label>
+                        <textarea name="description" rows="3" class="form-control form-control-sm"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Добавить мероприятие</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{% if can_event %}col-lg-8{% else %}col-12{% endif %}">
+        {% for ev in events %}
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <span class="badge {% if ev.category == 'sport' %}bg-success{% elif ev.category == 'cultural' %}bg-primary{% elif ev.category == 'sanitary' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                            {{ ev.get_category_display }}
+                        </span>
+                        {% if ev.date < today %}
+                            <span class="badge bg-body-secondary text-body-secondary">Прошло</span>
+                        {% endif %}
+                        {# Баллы видны ТОЛЬКО студсовету и администрации #}
+                        {% if can_mark %}
+                            <span class="badge bg-dark">Базовый балл: +{{ ev.points }}</span>
+                        {% endif %}
+                        <h5 class="mt-2 mb-1">{{ ev.title }}</h5>
+                        <div class="small text-body-secondary">
+                            <i class="bi bi-calendar-event me-1"></i>{{ ev.date|date:"d.m.Y" }}
+                            {% if ev.location %} · <i class="bi bi-geo-alt me-1"></i>{{ ev.location }}{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        {% if can_mark %}
+                            <a href="{% url 'event_attendance' ev.id %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-list-check me-1"></i>Явочный лист
+                            </a>
+                        {% endif %}
+                        {% if can_event %}
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_event">
+                            <input type="hidden" name="event_id" value="{{ ev.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить мероприятие?')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% if ev.description %}
+                    <p class="small mt-2 mb-0">{{ ev.description|linebreaksbr }}</p>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="card shadow-sm">
+            <div class="card-body text-center text-body-secondary py-5">Мероприятий по выбранному фильтру пока нет.</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

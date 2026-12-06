@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Медиа и новости{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0">Медиа и новости</h4>
+        <small class="text-body-secondary">Объявления, фотоотчёты и новости общежития</small>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    {% if can_post %}
+    <div class="col-lg-4">
+        <div class="card shadow-sm sticky-top" style="top: 1rem;">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Новый пост</h5>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_post">
+                    <div class="mb-2">
+                        <label class="form-label small">Заголовок *</label>
+                        <input type="text" name="title" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Текст поста *</label>
+                        <textarea name="content" rows="4" class="form-control form-control-sm" required></textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Картинка (необязательно)</label>
+                        <input type="file" name="image" accept="image/*" class="form-control form-control-sm">
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_pinned" id="pinPost">
+                        <label class="form-check-label small" for="pinPost">Закрепить наверху</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Опубликовать</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{% if can_post %}col-lg-8{% else %}col-12{% endif %}">
+        {% for post in posts %}
+        <div class="card shadow-sm mb-3 {% if post.is_pinned %}border-primary{% endif %}">
+            {% if post.image %}
+                <a href="{{ post.image.url }}" target="_blank" class="d-block bg-body-tertiary text-center border-bottom">
+                    <img src="{{ post.image.url }}" alt="{{ post.title }}" class="img-fluid" style="max-height: 520px; width: auto; object-fit: contain;">
+                </a>
+            {% endif %}
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        {% if post.is_pinned %}
+                            <span class="badge bg-primary mb-1"><i class="bi bi-pin-angle-fill me-1"></i>Закреплено</span>
+                        {% endif %}
+                        <h5 class="card-title mb-1">{{ post.title }}</h5>
+                    </div>
+                    {% if can_post %}
+                    <div class="d-flex gap-1">
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle_pin">
+                            <input type="hidden" name="post_id" value="{{ post.id }}">
+                            <button type="submit" class="btn btn-sm {% if post.is_pinned %}btn-primary{% else %}btn-outline-secondary{% endif %}" title="{% if post.is_pinned %}Открепить пост{% else %}Закрепить пост{% endif %}">
+                                <i class="bi {% if post.is_pinned %}bi-pin-angle-fill{% else %}bi-pin-angle{% endif %}"></i>
+                            </button>
+                        </form>
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_post">
+                            <input type="hidden" name="post_id" value="{{ post.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить этот пост?')" title="Удалить">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+                <p class="card-text small mt-2 mb-2">{{ post.content|linebreaksbr|urlize }}</p>
+                <small class="text-body-secondary">
+                    {{ post.author.full_name|default:"Медиацентр" }} · {{ post.created_at|date:"d.m.Y H:i" }}
+                </small>
+            </div>
+        </div>
+        {% empty %}
+        <div class="card shadow-sm">
+            <div class="card-body text-center text-body-secondary py-5">Постов пока нет.</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

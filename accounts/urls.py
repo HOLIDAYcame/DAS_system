@@ -18,4 +18,5 @@ urlpatterns = [
     path("students/import-sectors/", views.import_sectors_excel, name="import_sectors_excel"),
     path("register/", views.register_student, name="register_student"),
     path("registrations/", views.pending_registrations, name="pending_registrations"),
+    path("evictions/", views.eviction_hub, name="eviction_hub"),
 ]

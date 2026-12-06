@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Прачечная — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-droplet-half text-primary me-2"></i>Прачечная (статус машин)</h4>
+        <small class="text-body-secondary">Мониторинг занятости и оплата стирки в реальном времени (MyLaundry)</small>
+    </div>
+    {% if dorm_settings.laundry_url %}
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('laundryFrame').src = document.getElementById('laundryFrame').src">
+            <i class="bi bi-arrow-clockwise me-1"></i>Обновить
+        </button>
+        <a href="{{ dorm_settings.laundry_url }}" target="_blank" class="btn btn-primary btn-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Открыть на сайте MyLaundry
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% if dorm_settings.laundry_url %}
+<div class="card shadow-sm overflow-hidden">
+    <div class="ratio" style="--bs-aspect-ratio: 65%; min-height: 580px;">
+        <iframe
+            id="laundryFrame"
+            src="{{ dorm_settings.laundry_url }}"
+            title="Статус стиральных машин MyLaundry"
+            style="border: 0; width: 100%; height: 100%;"
+            allow="payment"
+            loading="lazy"
+        ></iframe>
+    </div>
+    <div class="card-footer small text-body-secondary">
+        Если окно выше не загружается (ограничение браузера или сервиса оплаты), нажмите кнопку <strong>«Открыть на сайте MyLaundry»</strong> справа сверху.
+    </div>
+</div>
+{% else %}
+<div class="card shadow-sm">
+    <div class="card-body text-center text-body-secondary py-5">
+        Ссылка на прачечную не указана. Добавьте её в <strong>Админке → Настройки брендинга</strong>.
+    </div>
+</div>
+{% endif %}
+{% endblock %}

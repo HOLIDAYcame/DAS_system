@@ -3,6 +3,7 @@ from django.db import models
 # Create your models here.
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.conf import settings
 
 
 class User(AbstractUser):
@@ -144,7 +145,7 @@ class StudentProfile(models.Model):
     doc_fluorography = models.FileField("Флюорография", upload_to="student_docs/fluro/", blank=True, null=True)
     doc_snils = models.FileField("СНИЛС", upload_to="student_docs/snils/", blank=True, null=True)
     doc_dermatologist = models.FileField("Справка от дерматолога", upload_to="student_docs/derma/", blank=True, null=True)
-
+    
     approval_status = models.CharField(
         "Статус проверки",
         max_length=15,
@@ -186,6 +187,22 @@ class StudentProfile(models.Model):
     contract_number = models.CharField("Номер договора", max_length=50, blank=True)
     check_in_date = models.DateField("Дата заселения", null=True, blank=True)
     in_folder = models.BooleanField("Документы в папке", default=False)
+
+    # Обходной лист и архив выселения
+    eviction_in_progress = models.BooleanField("Оформляется выселение", default=False)
+    linen_returned = models.BooleanField("Постельное бельё сдано", default=False)
+    room_inspected = models.BooleanField("Комната проверена и принята", default=False)
+    room_inspected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inspected_evictions",
+        verbose_name="Кто принял комнату",
+    )
+    eviction_date = models.DateField("Дата выселения", null=True, blank=True)
+    eviction_reason = models.CharField("Причина выселения", max_length=200, blank=True)
+    evicted_from_room = models.CharField("Комната до выселения", max_length=20, blank=True)
 
     # Медицина
     med_086_date = models.DateField("Справка 086/у (от числа)", null=True, blank=True)
@@ -258,6 +275,12 @@ class DormSettings(models.Model):
         "Ссылка на логотип / талисман",
         blank=True,
         help_text="Прямая ссылка на PNG/SVG логотипа (если пусто — используется стандартная иконка).",
+    )
+    laundry_url = models.URLField(
+        "Ссылка на прачечную (MyLaundry)",
+        blank=True,
+        default="https://washer.mylaundry.ru/device/pr8das2",
+        help_text="Ссылка на терминал MyLaundry вашего общежития. Если оставить пустым — раздел «Прачечная» скроется.",
     )
 
     class Meta:

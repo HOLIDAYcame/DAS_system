@@ -10,4 +10,6 @@ urlpatterns = [
     path("messages/dialogs/", views.direct_messages, name="direct_messages"),
     path("messages/dialogs/<int:user_id>/", views.direct_messages, name="direct_messages_chat"),
     path("guest/", views.guest_home, name="guest_home"),
+    path("media/", views.media_list, name="media_list"),
+    path("events/", views.events_list, name="events_list"),
 ]

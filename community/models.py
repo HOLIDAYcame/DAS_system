@@ -9,6 +9,7 @@ class Event(models.Model):
         SPORT = "sport", "Спортивное (спорторг)"
         SANITARY = "sanitary", "Сан. день (сансектор)"
         GENERAL = "general", "Общее собрание"
+        OTHER = "other", "Другое"
 
     title = models.CharField("Название мероприятия", max_length=200)
     category = models.CharField(
@@ -18,6 +19,7 @@ class Event(models.Model):
         default=Category.CULTURAL,
     )
     date = models.DateField("Дата проведения")
+    location = models.CharField("Место проведения", max_length=150, blank=True)
     description = models.TextField("Описание", blank=True)
     points = models.PositiveSmallIntegerField("Баллы за посещение", default=5)
     created_by = models.ForeignKey(
@@ -74,6 +76,7 @@ class NewsPost(models.Model):
     """Посты и объявления (медийщик / студсовет)."""
     title = models.CharField("Заголовок", max_length=200)
     content = models.TextField("Текст поста")
+    image = models.ImageField("Изображение", upload_to="news_images/", blank=True, null=True)
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -145,6 +148,7 @@ class Notification(models.Model):
         EVENT = "event", "Мероприятие"
         SUMMON = "summon", "Вызов в студсовет"
         WARNING = "warning", "Важно / Предупреждение"
+        OTHER = "other", "Другое"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,

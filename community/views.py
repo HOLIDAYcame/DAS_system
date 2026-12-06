@@ -5,6 +5,7 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import Sector, StudentProfile, User
 from .models import BudgetItem, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification, CouncilMember
+from datetime import date
 
 
 def _can_create_event(user):
@@ -21,16 +22,63 @@ def _can_mark_attendance(user):
 
 @login_required
 def community_home(request):
-    can_event = _can_create_event(request.user)
+    """Редирект со старого маршрута на Мероприятия, чтобы ничего не сломалось."""
+    return redirect("events_list")
+
+
+@login_required
+def media_list(request):
+    """Отдельный раздел «Медиа» с постами и картинками."""
     can_post = _can_create_post(request.user)
 
-    if request.method == "POST":
+    if request.method == "POST" and can_post:
         action = request.POST.get("action")
+        if action == "create_post":
+            title = request.POST.get("title", "").strip()
+            content = request.POST.get("content", "").strip()
+            is_pinned = request.POST.get("is_pinned") == "on"
+            image = request.FILES.get("image")
+            if title and content:
+                NewsPost.objects.create(
+                    title=title,
+                    content=content,
+                    image=image,
+                    is_pinned=is_pinned,
+                    author=request.user,
+                )
+                messages.success(request, "Пост опубликован.")
+        elif action == "delete_post":
+            post_id = request.POST.get("post_id")
+            NewsPost.objects.filter(id=post_id).delete()
+            messages.info(request, "Пост удалён.")
+        elif action == "toggle_pin":
+            post = get_object_or_404(NewsPost, id=request.POST.get("post_id"))
+            post.is_pinned = not post.is_pinned
+            post.save()
+            messages.info(request, "Пост закреплён." if post.is_pinned else "Пост откреплён.")
+        return redirect("media_list")
 
-        if action == "create_event" and can_event:
+    posts = NewsPost.objects.select_related("author").all()
+    return render(
+        request,
+        "community/media.html",
+        {"posts": posts, "can_post": can_post},
+    )
+
+
+@login_required
+def events_list(request):
+    """Отдельный раздел «Мероприятия» с фильтрацией по категориям и сортировкой."""
+    can_event = _can_create_event(request.user)
+    can_mark = _can_mark_attendance(request.user)
+
+    if request.method == "POST" and can_event:
+        action = request.POST.get("action")
+        if action == "create_event":
             title = request.POST.get("title", "").strip()
             event_date = request.POST.get("date")
             category = request.POST.get("category", Event.Category.CULTURAL)
+            location = request.POST.get("location", "").strip()
             points = int(request.POST.get("points") or 5)
             description = request.POST.get("description", "").strip()
             if title and event_date:
@@ -38,80 +86,154 @@ def community_home(request):
                     title=title,
                     date=event_date,
                     category=category,
+                    location=location,
                     points=points,
                     description=description,
                     created_by=request.user,
                 )
-            return redirect("community_home")
+                messages.success(request, "Мероприятие создано.")
+        elif action == "delete_event":
+            Event.objects.filter(id=request.POST.get("event_id")).delete()
+            messages.info(request, "Мероприятие удалено.")
+        return redirect("events_list")
 
-        if action == "create_post" and can_post:
-            title = request.POST.get("title", "").strip()
-            content = request.POST.get("content", "").strip()
-            if title and content:
-                NewsPost.objects.create(
-                    title=title,
-                    content=content,
-                    author=request.user,
-                )
-            return redirect("community_home")
+    selected_category = request.GET.get("category", "")
+    sort_by = request.GET.get("sort", "upcoming")
+
+    events_qs = Event.objects.select_related("created_by").all()
+    if selected_category:
+        events_qs = events_qs.filter(category=selected_category)
+
+    if sort_by == "upcoming":
+        today = date.today()
+        upcoming = list(events_qs.filter(date__gte=today).order_by("date"))
+        past = list(events_qs.filter(date__lt=today).order_by("-date"))
+        events = upcoming + past
+    elif sort_by == "oldest":
+        events = events_qs.order_by("date")
+    else:
+        events = events_qs.order_by("-date")
 
     return render(
         request,
-        "community/home.html",
+        "community/events.html",
         {
-            "events": Event.objects.all(),
-            "posts": NewsPost.objects.select_related("author").all(),
+            "events": events,
             "categories": Event.Category.choices,
+            "selected_category": selected_category,
+            "sort_by": sort_by,
             "can_event": can_event,
-            "can_post": can_post,
-            "can_mark": _can_mark_attendance(request.user),
+            "can_mark": can_mark,
+            "today": date.today(),
         },
     )
 
 
 @login_required
 def event_attendance(request, event_id):
+    """Явочный лист с поиском, фильтрацией (был/не был) и ручной правкой баллов."""
     if not _can_mark_attendance(request.user):
-        return HttpResponseForbidden("Доступ только для студсовета и администрации")
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
     event = get_object_or_404(Event, id=event_id)
-    students = StudentProfile.objects.select_related("user", "room").filter(is_evicted=False).order_by("room__number", "user__last_name")
 
     if request.method == "POST":
-        selected_ids = set(map(int, request.POST.getlist("students")))
-        existing_ids = set(
-            EventAttendance.objects.filter(event=event).values_list("student_id", flat=True)
-        )
+        # Обрабатываем только видимые в таблице строки, чтобы фильтр не стирал чужие отметки
+        visible_ids = [int(x) for x in request.POST.getlist("visible_students") if x.isdigit()]
+        checked_ids = set(int(x) for x in request.POST.getlist("students") if x.isdigit())
 
-        # Удаляем снятые галочки
-        to_remove = existing_ids - selected_ids
-        if to_remove:
-            EventAttendance.objects.filter(event=event, student_id__in=to_remove).delete()
+        existing_map = {
+            a.student_id: a
+            for a in EventAttendance.objects.filter(event=event, student_id__in=visible_ids)
+        }
 
-        # Добавляем новые отметки
-        to_add = selected_ids - existing_ids
-        EventAttendance.objects.bulk_create([
-            EventAttendance(
-                event=event,
-                student_id=sid,
-                points_awarded=event.points,
-                marked_by=request.user,
-            )
-            for sid in to_add
-        ])
-        return redirect("event_attendance", event_id=event.id)
+        for sid in visible_ids:
+            if sid in checked_ids:
+                raw_pts = request.POST.get(f"points_{sid}", "").strip()
+                try:
+                    pts = int(raw_pts) if raw_pts else event.points
+                except ValueError:
+                    pts = event.points
 
-    attended_ids = set(
-        EventAttendance.objects.filter(event=event).values_list("student_id", flat=True)
+                if sid in existing_map:
+                    att = existing_map[sid]
+                    if att.points_awarded != pts:
+                        att.points_awarded = pts
+                        att.marked_by = request.user
+                        att.save()
+                else:
+                    EventAttendance.objects.create(
+                        event=event,
+                        student_id=sid,
+                        points_awarded=pts,
+                        marked_by=request.user,
+                    )
+            else:
+                if sid in existing_map:
+                    existing_map[sid].delete()
+
+        messages.success(request, "Явочный лист и баллы сохранены.")
+        # Сохраняем текущие параметры поиска/фильтра после редиректа
+        query_str = request.POST.get("return_query", "")
+        return redirect(f"{request.path}?{query_str}" if query_str else request.path)
+
+    # Параметры поиска, фильтрации и сортировки
+    q = request.GET.get("q", "").strip()
+    status_filter = request.GET.get("status", "all")
+    sort_by = request.GET.get("sort", "room")
+
+    students_qs = StudentProfile.objects.select_related("user", "room").filter(
+        is_evicted=False,
+        approval_status=StudentProfile.ApprovalStatus.APPROVED,
     )
+    att_map = {
+        a.student_id: a.points_awarded
+        for a in EventAttendance.objects.filter(event=event)
+    }
+
+    rows = []
+    q_lower = q.lower()
+    for s in students_qs:
+        is_present = s.id in att_map
+        pts = att_map.get(s.id, event.points)
+
+        # Регистронезависимый поиск на кириллице (работает в SQLite)
+        if q_lower:
+            haystack = f"{s.user.full_name} {s.room.number if s.room else ''} {s.group_number}".lower()
+            if q_lower not in haystack:
+                continue
+
+        if status_filter == "present" and not is_present:
+            continue
+        if status_filter == "absent" and is_present:
+            continue
+
+        rows.append({
+            "student": s,
+            "is_present": is_present,
+            "points": pts,
+        })
+
+    if sort_by == "name":
+        rows.sort(key=lambda r: r["student"].user.full_name.lower())
+    elif sort_by == "present_first":
+        rows.sort(key=lambda r: (not r["is_present"], r["student"].user.full_name.lower()))
+    elif sort_by == "points":
+        rows.sort(key=lambda r: (-r["points"] if r["is_present"] else 1, r["student"].user.full_name.lower()))
+    else:
+        rows.sort(key=lambda r: (r["student"].room.number if r["student"].room else "9999", r["student"].user.full_name.lower()))
 
     return render(
         request,
         "community/attendance.html",
         {
             "event": event,
-            "students": students,
-            "attended_ids": attended_ids,
+            "rows": rows,
+            "total_present": len(att_map),
+            "q": q,
+            "status_filter": status_filter,
+            "sort_by": sort_by,
+            "return_query": request.GET.urlencode(),
         },
     )
 
@@ -250,7 +372,9 @@ def direct_messages(request, user_id=None):
     # Собираем список всех, с кем уже есть переписка
     all_my_msgs = DirectMessage.objects.filter(
         Q(sender=request.user) | Q(recipient=request.user)
-    ).select_related("sender", "recipient").order_by("-created_at")
+    ).select_related(
+        "sender", "recipient", "sender__student_profile__room", "recipient__student_profile__room"
+    ).order_by("-created_at")
 
     dialogs_map = {}
     for msg in all_my_msgs:
@@ -294,7 +418,12 @@ def direct_messages(request, user_id=None):
             | Q(sender=active_partner, recipient=request.user)
         ).select_related("sender")
 
-    all_users = User.objects.filter(is_active=True).exclude(id=request.user.id).order_by("last_name", "first_name")
+    all_users = (
+        User.objects.filter(is_active=True)
+        .exclude(id=request.user.id)
+        .select_related("student_profile__room")
+        .order_by("last_name", "first_name")
+    )
 
     return render(
         request,

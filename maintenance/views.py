@@ -94,3 +94,7 @@ def linen_list(request):
         "maintenance/linen_list.html",
         {"records": records, "students": students},
     )
+
+@login_required
+def laundry_view(request):
+    return render(request, "maintenance/laundry.html")

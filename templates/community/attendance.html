@@ -1,49 +1,94 @@
 {% extends "base.html" %}
-{% block title %}Явочный лист: {{ event.title }}{% endblock %}
+{% block title %}Явочный лист — {{ event.title }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h4 class="mb-0">Явочный лист: {{ event.title }}</h4>
-        <small class="text-muted">{{ event.date|date:"d.m.Y" }} · Баллы за явку: +{{ event.points }}</small>
+        <small class="text-body-secondary">
+            {{ event.date|date:"d.m.Y" }} · {{ event.get_category_display }} ·
+            Базовый балл: <strong>+{{ event.points }}</strong> · Отмечено всего: <strong>{{ total_present }}</strong>
+        </small>
     </div>
-    <a href="{% url 'community_home' %}" class="btn btn-outline-secondary btn-sm">Назад</a>
+    <a href="{% url 'events_list' %}" class="btn btn-outline-secondary btn-sm">← К мероприятиям</a>
 </div>
 
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<!-- Поиск, фильтр присутствия и сортировка -->
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по ФИО, комнате или группе...">
+    </div>
+    <div class="col-md-3">
+        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Все студенты</option>
+            <option value="present" {% if status_filter == 'present' %}selected{% endif %}>Только посетившие</option>
+            <option value="absent" {% if status_filter == 'absent' %}selected{% endif %}>Не посетившие</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="room" {% if sort_by == 'room' %}selected{% endif %}>Сортировка: по комнате</option>
+            <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Сортировка: по ФИО</option>
+            <option value="present_first" {% if sort_by == 'present_first' %}selected{% endif %}>Сначала посетившие</option>
+            <option value="points" {% if sort_by == 'points' %}selected{% endif %}>По баллам (убыв.)</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill">Найти</button>
+        {% if q or status_filter != 'all' %}
+            <a href="{% url 'event_attendance' event.id %}" class="btn btn-outline-secondary btn-sm">×</a>
+        {% endif %}
+    </div>
+</form>
+
+<!-- Таблица отметок -->
 <form method="post" class="card shadow-sm">
     {% csrf_token %}
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <span class="small text-muted">Отметьте присутствующих студентов галочками:</span>
-            <button type="submit" class="btn btn-success btn-sm">Сохранить явку</button>
-        </div>
+    <input type="hidden" name="return_query" value="{{ return_query }}">
 
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th style="width: 40px;">Явка</th>
-                        <th>Комната</th>
-                        <th>ФИО</th>
-                        <th>Группа</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in students %}
-                    <tr>
-                        <td>
-                            <input type="checkbox" name="students" value="{{ s.id }}" class="form-check-input" {% if s.id in attended_ids %}checked{% endif %}>
-                        </td>
-                        <td><strong>{{ s.room.number|default:"—" }}</strong></td>
-                        <td>{{ s.user.full_name }}</td>
-                        <td class="text-muted small">{{ s.group_number }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="4" class="text-center text-muted py-3">В базе нет студентов.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="small text-body-secondary">Отметьте присутствующих. Баллы можно изменить вручную (например, за призовое место).</span>
+        <button type="submit" class="btn btn-success btn-sm">Сохранить явку и баллы</button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 60px;" class="text-center">Был</th>
+                    <th style="width: 90px;">Комната</th>
+                    <th>ФИО студента</th>
+                    <th style="width: 140px;">Группа</th>
+                    <th style="width: 140px;">Баллы</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr class="{% if r.is_present %}table-success{% endif %}">
+                    <td class="text-center">
+                        <input type="hidden" name="visible_students" value="{{ r.student.id }}">
+                        <input class="form-check-input" type="checkbox" name="students" value="{{ r.student.id }}" {% if r.is_present %}checked{% endif %}>
+                    </td>
+                    <td><strong>{{ r.student.room.number|default:"—" }}</strong></td>
+                    <td>{{ r.student.user.full_name }}</td>
+                    <td class="small text-body-secondary">{{ r.student.group_number|default:"—" }}</td>
+                    <td>
+                        <input type="number" name="points_{{ r.student.id }}" value="{{ r.points }}" min="0" max="100" class="form-control form-control-sm">
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-body-secondary py-4">По вашему запросу студентов не найдено.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </form>
 {% endblock %}
