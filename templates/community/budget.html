@@ -1,80 +1,126 @@
 {% extends "base.html" %}
-{% block title %}Сметы и раздатка{% endblock %}
+{% block title %}Сметы и закупки{% endblock %}
 
 {% block content %}
+<style>
+    @media print {
+        nav, .d-print-none { display: none !important; }
+        body, .card { background: #fff !important; color: #000 !important; box-shadow: none !important; }
+        table, th, td { border-color: #000 !important; color: #000 !important; }
+    }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Сметы и раздатка</h4>
+        <small class="text-body-secondary">Создавайте отдельные сметы по мероприятиям или закупкам</small>
+    </div>
+    <button type="button" class="btn btn-outline-secondary btn-sm d-print-none" onclick="window.print()">
+        <i class="bi bi-printer me-1"></i>Печать реестра (Ч/Б)
+    </button>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small d-print-none">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
 <div class="row g-4">
-    <div class="col-md-4">
+    <!-- Форма создания новой сметы -->
+    <div class="col-lg-4 d-print-none">
         <div class="card shadow-sm">
             <div class="card-body">
-                <h5 class="card-title mb-3">Добавить в смету</h5>
+                <h5 class="card-title mb-3">Создать новую смету</h5>
                 <form method="post">
                     {% csrf_token %}
-                    <input type="hidden" name="action" value="create">
+                    <input type="hidden" name="action" value="create_budget">
+                    <div class="mb-2">
+                        <label class="form-label small">Название сметы *</label>
+                        <input type="text" name="title" placeholder="Напр. Смета на День первокурсника" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Привязка к мероприятию</label>
+                        <select name="event_id" class="form-select form-select-sm">
+                            <option value="">— Без привязки —</option>
+                            {% for ev in events %}
+                                <option value="{{ ev.id }}">{{ ev.date|date:"d.m.Y" }} — {{ ev.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                     <div class="mb-3">
-                        <label class="form-label small">Наименование (раздатка / инвентарь)</label>
-                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Напр. Мерч на посвят, мячи" required>
+                        <label class="form-label small">Примечание / обоснование</label>
+                        <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Краткий комментарий..."></textarea>
                     </div>
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="form-label small">Кол-во</label>
-                            <input type="number" name="quantity" value="1" min="1" class="form-control form-control-sm">
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label small">Сумма (₽)</label>
-                            <input type="number" step="0.01" name="estimated_cost" value="0" class="form-control form-control-sm">
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm w-100">Добавить позицию</button>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-plus-lg me-1"></i>Создать и перейти к заполнению
+                    </button>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="col-md-8">
+    <!-- Список созданных смет -->
+    <div class="col-lg-8">
         <div class="card shadow-sm">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="card-title mb-0">Смета и раздаточный материал</h5>
-                    <span class="badge bg-success fs-6">Итого: {{ total_sum }} ₽</span>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-sm table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Наименование</th>
-                                <th>Кол-во</th>
-                                <th>Сумма</th>
-                                <th>Статус</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in items %}
-                            <tr>
-                                <td>
-                                    <strong>{{ item.title }}</strong>
-                                    <div class="small text-muted">{{ item.created_at|date:"d.m.Y" }}</div>
-                                </td>
-                                <td>{{ item.quantity }} шт.</td>
-                                <td>{{ item.estimated_cost }} ₽</td>
-                                <td>
-                                    <form method="post" class="m-0">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="update_status">
-                                        <input type="hidden" name="item_id" value="{{ item.id }}">
-                                        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
-                                            {% for code, label in statuses %}
-                                                <option value="{{ code }}" {% if item.status == code %}selected{% endif %}>{{ label }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    </form>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr><td colspan="4" class="text-center text-muted py-3">Смета пока пуста.</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>№</th>
+                            <th>Название сметы</th>
+                            <th>Позиций</th>
+                            <th>Статус</th>
+                            <th class="text-end">Сумма</th>
+                            <th class="text-end d-print-none">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in budgets %}
+                        <tr>
+                            <td class="text-body-secondary small">{{ b.id }}</td>
+                            <td>
+                                <a href="{% url 'budget_detail' b.id %}" class="fw-semibold text-decoration-none">{{ b.title }}</a>
+                                <div class="small text-body-secondary">
+                                    {{ b.created_at|date:"d.m.Y" }}
+                                    {% if b.event %} · {{ b.event.title }}{% endif %}
+                                </div>
+                            </td>
+                            <td class="small">{{ b.items_count }}</td>
+                            <td>
+                                <span class="badge {% if b.status == 'completed' %}bg-success{% elif b.status == 'approved' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ b.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="text-end fw-bold text-nowrap">{{ b.total_sum|default:0|floatformat:2 }} ₽</td>
+                            <td class="text-end text-nowrap d-print-none">
+                                <a href="{% url 'budget_detail' b.id %}" class="btn btn-outline-primary btn-sm">Открыть</a>
+                                <form method="post" class="d-inline m-0">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_budget">
+                                    <input type="hidden" name="budget_id" value="{{ b.id }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить смету целиком?')" title="Удалить">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-body-secondary py-4">Смет пока нет. Создайте первую слева.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if budgets %}
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="4" class="text-end">Общая сумма по всем сметам:</th>
+                            <th class="text-end text-nowrap">{{ grand_total|floatformat:2 }} ₽</th>
+                            <th class="d-print-none"></th>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
             </div>
         </div>
     </div>

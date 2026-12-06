@@ -1,5 +1,26 @@
 from django.contrib import admin
-from .models import BudgetItem, CouncilMember, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification
+from .models import (
+    Budget,
+    BudgetItem,
+    CouncilMember,
+    DirectMessage,
+    Event,
+    EventAttendance,
+    InfoArticle,
+    NewsPost,
+    Notification,
+)
+
+class BudgetItemInline(admin.TabularInline):
+    model = BudgetItem
+    extra = 1
+
+
+@admin.register(Budget)
+class BudgetAdmin(admin.ModelAdmin):
+    list_display = ("title", "event", "status", "created_by", "created_at")
+    list_filter = ("status", "created_at")
+    inlines = [BudgetItemInline]
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):

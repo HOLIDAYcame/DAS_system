@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Смета №{{ budget.id }} — {{ budget.title }}{% endblock %}
+
+{% block content %}
+<style>
+    .print-only { display: none; }
+    @media print {
+        nav, .d-print-none { display: none !important; }
+        .print-only { display: block !important; }
+        body, .card { background: #fff !important; color: #000 !important; box-shadow: none !important; border: none !important; }
+        .container { max-width: 100% !important; padding: 0 !important; }
+        table, th, td { border: 1px solid #000 !important; color: #000 !important; background: #fff !important; }
+        .badge { border: 1px solid #000; color: #000 !important; background: transparent !important; }
+    }
+</style>
+
+<!-- Официальная шапка для печати (видна только на бумаге / PDF) -->
+<div class="print-only mb-4">
+    <div class="text-center mb-3">
+        <div class="small">{{ dorm_settings.university_name|default:"ФГБОУ ВО «КНИТУ»" }} · {{ dorm_settings.dorm_name|default:"ДАС № 2" }}</div>
+        <h4 class="fw-bold mt-2 mb-1">СМЕТА РАСХОДОВ № {{ budget.id }}</h4>
+        <div class="fw-semibold">{{ budget.title }}</div>
+        <div class="small">от {{ budget.created_at|date:"d.m.Y" }}{% if budget.event %} · Мероприятие: {{ budget.event.title }}{% endif %}</div>
+    </div>
+    {% if budget.notes %}
+        <div class="small mb-2"><strong>Обоснование:</strong> {{ budget.notes }}</div>
+    {% endif %}
+</div>
+
+<!-- Верхняя панель на экране -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+    <div>
+        <h4 class="mb-0">Смета №{{ budget.id }}: {{ budget.title }}</h4>
+        <small class="text-body-secondary">
+            Создана {{ budget.created_at|date:"d.m.Y" }} · Составил: {{ budget.created_by.full_name|default:"—" }}
+            {% if budget.event %} · Мероприятие: {{ budget.event.title }}{% endif %}
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'budget_list' %}" class="btn btn-outline-secondary btn-sm">← Все сметы</a>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Печать сметы (Ч/Б)
+        </button>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small d-print-none">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<!-- Статус и параметры сметы (на экране) -->
+<form method="post" class="card shadow-sm mb-3 d-print-none">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update_budget">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Название сметы</label>
+                <input type="text" name="title" value="{{ budget.title }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Статус сметы</label>
+                <select name="status" class="form-select form-select-sm">
+                    {% for code, label in budget_statuses %}
+                        <option value="{{ code }}" {% if budget.status == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Примечание / обоснование</label>
+                <input type="text" name="notes" value="{{ budget.notes }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary btn-sm w-100">Сохранить</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Форма добавления позиции в смету -->
+<form method="post" class="card shadow-sm mb-3 d-print-none">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_item">
+    <div class="card-body py-2 px-3">
+        <div class="small fw-semibold mb-2">Добавить позицию в смету</div>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Наименование *</label>
+                <input type="text" name="title" placeholder="Напр. Вода 0.5 л / Бумага А4" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-0">Кол-во *</label>
+                <input type="number" name="quantity" id="qtyInput" value="1" min="1" class="form-control form-control-sm" oninput="calcPreview()" required>
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label small mb-0">Ед.</label>
+                <input type="text" name="unit" value="шт." class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-0">Цена за ед. (₽) *</label>
+                <input type="number" step="0.01" name="unit_price" id="priceInput" value="0" min="0" class="form-control form-control-sm" oninput="calcPreview()" required>
+            </div>
+            <div class="col-6 col-md-3 d-flex align-items-center gap-2">
+                <span class="small text-body-secondary text-nowrap" id="sumPreview">= 0.00 ₽</span>
+                <button type="submit" class="btn btn-success btn-sm flex-fill">Добавить</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Таблица позиций сметы -->
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 45px;" class="text-center">№</th>
+                    <th>Наименование</th>
+                    <th style="width: 90px;" class="text-center">Кол-во</th>
+                    <th style="width: 120px;" class="text-end">Цена за ед.</th>
+                    <th style="width: 130px;" class="text-end">Сумма</th>
+                    <th style="width: 150px;" class="d-print-none">Статус</th>
+                    <th style="width: 50px;" class="d-print-none"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td class="text-center">{{ forloop.counter }}</td>
+                    <td>{{ item.title }}</td>
+                    <td class="text-center">{{ item.quantity }} {{ item.unit }}</td>
+                    <td class="text-end text-nowrap">{{ item.unit_price|floatformat:2 }} ₽</td>
+                    <td class="text-end fw-semibold text-nowrap">{{ item.estimated_cost|floatformat:2 }} ₽</td>
+                    <td class="d-print-none">
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_item_status">
+                            <input type="hidden" name="item_id" value="{{ item.id }}">
+                            <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                                {% for code, label in item_statuses %}
+                                    <option value="{{ code }}" {% if item.status == code %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td class="text-center d-print-none">
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_item">
+                            <input type="hidden" name="item_id" value="{{ item.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить позицию?')">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-body-secondary py-4">В смете пока нет позиций. Добавьте первую выше.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="table-light">
+                <tr>
+                    <th colspan="4" class="text-end">ИТОГО ПО СМЕТЕ:</th>
+                    <th class="text-end fs-6 text-nowrap">{{ total_sum|floatformat:2 }} ₽</th>
+                    <th colspan="2" class="d-print-none"></th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<!-- Блок подписей для печатного бланка -->
+<div class="print-only mt-5">
+    <div class="row g-4 small">
+        <div class="col-4">
+            <div>Составил (Профорг):</div>
+            <div class="mt-4 border-bottom border-dark"></div>
+            <div class="text-center mt-1">(подпись / ФИО)</div>
+        </div>
+        <div class="col-4">
+            <div>Согласовано (Председатель СС):</div>
+            <div class="mt-4 border-bottom border-dark"></div>
+            <div class="text-center mt-1">(подпись / ФИО)</div>
+        </div>
+        <div class="col-4">
+            <div>Утверждаю (Комендант):</div>
+            <div class="mt-4 border-bottom border-dark"></div>
+            <div class="text-center mt-1">(подпись / ФИО)</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcPreview() {
+        const qty = parseFloat(document.getElementById("qtyInput").value) || 0;
+        const price = parseFloat(document.getElementById("priceInput").value) || 0;
+        document.getElementById("sumPreview").textContent = "= " + (qty * price).toFixed(2) + " ₽";
+    }
+</script>
+{% endblock %}

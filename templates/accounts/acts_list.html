@@ -2,6 +2,12 @@
 {% block title %}Акты о нарушениях{% endblock %}
 
 {% block content %}
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
 <div class="row g-4">
     <div class="col-md-4">
         <div class="card shadow-sm">
@@ -9,6 +15,7 @@
                 <h5 class="card-title mb-3">Оформить акт</h5>
                 <form method="post">
                     {% csrf_token %}
+                    <input type="hidden" name="action" value="create">
                     <div class="mb-3">
                         <label class="form-label small">Студент</label>
                         <select name="student_id" class="form-select form-select-sm" required>
@@ -20,13 +27,13 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label small">Причина (кратко)</label>
-                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Например: шум после 23:00, мусор" required>
+                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Например: шум после 22:00, мусор" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label small">Подробности нарушения</label>
                         <textarea name="description" class="form-control form-control-sm" rows="3" placeholder="Время, место, свидетели..."></textarea>
                     </div>
-                    <button type="submit" class="btn btn-danger btn-sm w-100">Составить акт (-40 баллов)</button>
+                    <button type="submit" class="btn btn-danger btn-sm w-100">Составить акт (−10 баллов)</button>
                 </form>
             </div>
         </div>
@@ -35,7 +42,17 @@
     <div class="col-md-8">
         <div class="card shadow-sm">
             <div class="card-body">
-                <h5 class="card-title mb-3">Журнал актов о правонарушениях</h5>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="card-title mb-0">Журнал актов о правонарушениях ({{ acts|length }})</h5>
+                    <form method="get" class="d-flex gap-1">
+                        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по ФИО, комнате, причине...">
+                        <button type="submit" class="btn btn-primary btn-sm">Найти</button>
+                        {% if q %}
+                            <a href="{% url 'acts_list' %}" class="btn btn-outline-secondary btn-sm">×</a>
+                        {% endif %}
+                    </form>
+                </div>
+
                 <div class="table-responsive">
                     <table class="table table-sm table-hover align-middle mb-0">
                         <thead class="table-light">
@@ -43,7 +60,7 @@
                                 <th>Дата</th>
                                 <th>Студент</th>
                                 <th>Нарушение</th>
-                                <th></th>
+                                <th class="text-end">Действия</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -52,18 +69,32 @@
                                 <td class="small text-nowrap">{{ act.date|date:"d.m.Y" }}</td>
                                 <td>
                                     <strong>{{ act.student.user.full_name }}</strong>
-                                    <div class="small text-muted">комн. {{ act.student.room.number|default:"—" }}</div>
+                                    <div class="small text-body-secondary">комн. {{ act.student.room.number|default:"—" }}</div>
                                 </td>
                                 <td>
                                     <span class="badge bg-danger">{{ act.reason }}</span>
-                                    <div class="small text-muted">{{ act.description }}</div>
+                                    <div class="small text-body-secondary">{{ act.description }}</div>
                                 </td>
-                                <td class="text-end">
-                                    <a href="{% url 'act_print' act.id %}" target="_blank" class="btn btn-outline-secondary btn-sm">Печать</a>
+                                <td class="text-end text-nowrap">
+                                    <a href="{% url 'act_print' act.id %}" target="_blank" class="btn btn-outline-secondary btn-sm" title="Печать бланка">
+                                        <i class="bi bi-printer"></i>
+                                    </a>
+                                    {% if can_delete %}
+                                    <form method="post" class="d-inline m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="act_id" value="{{ act.id }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить этот акт? Баллы в аттестации пересчитаются автоматически.')" title="Удалить акт">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% empty %}
-                            <tr><td colspan="4" class="text-center text-muted py-3">Актов пока нет.</td></tr>
+                            <tr>
+                                <td colspan="4" class="text-center text-body-secondary py-4">Актов по вашему запросу не найдено.</td>
+                            </tr>
                             {% endfor %}
                         </tbody>
                     </table>

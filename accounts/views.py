@@ -169,29 +169,62 @@ def acts_list(request):
     if request.user.role == "student" and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
-    if request.method == "POST":
-        student_id = request.POST.get("student_id")
-        reason = request.POST.get("reason", "").strip()
-        description = request.POST.get("description", "").strip()
-        student = StudentProfile.objects.filter(id=student_id).first()
-        if student and reason:
-            ViolationAct.objects.create(
-                student=student,
-                reason=reason,
-                description=description,
-                issued_by=request.user,
-            )
-        return redirect("acts_list")
+    can_delete = request.user.role in {"commandant", "chairman"} or request.user.is_superuser
 
-    acts = ViolationAct.objects.select_related("student__user", "student__room", "issued_by").all()
-    students = StudentProfile.objects.select_related("user", "room").filter(is_evicted=False).order_by("room__number")
+    if request.method == "POST":
+        action = request.POST.get("action", "create")
+
+        if action == "delete" and can_delete:
+            act_id = request.POST.get("act_id")
+            ViolationAct.objects.filter(id=act_id).delete()
+            messages.info(request, "Акт удалён.")
+            return redirect("acts_list")
+
+        if action == "create":
+            student_id = request.POST.get("student_id")
+            reason = request.POST.get("reason", "").strip()
+            description = request.POST.get("description", "").strip()
+            student = StudentProfile.objects.filter(id=student_id).first()
+            if student and reason:
+                ViolationAct.objects.create(
+                    student=student,
+                    reason=reason,
+                    description=description,
+                    issued_by=request.user,
+                )
+                messages.success(request, f"Акт на {student.user.full_name} оформлен (−10 баллов).")
+            return redirect("acts_list")
+
+    q = request.GET.get("q", "").strip()
+    acts_qs = ViolationAct.objects.select_related(
+        "student__user", "student__room", "issued_by"
+    ).all()
+
+    if q:
+        q_lower = q.lower()
+        acts = [
+            a for a in acts_qs
+            if q_lower in f"{a.student.user.full_name} {a.student.room.number if a.student.room else ''} {a.reason} {a.description}".lower()
+        ]
+    else:
+        acts = list(acts_qs)
+
+    students = (
+        StudentProfile.objects.select_related("user", "room")
+        .filter(is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        .order_by("room__number", "user__last_name")
+    )
 
     return render(
         request,
         "accounts/acts_list.html",
-        {"acts": acts, "students": students},
+        {
+            "acts": acts,
+            "students": students,
+            "q": q,
+            "can_delete": can_delete,
+        },
     )
-
 
 @login_required
 def act_print(request, act_id):

@@ -96,15 +96,70 @@ class NewsPost(models.Model):
         return self.title
 
 
+class Budget(models.Model):
+    """Отдельный документ сметы (профорг / студсовет)."""
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Черновик"
+        APPROVED = "approved", "Утверждена"
+        COMPLETED = "completed", "Выполнена"
+
+    title = models.CharField("Название сметы", max_length=200)
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="budgets",
+        verbose_name="Мероприятие (необязательно)",
+    )
+    status = models.CharField(
+        "Статус",
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+    notes = models.TextField("Обоснование / примечание", blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Составил",
+    )
+    created_at = models.DateTimeField("Дата создания", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Смета"
+        verbose_name_plural = "Сметы"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} ({self.created_at.strftime('%d.%m.%Y')})"
+
+    @property
+    def total_cost(self):
+        return sum((item.estimated_cost for item in self.items.all()), 0)
+
+
 class BudgetItem(models.Model):
-    """Смета и раздатка (профорг)."""
+    """Позиция внутри сметы."""
     class Status(models.TextChoices):
         PLANNED = "planned", "Запланировано"
         APPROVED = "approved", "Утверждено"
         PURCHASED = "purchased", "Закуплено"
 
+    budget = models.ForeignKey(
+        Budget,
+        on_delete=models.CASCADE,
+        related_name="items",
+        null=True,
+        blank=True,
+        verbose_name="Смета",
+    )
     title = models.CharField("Наименование (раздатка / инвентарь)", max_length=200)
     quantity = models.PositiveIntegerField("Количество", default=1)
+    unit = models.CharField("Ед. изм.", max_length=30, default="шт.", blank=True)
+    unit_price = models.DecimalField("Цена за ед. (руб.)", max_digits=10, decimal_places=2, default=0)
     estimated_cost = models.DecimalField("Сумма (руб.)", max_digits=10, decimal_places=2, default=0)
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PLANNED)
     created_by = models.ForeignKey(
@@ -118,8 +173,8 @@ class BudgetItem(models.Model):
 
     class Meta:
         verbose_name = "Позиция сметы"
-        verbose_name_plural = "Сметы и раздатка"
-        ordering = ["-created_at"]
+        verbose_name_plural = "Позиции смет"
+        ordering = ["id"]
 
     def __str__(self):
         return f"{self.title} — {self.estimated_cost} ₽"

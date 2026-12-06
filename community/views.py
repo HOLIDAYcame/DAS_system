@@ -1,11 +1,23 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import Sector, StudentProfile, User
-from .models import BudgetItem, DirectMessage, Event, EventAttendance, InfoArticle, NewsPost, Notification, CouncilMember
 from datetime import date
+from decimal import Decimal, InvalidOperation
+from .models import (
+    Budget,
+    BudgetItem,
+    CouncilMember,
+    DirectMessage,
+    Event,
+    EventAttendance,
+    InfoArticle,
+    NewsPost,
+    Notification,
+)
+
 
 
 def _can_create_event(user):
@@ -255,42 +267,131 @@ def info_page(request):
         },
     )
 
+def _can_manage_budget(user):
+    return user.role in {"proforg", "chairman", "commandant"} or user.is_superuser
+
+
 @login_required
 def budget_list(request):
-    if request.user.role not in {"proforg", "chairman", "commandant"} and not request.user.is_superuser:
+    """Список всех смет и создание новой сметы."""
+    if not _can_manage_budget(request.user):
         return HttpResponseForbidden("Доступ только для профорга, председателя и коменданта.")
 
     if request.method == "POST":
         action = request.POST.get("action")
-        if action == "create":
+        if action == "create_budget":
             title = request.POST.get("title", "").strip()
-            quantity = int(request.POST.get("quantity") or 1)
-            cost = request.POST.get("estimated_cost") or 0
+            event_id = request.POST.get("event_id") or None
+            notes = request.POST.get("notes", "").strip()
             if title:
-                BudgetItem.objects.create(
+                event = Event.objects.filter(id=event_id).first() if event_id else None
+                new_budget = Budget.objects.create(
                     title=title,
-                    quantity=quantity,
-                    estimated_cost=cost,
+                    event=event,
+                    notes=notes,
                     created_by=request.user,
                 )
-        elif action == "update_status":
-            item = get_object_or_404(BudgetItem, id=request.POST.get("item_id"))
-            new_status = request.POST.get("status")
-            if new_status in dict(BudgetItem.Status.choices):
-                item.status = new_status
-                item.save()
+                messages.success(request, f"Смета «{title}» создана.")
+                return redirect("budget_detail", budget_id=new_budget.id)
+        elif action == "delete_budget":
+            Budget.objects.filter(id=request.POST.get("budget_id")).delete()
+            messages.info(request, "Смета удалена.")
         return redirect("budget_list")
 
-    items = BudgetItem.objects.select_related("created_by").all()
-    total_sum = items.aggregate(total=Sum("estimated_cost"))["total"] or 0
+    budgets = (
+        Budget.objects.select_related("created_by", "event")
+        .annotate(
+            items_count=Count("items"),
+            total_sum=Sum("items__estimated_cost"),
+        )
+        .order_by("-created_at")
+    )
+    events = Event.objects.all().order_by("-date")[:30]
+    grand_total = sum((b.total_sum or 0 for b in budgets), 0)
 
     return render(
         request,
         "community/budget.html",
         {
+            "budgets": budgets,
+            "events": events,
+            "grand_total": grand_total,
+        },
+    )
+
+
+@login_required
+def budget_detail(request, budget_id):
+    """Позиции конкретной сметы + Ч/Б печать бланка."""
+    if not _can_manage_budget(request.user):
+        return HttpResponseForbidden("Доступ только для профорга, председателя и коменданта.")
+
+    budget = get_object_or_404(Budget.objects.select_related("created_by", "event"), id=budget_id)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "add_item":
+            title = request.POST.get("title", "").strip()
+            unit = request.POST.get("unit", "шт.").strip() or "шт."
+            try:
+                quantity = max(1, int(request.POST.get("quantity") or 1))
+            except ValueError:
+                quantity = 1
+            try:
+                unit_price = Decimal(str(request.POST.get("unit_price") or "0").replace(",", "."))
+            except InvalidOperation:
+                unit_price = Decimal("0")
+
+            if title:
+                BudgetItem.objects.create(
+                    budget=budget,
+                    title=title,
+                    quantity=quantity,
+                    unit=unit,
+                    unit_price=unit_price,
+                    estimated_cost=unit_price * quantity,
+                    created_by=request.user,
+                )
+                messages.success(request, "Позиция добавлена в смету.")
+
+        elif action == "update_item_status":
+            item = get_object_or_404(BudgetItem, id=request.POST.get("item_id"), budget=budget)
+            new_status = request.POST.get("status")
+            if new_status in dict(BudgetItem.Status.choices):
+                item.status = new_status
+                item.save()
+
+        elif action == "delete_item":
+            BudgetItem.objects.filter(id=request.POST.get("item_id"), budget=budget).delete()
+            messages.info(request, "Позиция удалена.")
+
+        elif action == "update_budget":
+            new_title = request.POST.get("title", "").strip()
+            new_status = request.POST.get("status")
+            new_notes = request.POST.get("notes", "").strip()
+            if new_title:
+                budget.title = new_title
+            if new_status in dict(Budget.Status.choices):
+                budget.status = new_status
+            budget.notes = new_notes
+            budget.save()
+            messages.success(request, "Параметры сметы обновлены.")
+
+        return redirect("budget_detail", budget_id=budget.id)
+
+    items = budget.items.select_related("created_by").all()
+    total_sum = items.aggregate(total=Sum("estimated_cost"))["total"] or 0
+
+    return render(
+        request,
+        "community/budget_detail.html",
+        {
+            "budget": budget,
             "items": items,
-            "statuses": BudgetItem.Status.choices,
             "total_sum": total_sum,
+            "budget_statuses": Budget.Status.choices,
+            "item_statuses": BudgetItem.Status.choices,
         },
     )
 
