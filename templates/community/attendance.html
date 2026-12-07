@@ -10,7 +10,11 @@
             Базовый балл: <strong>+{{ event.points }}</strong> · Отмечено всего: <strong>{{ total_present }}</strong>
         </small>
     </div>
-    <a href="{% url 'events_list' %}" class="btn btn-outline-secondary btn-sm">← К мероприятиям</a>
+    <div class="d-flex gap-2">
+        <a href="{% url 'event_qr_panel' event.id %}" class="btn btn-outline-info btn-sm"><i class="bi bi-qr-code me-1"></i>QR-явка</a>
+        <a href="{% url 'event_raffle' event.id %}" class="btn btn-outline-warning btn-sm"><i class="bi bi-gift me-1"></i>Розыгрыш</a>
+        <a href="{% url 'events_list' %}" class="btn btn-outline-secondary btn-sm">← К мероприятиям</a>
+    </div>
 </div>
 
 {% if messages %}
@@ -76,7 +80,10 @@
                         <input class="form-check-input" type="checkbox" name="students" value="{{ r.student.id }}" {% if r.is_present %}checked{% endif %}>
                     </td>
                     <td><strong>{{ r.student.room.number|default:"—" }}</strong></td>
-                    <td>{{ r.student.user.full_name }}</td>
+                    <td>
+                        {{ r.student.user.full_name }}
+                        {% if r.via_qr %}<span class="badge bg-info text-dark ms-1">QR</span>{% endif %}
+                    </td>
                     <td class="small text-body-secondary">{{ r.student.group_number|default:"—" }}</td>
                     <td>
                         <input type="number" name="points_{{ r.student.id }}" value="{{ r.points }}" min="0" max="100" class="form-control form-control-sm">

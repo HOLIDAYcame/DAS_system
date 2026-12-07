@@ -51,7 +51,7 @@
         {% for post in posts %}
         <div class="card shadow-sm mb-3 {% if post.is_pinned %}border-primary{% endif %}">
             {% if post.image %}
-                <a href="{{ post.image.url }}" target="_blank" class="d-block bg-body-tertiary text-center border-bottom">
+                <a href="{{ post.image.url }}" data-lightbox="true" data-caption="{{ post.title }}" class="d-block bg-body-tertiary text-center border-bottom">
                     <img src="{{ post.image.url }}" alt="{{ post.title }}" class="img-fluid" style="max-height: 520px; width: auto; object-fit: contain;">
                 </a>
             {% endif %}

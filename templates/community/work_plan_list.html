@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Планы работы студсовета{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <h4 class="mb-0"><i class="bi bi-file-earmark-word text-primary me-2"></i>Планы работы студсовета</h4>
+    <small class="text-body-secondary">Совместное заполнение по 6 направлениям и выгрузка официального документа в .docx</small>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Создать план на учебный год</h5>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_plan">
+                    <div class="mb-3">
+                        <label class="form-label small">Учебный год *</label>
+                        <input type="text" name="academic_year" value="2026-2027" placeholder="Напр. 2026-2027" class="form-control form-control-sm" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-plus-lg me-1"></i>Создать и заполнить
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Учебный год</th>
+                            <th>Мероприятий</th>
+                            <th>Создан</th>
+                            <th class="text-end">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in plans %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'work_plan_detail' p.id %}" class="fw-bold text-decoration-none">
+                                    План работы на {{ p.academic_year }} уч. год
+                                </a>
+                            </td>
+                            <td><span class="badge bg-secondary">{{ p.items_count }}</span></td>
+                            <td class="small text-body-secondary">{{ p.created_at|date:"d.m.Y" }}</td>
+                            <td class="text-end text-nowrap">
+                                <a href="{% url 'work_plan_detail' p.id %}" class="btn btn-outline-primary btn-sm">Открыть</a>
+                                <a href="{% url 'work_plan_export_docx' p.id %}" class="btn btn-success btn-sm">
+                                    <i class="bi bi-download me-1"></i>.docx
+                                </a>
+                                {% if can_delete_plan %}
+                                <form method="post" class="d-inline m-0">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_plan">
+                                    <input type="hidden" name="plan_id" value="{{ p.id }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить этот план работы?')">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center text-body-secondary py-4">Планов работы пока нет. Создайте первый слева.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

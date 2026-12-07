@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}Розыгрыш и призы — {{ event.title }}{% endblock %}
+
+{% block content %}
+<style>
+    .print-only { display: none; }
+    @media print {
+        nav, .d-print-none { display: none !important; }
+        .print-only { display: block !important; }
+        body, .card { background: #fff !important; color: #000 !important; box-shadow: none !important; border: none !important; }
+        table, th, td { border: 1px solid #000 !important; color: #000 !important; background: #fff !important; }
+    }
+</style>
+
+<!-- Шапка ведомости (только для печати в Профком) -->
+<div class="print-only mb-4">
+    <div class="text-center mb-3">
+        <div class="small">{{ dorm_settings.university_name|default:"ФГБОУ ВО «КНИТУ»" }} · {{ dorm_settings.dorm_name|default:"ДАС № 2" }}</div>
+        <h4 class="fw-bold mt-2 mb-1">ВЕДОМОСТЬ ВЫДАЧИ ПРИЗОВ И РАЗДАТОЧНОГО МАТЕРИАЛА</h4>
+        <div>Мероприятие: <strong>{{ event.title }}</strong> ({{ event.date|date:"d.m.Y" }})</div>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-gift-fill text-warning me-2"></i>Призы и розыгрыш: {{ event.title }}</h4>
+        <small class="text-body-secondary">
+            Всего пришло: <strong>{{ total_attendees }}</strong> ·
+            Доступно для розыгрыша: <strong id="eligibleCount">{{ eligible_count }}</strong>
+        </small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Ведомость (Ч/Б)
+        </button>
+        <form method="post" class="m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="export_to_budget">
+            <button type="submit" class="btn btn-success btn-sm" {% if not winners %}disabled{% endif %}>
+                <i class="bi bi-receipt me-1"></i>Собрать смету для Профкома
+            </button>
+        </form>
+        <a href="{% url 'event_attendance' event.id %}" class="btn btn-outline-primary btn-sm">Явочный лист</a>
+        <a href="{% url 'events_list' %}" class="btn btn-outline-secondary btn-sm">← К мероприятиям</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small d-print-none">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4 d-print-none mb-4">
+    <!-- Левая колонка: Розыгрыш -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4 text-center">
+                <h6 class="fw-bold text-start mb-3"><i class="bi bi-stars text-warning me-1"></i>Случайный розыгрыш среди пришедших</h6>
+                <div class="row g-2 mb-3 text-start">
+                    <div class="col-md-5">
+                        <label class="form-label small mb-0">Выбрать из раздатки</label>
+                        <select id="rafflePreset" class="form-select form-select-sm" onchange="document.getElementById('prizeInput').value = this.value">
+                            {% for item in merch_presets %}
+                                <option value="{{ item }}">{{ item }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small mb-0">Или вписать свой приз</label>
+                        <input type="text" id="prizeInput" class="form-control form-control-sm fw-semibold" value="{{ merch_presets.0 }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-0">Кол-во</label>
+                        <input type="number" id="raffleQty" value="1" min="1" max="20" class="form-control form-control-sm">
+                    </div>
+                </div>
+
+                <div id="raffleDisplay" class="p-4 my-3 rounded-4 border border-2 border-primary bg-body-tertiary d-flex flex-column justify-content-center align-items-center" style="min-height: 165px;">
+                    <div id="raffleStatus" class="small text-uppercase text-body-secondary fw-semibold mb-2">Готовы к розыгрышу</div>
+                    <div id="raffleName" class="fs-2 fw-bold">Нажмите кнопку ниже</div>
+                    <div id="raffleMeta" class="small text-body-secondary mt-1"></div>
+                </div>
+
+                <button
+                    type="button"
+                    id="drawBtn"
+                    class="btn btn-warning btn-lg fw-bold px-5"
+                    onclick="startRaffle()"
+                    {% if eligible_count == 0 %}disabled{% endif %}
+                >
+                    <i class="bi bi-stars me-1"></i>Выбрать победителя!
+                </button>
+                <div id="raffleError" class="text-danger small mt-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Правая колонка: Ручное добавление победителей (команда / за активность) -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3"><i class="bi bi-trophy text-primary me-1"></i>Добавить победителя вручную</h6>
+                <p class="small text-body-secondary mb-3">
+                    Для победителей конкурса, команды или поощрения за активность — сразу пойдёт в отчёт Профкома.
+                </p>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_manual">
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Студент из явочного листа *</label>
+                        <select name="student_id" class="form-select form-select-sm" required>
+                            <option value="">— Выберите участника —</option>
+                            {% for a in attendees %}
+                                <option value="{{ a.student.id }}">{{ a.student.user.full_name }} (комн. {{ a.student.room.number|default:"—" }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Номинация</label>
+                        <select name="award_type" class="form-select form-select-sm">
+                            {% for code, label in award_types %}
+                                <option value="{{ code }}" {% if code == 'place' %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-8">
+                            <label class="form-label small mb-0">Что выдано (из списка)</label>
+                            <select name="prize_preset" class="form-select form-select-sm">
+                                {% for item in merch_presets %}
+                                    <option value="{{ item }}">{{ item }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small mb-0">Кол-во</label>
+                            <input type="number" name="quantity" value="1" min="1" max="20" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Или впишите свой вариант приза</label>
+                        <input type="text" name="prize_custom" class="form-control form-control-sm" placeholder="Например: Диплом + кружка">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Добавить в ведомость</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Сводка выданной раздатки (для Профкома) -->
+{% if merch_summary %}
+<div class="card shadow-sm mb-3">
+    <div class="card-header py-2 fw-semibold small">Итого выдано раздатки по позициям (для Профкома)</div>
+    <div class="card-body py-2">
+        <div class="d-flex flex-wrap gap-2">
+            {% for name, qty in merch_summary %}
+                <span class="badge text-bg-light border fs-6 fw-normal px-3 py-2">
+                    {{ name }}: <strong>{{ qty }} шт.</strong>
+                </span>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Полная ведомость победителей -->
+<div class="card shadow-sm">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold small">Ведомость награждённых (<span id="winnersCount">{{ winners|length }}</span>)</span>
+        {% if winners %}
+        <form method="post" class="m-0 d-print-none">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reset_raffle">
+            <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Очистить всю ведомость?')">Очистить</button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 40px;">№</th>
+                    <th>ФИО студента</th>
+                    <th>Комн. / Группа</th>
+                    <th>Номинация</th>
+                    <th>Выданная раздатка</th>
+                    <th class="text-center">Кол-во</th>
+                    <th class="print-only" style="width: 120px;">Подпись</th>
+                    <th class="text-end d-print-none" style="width: 50px;"></th>
+                </tr>
+            </thead>
+            <tbody id="winnersTableBody">
+                {% for w in winners %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td><strong>{{ w.student.user.full_name }}</strong></td>
+                    <td>комн. {{ w.student.room.number|default:"—" }} · {{ w.student.group_number|default:"—" }}</td>
+                    <td><span class="badge bg-secondary">{{ w.get_award_type_display }}</span></td>
+                    <td>{{ w.prize }}</td>
+                    <td class="text-center fw-semibold">{{ w.quantity }}</td>
+                    <td class="print-only"></td>
+                    <td class="text-end d-print-none">
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_winner">
+                            <input type="hidden" name="winner_id" value="{{ w.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm py-0" title="Удалить">×</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr id="noWinnersRow">
+                    <td colspan="8" class="text-center text-body-secondary py-4">Пока никому не выданы призы.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ eligible_names|json_script:"eligible-names-data" }}
+<script>
+    let pool = JSON.parse(document.getElementById("eligible-names-data").textContent || "[]");
+    const csrfToken = "{{ csrf_token }}";
+
+    async function startRaffle() {
+        const btn = document.getElementById("drawBtn");
+        const errBox = document.getElementById("raffleError");
+        const display = document.getElementById("raffleDisplay");
+        const statusEl = document.getElementById("raffleStatus");
+        const nameEl = document.getElementById("raffleName");
+        const metaEl = document.getElementById("raffleMeta");
+        const prize = document.getElementById("prizeInput").value.trim() || "Раздатка от студсовета";
+        const qty = document.getElementById("raffleQty").value || "1";
+
+        errBox.textContent = "";
+        btn.disabled = true;
+        display.classList.remove("border-success", "bg-success-subtle");
+        display.classList.add("border-primary");
+        statusEl.textContent = "Выбираем победителя...";
+        metaEl.textContent = "";
+
+        const formData = new FormData();
+        formData.append("action", "draw");
+        formData.append("prize", prize);
+        formData.append("quantity", qty);
+        formData.append("csrfmiddlewaretoken", csrfToken);
+
+        let result;
+        try {
+            const res = await fetch(window.location.href, { method: "POST", body: formData });
+            result = await res.json();
+            if (!res.ok) {
+                errBox.textContent = result.error || "Ошибка розыгрыша.";
+                btn.disabled = false;
+                return;
+            }
+        } catch (e) {
+            errBox.textContent = "Ошибка соединения с сервером.";
+            btn.disabled = false;
+            return;
+        }
+
+        let ticks = 0;
+        const maxTicks = 28;
+        function spin() {
+            if (ticks < maxTicks) {
+                if (pool.length > 0) {
+                    nameEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+                }
+                ticks++;
+                setTimeout(spin, 50 + Math.pow(ticks, 1.55) * 2.2);
+            } else {
+                display.classList.remove("border-primary");
+                display.classList.add("border-success", "bg-success-subtle");
+                statusEl.textContent = `ПОБЕДИТЕЛЬ: ${result.prize} (${result.quantity} шт.)`;
+                nameEl.textContent = result.name;
+                metaEl.textContent = `Комната ${result.room} · Группа ${result.group}`;
+
+                document.getElementById("eligibleCount").textContent = result.remaining;
+                pool = pool.filter(item => !item.startsWith(result.name));
+
+                const noRow = document.getElementById("noWinnersRow");
+                if (noRow) noRow.remove();
+
+                const tbody = document.getElementById("winnersTableBody");
+                tbody.insertAdjacentHTML("afterbegin", `
+                    <tr class="table-success">
+                        <td>★</td>
+                        <td><strong>${result.name}</strong></td>
+                        <td>комн. ${result.room} · ${result.group}</td>
+                        <td><span class="badge bg-success">${result.award_label}</span></td>
+                        <td>${result.prize}</td>
+                        <td class="text-center fw-semibold">${result.quantity}</td>
+                        <td class="print-only"></td>
+                        <td class="text-end d-print-none"><span class="badge bg-success">Новый</span></td>
+                    </tr>
+                `);
+
+                const wc = document.getElementById("winnersCount");
+                wc.textContent = parseInt(wc.textContent || "0", 10) + 1;
+                btn.disabled = result.remaining <= 0;
+            }
+        }
+        spin();
+    }
+</script>
+{% endblock %}

@@ -9,7 +9,21 @@ from .models import (
     InfoArticle,
     NewsPost,
     Notification,
+    EventRaffleWinner,
+    MerchReward,
+    WorkPlan,
+    WorkPlanItem,
 )
+
+class WorkPlanItemInline(admin.TabularInline):
+    model = WorkPlanItem
+    extra = 1
+
+
+@admin.register(WorkPlan)
+class WorkPlanAdmin(admin.ModelAdmin):
+    list_display = ("academic_year", "created_by", "created_at")
+    inlines = [WorkPlanItemInline]
 
 class BudgetItemInline(admin.TabularInline):
     model = BudgetItem
@@ -65,3 +79,13 @@ class DirectMessageAdmin(admin.ModelAdmin):
 class CouncilMemberAdmin(admin.ModelAdmin):
     list_display = ("role_title", "full_name", "room_number", "phone", "order")
     list_editable = ("order",)
+
+@admin.register(EventRaffleWinner)
+class EventRaffleWinnerAdmin(admin.ModelAdmin):
+    list_display = ("event", "student", "prize", "drawn_by", "created_at")
+    list_filter = ("event", "created_at")
+
+@admin.register(MerchReward)
+class MerchRewardAdmin(admin.ModelAdmin):
+    list_display = ("student", "milestone", "is_claimed", "prize_given", "claimed_at")
+    list_filter = ("is_claimed", "milestone")

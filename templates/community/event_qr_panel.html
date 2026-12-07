@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}QR-явка — {{ event.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">QR-регистрация: {{ event.title }}</h4>
+        <small class="text-body-secondary">{{ event.date|date:"d.m.Y" }} · {{ event.get_category_display }}</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'event_attendance' event.id %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-list-check me-1"></i>Явочный лист
+        </a>
+        <a href="{% url 'event_raffle' event.id %}" class="btn btn-outline-warning btn-sm">
+            <i class="bi bi-gift me-1"></i>Розыгрыш
+        </a>
+        <a href="{% url 'events_list' %}" class="btn btn-outline-secondary btn-sm">← К мероприятиям</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <!-- Левая колонка: QR-код, PIN и управление -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm text-center">
+            <div class="card-body p-4">
+                <div class="mb-3">
+                    {% if event.qr_checkin_open %}
+                        <span class="badge bg-success fs-6 px-3 py-2">
+                            <i class="bi bi-broadcast me-1"></i>Регистрация ОТКРЫТА
+                        </span>
+                    {% else %}
+                        <span class="badge bg-secondary fs-6 px-3 py-2">
+                            <i class="bi bi-lock me-1"></i>Регистрация ЗАКРЫТА
+                        </span>
+                    {% endif %}
+                </div>
+
+                <!-- Контейнер для QR-кода (всегда на белом фоне для сканеров) -->
+                <div class="d-inline-block p-3 bg-white rounded-4 border shadow-sm mb-3">
+                    <div id="qrcode"></div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="small text-body-secondary">PIN-код для подтверждения в зале:</div>
+                    <div class="display-4 fw-bold text-primary" style="letter-spacing: 0.25em;">
+                        {{ event.checkin_pin }}
+                    </div>
+                </div>
+
+                <div class="input-group input-group-sm mb-3">
+                    <input type="text" id="qrUrlInput" class="form-control" value="{{ checkin_url }}" readonly>
+                    <button class="btn btn-outline-secondary" type="button" onclick="copyQrUrl()">Копировать</button>
+                </div>
+
+                <form method="post" class="d-flex flex-wrap justify-content-center gap-2">
+                    {% csrf_token %}
+                    <button type="submit" name="action" value="toggle_open" class="btn {% if event.qr_checkin_open %}btn-danger{% else %}btn-success{% endif %} btn-sm px-3">
+                        {% if event.qr_checkin_open %}
+                            <i class="bi bi-stop-circle me-1"></i>Закрыть регистрацию
+                        {% else %}
+                            <i class="bi bi-play-circle me-1"></i>Открыть регистрацию
+                        {% endif %}
+                    </button>
+                    <button type="submit" name="action" value="new_pin" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-arrow-repeat me-1"></i>Сменить PIN
+                    </button>
+                    <button type="submit" name="action" value="new_token" class="btn btn-outline-secondary btn-sm" onclick="return confirm('Старый QR-код перестанет работать. Обновить?')">
+                        Обновить QR
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Правая колонка: Живой счётчик и последние отметки -->
+    <div class="col-lg-6">
+        <div class="row g-3 mb-3">
+            <div class="col-6">
+                <div class="card shadow-sm text-center p-3">
+                    <div class="small text-body-secondary">Всего в явочном листе</div>
+                    <div class="display-6 fw-bold" id="totalCount">{{ total_count }}</div>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="card shadow-sm text-center p-3">
+                    <div class="small text-body-secondary">Отметились по QR</div>
+                    <div class="display-6 fw-bold text-primary" id="qrCount">{{ qr_count }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">Последние отметившиеся</span>
+                <span class="small text-body-secondary">Обновляется каждые 5 сек.</span>
+            </div>
+            <div class="list-group list-group-flush" id="recentList">
+                {% for a in attendances|slice:":15" %}
+                <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+                    <div>
+                        <strong class="small">{{ a.student.user.full_name }}</strong>
+                        <span class="small text-body-secondary ms-1">комн. {{ a.student.room.number|default:"—" }}</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if a.via_qr %}<span class="badge bg-info text-dark">QR</span>{% endif %}
+                        <small class="text-body-secondary">{{ a.marked_at|date:"H:i:s" }}</small>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary small py-4">Пока никто не отметился.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script data-qr-checkin-open="{{ event.qr_checkin_open|yesno:'true,false' }}">
+    new QRCode(document.getElementById("qrcode"), {
+        text: "{{ checkin_url|escapejs }}",
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.M
+    });
+
+    function copyQrUrl() {
+        const inp = document.getElementById("qrUrlInput");
+        inp.select();
+        navigator.clipboard?.writeText(inp.value);
+    }
+
+    const qrCheckinOpen = document.currentScript.dataset.qrCheckinOpen === "true";
+    if (qrCheckinOpen) {
+        setInterval(async () => {
+            try {
+                const res = await fetch("{% url 'event_qr_stats' event.id %}");
+                if (!res.ok) return;
+                const data = await res.json();
+                document.getElementById("totalCount").textContent = data.total_count;
+                document.getElementById("qrCount").textContent = data.qr_count;
+                const list = document.getElementById("recentList");
+                if (data.recent.length === 0) {
+                    list.innerHTML = '<div class="list-group-item text-center text-body-secondary small py-4">Пока никто не отметился.</div>';
+                } else {
+                    list.innerHTML = data.recent.map(item => `
+                        <div class="list-group-item d-flex justify-between align-items-center py-2">
+                            <div>
+                                <strong class="small">${item.name}</strong>
+                                <span class="small text-body-secondary ms-1">комн. ${item.room}</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                ${item.via_qr ? '<span class="badge bg-info text-dark">QR</span>' : ''}
+                                <small class="text-body-secondary">${item.time}</small>
+                            </div>
+                        </div>
+                    `).join("");
+                }
+            } catch (e) {}
+        }, 5000);
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}План работы {{ plan.academic_year }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">План работы на {{ plan.academic_year }} уч. год</h4>
+        <small class="text-body-secondary">Заполните пункты по направлениям и скачайте готовый файл Word (.docx)</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'work_plan_list' %}" class="btn btn-outline-secondary btn-sm">← Все планы</a>
+        <a href="{% url 'work_plan_export_docx' plan.id %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-word me-1"></i>Скачать готовый .docx
+        </a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<!-- Форма добавления мероприятия в план -->
+<form method="post" class="card shadow-sm mb-3">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_item">
+    <div class="card-body py-3">
+        <h6 class="fw-bold mb-2"><i class="bi bi-plus-circle text-primary me-1"></i>Добавить мероприятие в план</h6>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Раздел *</label>
+                <select name="section" class="form-select form-select-sm">
+                    {% for code, label in section_choices %}
+                        <option value="{{ code }}" {% if code == default_section %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Наименование мероприятия *</label>
+                <input type="text" name="title" class="form-control form-control-sm" placeholder="Напр. Квиз «Что? Где? Когда?»" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Сроки проведения *</label>
+                <input type="text" name="timeframe" class="form-control form-control-sm" placeholder="Октябрь / Еженедельно" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Место проведения *</label>
+                <input type="text" name="location" value="Красный Уголок, ДАС №2" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-9">
+                <label class="form-label small mb-0">Ответственные *</label>
+                <input type="text" name="responsible" value="{{ user.get_role_display }}" class="form-control form-control-sm" placeholder="Культурно-массовый сектор, члены СтудСовета" required>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Добавить в таблицу</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Настройки шапки и подписей (сворачиваемый блок) -->
+<div class="accordion mb-4 shadow-sm" id="planHeaderAcc">
+    <div class="accordion-item">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed py-2 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseHeader">
+                <i class="bi bi-pen me-2"></i>Настроить шапку («СОГЛАСОВАНО / УТВЕРЖДАЮ») и подписи внизу документа
+            </button>
+        </h2>
+        <div id="collapseHeader" class="accordion-collapse collapse" data-bs-parent="#planHeaderAcc">
+            <form method="post" class="accordion-body">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_header">
+                <div class="row g-2 mb-2">
+                    <div class="col-md-2">
+                        <label class="form-label small mb-0">Учебный год</label>
+                        <input type="text" name="academic_year" value="{{ plan.academic_year }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-0">Согласовано (должн.)</label>
+                        <input type="text" name="left_approver_title" value="{{ plan.left_approver_title }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-0">Согласовано (ФИО)</label>
+                        <input type="text" name="left_approver_name" value="{{ plan.left_approver_name }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-0">Утверждаю (должн.)</label>
+                        <input type="text" name="right_approver_title" value="{{ plan.right_approver_title }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-0">Утверждаю (ФИО)</label>
+                        <input type="text" name="right_approver_name" value="{{ plan.right_approver_name }}" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small mb-0">Подписи внизу (каждая строка: Должность | ФИО)</label>
+                    <textarea name="signatories" rows="3" class="form-control form-control-sm">{{ plan.signatories }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-sm">Сохранить реквизиты</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 6 разделов плана -->
+{% for sec in sections_data %}
+<div class="card shadow-sm mb-3">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-bold small">{{ sec.label }}</span>
+        <span class="badge bg-secondary">{{ sec.items|length }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 45px;" class="text-center">№</th>
+                    <th>Наименование мероприятия</th>
+                    <th style="width: 160px;">Сроки</th>
+                    <th style="width: 190px;">Место проведения</th>
+                    <th style="width: 220px;">Ответственные</th>
+                    <th style="width: 45px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in sec.items %}
+                <tr>
+                    <td class="text-center text-body-secondary">{{ forloop.counter }}</td>
+                    <td><strong>{{ item.title }}</strong></td>
+                    <td>{{ item.timeframe }}</td>
+                    <td>{{ item.location }}</td>
+                    <td>{{ item.responsible }}</td>
+                    <td class="text-end">
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_item">
+                            <input type="hidden" name="item_id" value="{{ item.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Удалить этот пункт?')" title="Удалить">×</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-body-secondary py-3">В этом разделе пока нет мероприятий.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

@@ -83,7 +83,7 @@
         {% if latest_post %}
         <div class="card shadow-sm mb-4 overflow-hidden">
             {% if latest_post.image %}
-                <a href="{{ latest_post.image.url }}" target="_blank" class="d-block bg-body-tertiary text-center border-bottom">
+                <a href="{{ latest_post.image.url }}" data-lightbox="true" data-caption="{{ latest_post.title }}" class="d-block bg-body-tertiary text-center border-bottom">
                     <img src="{{ latest_post.image.url }}" alt="{{ latest_post.title }}" class="img-fluid" style="max-height: 400px; width: auto; object-fit: contain;">
                 </a>
             {% endif %}
@@ -169,6 +169,30 @@
                 {% endif %}
             </div>
         </div>
+        
+        {% if merch_progress %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-award text-warning me-1"></i>Карта активности</h6>
+                    <span class="small text-body-secondary">Всего: {{ merch_progress.total }}</span>
+                </div>
+                {% if merch_progress.unclaimed %}
+                    <div class="alert alert-success py-1 px-2 small mb-2">
+                        <i class="bi bi-gift-fill me-1"></i>Вам доступна раздатка ({{ merch_progress.unclaimed }} шт.)! Обратитесь в студсовет.
+                    </div>
+                {% endif %}
+                <div class="progress mb-1" style="height: 10px;">
+                    <div class="progress-bar bg-warning" role="progressbar"
+                         aria-valuenow="{{ merch_progress.percent }}" aria-valuemin="0" aria-valuemax="100"
+                         data-percent="{{ merch_progress.percent }}"></div>
+                </div>
+                <small class="text-body-secondary">
+                    Прогресс: <strong>{{ merch_progress.step }} / 5</strong> · до следующей раздатки осталось {{ merch_progress.left }} мер.
+                </small>
+            </div>
+        </div>
+        {% endif %}
 
         <!-- Статус последней заявки на ремонт -->
         <div class="card shadow-sm">

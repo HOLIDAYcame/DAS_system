@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Доступ закрыт{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow border-0 rounded-4 text-center p-4">
+            <div class="mb-2">
+                <i class="bi bi-shield-lock-fill text-danger" style="font-size: 3.5rem;"></i>
+            </div>
+            <h4 class="fw-bold mb-2">Доступ ограничен</h4>
+            <p class="text-body-secondary small mb-4">
+                {{ reason|default:"У вашей роли нет прав для просмотра этой страницы." }}
+            </p>
+            <div class="d-flex justify-content-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="history.back()">
+                    <i class="bi bi-arrow-left me-1"></i>Назад
+                </button>
+                <a href="{% url 'dashboard' %}" class="btn btn-primary btn-sm px-3">
+                    <i class="bi bi-house me-1"></i>На главную
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

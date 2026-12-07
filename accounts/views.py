@@ -1,15 +1,12 @@
-from datetime import date
-from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseForbidden
-from django.shortcuts import render
 import openpyxl
-from .models import StudentProfile
-from django.shortcuts import get_object_or_404, redirect, render
-from .models import StudentProfile, ViolationAct
-from datetime import date, datetime
+from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from .models import Room, StudentProfile, User, ViolationAct
+from django.http import HttpResponse, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Q
+from datetime import date, datetime
+from .models import Room, StudentProfile, User, ViolationAct
+from community.models import EventAttendance, MerchReward
 
 
 def _can_view_students_db(user):
@@ -42,6 +39,20 @@ def dashboard(request):
             .order_by("date")
             .first()
         )
+
+    # Цифровая карта активности (5 мероприятий → раздатка)
+    merch_progress = None
+    if profile:
+        attended_cnt = EventAttendance.objects.filter(student=profile).count()
+        unclaimed_rewards = MerchReward.objects.filter(student=profile, is_claimed=False).count()
+        step = attended_cnt % 5
+        merch_progress = {
+            "total": attended_cnt,
+            "step": step,
+            "left": 5 - step,
+            "percent": int((step / 5) * 100),
+            "unclaimed": unclaimed_rewards,
+        }
 
     # Оперативная сводка для студсовета и коменданта
     staff_stats = None
@@ -76,6 +87,7 @@ def dashboard(request):
             "recent_notifications": recent_notifications,
             "last_repair": last_repair,
             "staff_stats": staff_stats,
+            "merch_progress": merch_progress,
         },
     )
 

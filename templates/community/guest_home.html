@@ -74,7 +74,7 @@
 <div class="guide-gallery mb-4" id="guideGallery">
     {% for img_path, caption in guide_images %}
     <div class="guide-img-card" id="card-{{ forloop.counter }}">
-        <a href="{% static 'img/'|add:img_path %}" target="_blank" title="Открыть в полном размере">
+        <a href="{% static 'img/'|add:img_path %}" data-lightbox="true" data-caption="{{ caption }}" title="Открыть в полном размере">
             <img src="{% static 'img/'|add:img_path %}" alt="{{ caption }}" class="shadow-sm" onerror="this.closest('.guide-img-card').style.display='none'">
         </a>
         <div class="small text-body-secondary text-center mt-1">{{ caption }}</div>
@@ -122,10 +122,10 @@
                 </ul>
             </div>
             <div class="col-md-5 d-flex flex-column gap-2">
-                <a href="https://vk.com/das2_knrtu" target="_blank" class="btn btn-primary fw-semibold">
+                <a href="https://vk.com/das2_knrtu"  data-lightbox="true" class="btn btn-primary fw-semibold">
                     <i class="bi bi-people-fill me-1"></i>Сообщество ДАС-2 ВКонтакте
                 </a>
-                <a href="https://t.me/das2life" target="_blank" class="btn btn-outline-primary fw-semibold">
+                <a href="https://t.me/das2life"  data-lightbox="true" class="btn btn-outline-primary fw-semibold">
                     <i class="bi bi-telegram me-1"></i>Telegram-канал ДАС-2
                 </a>
             </div>

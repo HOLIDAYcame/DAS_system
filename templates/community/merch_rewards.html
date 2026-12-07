@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Раздатка за активность{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-award-fill text-warning me-2"></i>Раздатка за активность (каждые 5 мероприятий)</h4>
+        <small class="text-body-secondary">Электронная замена бумажным карточкам · ожидают выдачи: <strong>{{ pending_count }}</strong></small>
+    </div>
+    <div class="btn-group btn-group-sm">
+        <a href="?status=pending" class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Ожидают ({{ pending_count }})</a>
+        <a href="?status=claimed" class="btn {% if status_filter == 'claimed' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Выдано</a>
+        <a href="?status=all" class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Все</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Студент</th>
+                    <th>Порог</th>
+                    <th>Начислено</th>
+                    <th>Статус / Выдача</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rewards %}
+                <tr class="{% if r.is_claimed %}table-success{% endif %}">
+                    <td>
+                        <strong>{{ r.student.user.full_name }}</strong>
+                        <div class="small text-body-secondary">комн. {{ r.student.room.number|default:"—" }} · {{ r.student.group_number|default:"—" }}</div>
+                    </td>
+                    <td><span class="badge bg-primary">{{ r.milestone }} мер.</span></td>
+                    <td class="small">{{ r.created_at|date:"d.m.Y" }}</td>
+                    <td>
+                        {% if r.is_claimed %}
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <span class="small">
+                                    <i class="bi bi-check-circle-fill text-success me-1"></i>
+                                    Выдано: <strong>{{ r.prize_given }}</strong> ({{ r.claimed_at|date:"d.m.Y" }})
+                                </span>
+                                <form method="post" class="m-0">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="unclaim">
+                                    <input type="hidden" name="reward_id" value="{{ r.id }}">
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm py-0">Отменить</button>
+                                </form>
+                            </div>
+                        {% else %}
+                            <form method="post" class="d-flex flex-wrap gap-1 m-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="claim">
+                                <input type="hidden" name="reward_id" value="{{ r.id }}">
+                                <input type="text" name="prize_given" list="merchPresetsList" class="form-control form-control-sm" style="max-width: 200px;" placeholder="Что выдали (напр. Кружка)" required>
+                                <button type="submit" class="btn btn-success btn-sm">Выдать</button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center text-body-secondary py-4">Записей пока нет.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<datalist id="merchPresetsList">
+    {% for item in merch_presets %}
+        <option value="{{ item }}">
+    {% endfor %}
+</datalist>
+{% endblock %}

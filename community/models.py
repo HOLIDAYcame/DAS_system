@@ -29,6 +29,9 @@ class Event(models.Model):
         blank=True,
         verbose_name="Организатор",
     )
+    qr_checkin_open = models.BooleanField("QR-регистрация открыта", default=False)
+    checkin_pin = models.CharField("PIN-код для отметки", max_length=6, blank=True)
+    checkin_token = models.CharField("Токен QR-кода", max_length=32, blank=True)
 
     class Meta:
         verbose_name = "Мероприятие"
@@ -62,6 +65,7 @@ class EventAttendance(models.Model):
         verbose_name="Кто отметил",
     )
     marked_at = models.DateTimeField("Время отметки", auto_now_add=True)
+    via_qr = models.BooleanField("Отметился по QR", default=False)
 
     class Meta:
         verbose_name = "Явка на мероприятие"
@@ -288,3 +292,156 @@ class CouncilMember(models.Model):
 
     def __str__(self):
         return f"{self.role_title} — {self.full_name}"
+
+class EventRaffleWinner(models.Model):
+    """Победители розыгрыша, призовых мест и выданной раздатки на мероприятии."""
+    class AwardType(models.TextChoices):
+        RAFFLE = "raffle", "Розыгрыш"
+        PLACE = "place", "Призовое место"
+        ACTIVE = "active", "За активность"
+
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name="raffle_winners",
+        verbose_name="Мероприятие",
+    )
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="raffle_wins",
+        verbose_name="Победитель",
+    )
+    award_type = models.CharField(
+        "Категория награды",
+        max_length=20,
+        choices=AwardType.choices,
+        default=AwardType.RAFFLE,
+    )
+    prize = models.CharField("Приз / раздатка", max_length=200, default="Раздатка от студсовета")
+    quantity = models.PositiveSmallIntegerField("Количество", default=1)
+    drawn_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Кто оформил",
+    )
+    created_at = models.DateTimeField("Время", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Выдача приза / победитель"
+        verbose_name_plural = "Победители и выдача раздатки"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.user.full_name} — {self.prize} ×{self.quantity} ({self.event.title})"
+
+
+class MerchReward(models.Model):
+    """Цифровая карта активности: право на раздатку за каждые 5 мероприятий."""
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="merch_rewards",
+        verbose_name="Студент",
+    )
+    milestone = models.PositiveIntegerField("Порог мероприятий (5, 10, 15...)")
+    is_claimed = models.BooleanField("Раздатка выдана", default=False)
+    prize_given = models.CharField("Что выдано", max_length=200, blank=True)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Кто выдал",
+    )
+    claimed_at = models.DateTimeField("Дата выдачи", null=True, blank=True)
+    created_at = models.DateTimeField("Начислено", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Раздатка за активность"
+        verbose_name_plural = "Раздатка за каждые 5 мероприятий"
+        unique_together = ("student", "milestone")
+        ordering = ["is_claimed", "-created_at"]
+
+    def __str__(self):
+        status = "Выдано" if self.is_claimed else "Ожидает выдачи"
+        return f"{self.student.user.full_name} ({self.milestone} мер.) — {status}"
+
+class WorkPlan(models.Model):
+    """План работы Студенческого Совета на учебный год."""
+    academic_year = models.CharField("Учебный год", max_length=30, default="2026-2027")
+    left_approver_title = models.CharField("Должность (Согласовано)", max_length=120, default="Начальник ЦСР")
+    left_approver_name = models.CharField("ФИО (Согласовано)", max_length=120, default="М.В. Журавлева")
+    right_approver_title = models.CharField("Должность (Утверждаю)", max_length=120, default="Начальник УМПиСР")
+    right_approver_name = models.CharField("ФИО (Утверждаю)", max_length=120, default="Р.А. Тоньшев")
+    signatories = models.TextField(
+        "Подписи внизу (формат: Должность | ФИО с новой строки)",
+        blank=True,
+        default=(
+            "Отв. по ВСР в ДАС ИХНМ | Косенков Д.В.\n"
+            "Отв. по ВСР в ДАС ИУАИТ | Михайлова С.В.\n"
+            "Председатель СтудСовета ДАС №2 | Симонова Е.С."
+        ),
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Создал",
+    )
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "План работы СС"
+        verbose_name_plural = "Планы работы СС"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"План работы на {self.academic_year} уч. год"
+
+
+class WorkPlanItem(models.Model):
+    """Пункт мероприятия в плане работы студсовета."""
+    class Section(models.TextChoices):
+        ORG = "1_org", "1. Организационная работа"
+        SOCIAL = "2_social", "2. Социальная работа"
+        PREVENTIVE = "3_preventive", "3. Профилактическая работа"
+        PATRIOTIC = "4_patriotic", "4. Патриотическая работа"
+        CULTURAL = "5_cultural", "5. Культурно-массовая работа"
+        SPORT = "6_sport", "6. Спортивная работа"
+
+    plan = models.ForeignKey(
+        WorkPlan,
+        on_delete=models.CASCADE,
+        related_name="items",
+        verbose_name="План работы",
+    )
+    section = models.CharField(
+        "Раздел",
+        max_length=20,
+        choices=Section.choices,
+        default=Section.CULTURAL,
+    )
+    title = models.CharField("Наименование мероприятия", max_length=300)
+    timeframe = models.CharField("Сроки проведения", max_length=120, default="Сентябрь")
+    location = models.CharField("Место проведения", max_length=150, default="Красный Уголок, ДАС №2")
+    responsible = models.CharField("Ответственные", max_length=250)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Добавил",
+    )
+
+    class Meta:
+        verbose_name = "Пункт плана работы"
+        verbose_name_plural = "Пункты плана работы"
+        ordering = ["section", "order", "id"]
+
+    def __str__(self):
+        return f"[{self.get_section_display()}] {self.title}"

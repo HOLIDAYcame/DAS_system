@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Отметка на мероприятии{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5">
+        <div class="card shadow border-0 rounded-4">
+            <div class="card-body p-4 text-center">
+                <span class="badge bg-primary mb-2">{{ event.get_category_display }}</span>
+                <h4 class="fw-bold mb-1">{{ event.title }}</h4>
+                <div class="small text-body-secondary mb-4">{{ event.date|date:"d.m.Y" }}</div>
+
+                {% if already_marked %}
+                    <i class="bi bi-check-circle-fill text-success" style="font-size: 3.5rem;"></i>
+                    <h5 class="fw-bold mt-2 text-success">
+                        {% if just_marked %}Вы успешно отметились!{% else %}Вы уже отмечены на этом мероприятии{% endif %}
+                    </h5>
+                    <p class="small text-body-secondary mb-4">
+                        {{ user.full_name }}, ваша явка записана в электронный лист.
+                    </p>
+                    <a href="{% url 'dashboard' %}" class="btn btn-primary btn-sm w-100">На главную</a>
+                {% else %}
+                    {% if error %}
+                        <div class="alert alert-danger py-2 small">{{ error }}</div>
+                    {% endif %}
+
+                    {% if event.qr_checkin_open and not error or error and "PIN" in error %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <label class="form-label small fw-semibold">Введите 4-значный PIN-код с экрана организатора:</label>
+                        <input
+                            type="text"
+                            name="pin"
+                            inputmode="numeric"
+                            maxlength="6"
+                            class="form-control form-control-lg text-center fw-bold mb-3"
+                            style="letter-spacing: 0.35em;"
+                            placeholder="0000"
+                            autofocus
+                            required
+                        >
+                        <button type="submit" class="btn btn-success w-100 fw-semibold">Подтвердить явку</button>
+                    </form>
+                    {% else %}
+                        <a href="{% url 'events_list' %}" class="btn btn-outline-secondary btn-sm mt-2">К списку мероприятий</a>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
