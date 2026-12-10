@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
-from accounts.models import StudentProfile
-
+from accounts.models import Sector, StudentProfile
+import math
 
 class Event(models.Model):
     class Category(models.TextChoices):
@@ -445,3 +445,272 @@ class WorkPlanItem(models.Model):
 
     def __str__(self):
         return f"[{self.get_section_display()}] {self.title}"
+
+class ElectionConference(models.Model):
+    """Отчётно-выборная конференция (ОВК)."""
+    title = models.CharField(
+        "Название конференции",
+        max_length=255,
+        default="Отчётно-выборная конференция ДАС № 2",
+    )
+    date = models.DateField("Дата проведения")
+    location = models.CharField("Место проведения", max_length=150, default="Красный Уголок, ДАС № 2")
+    total_delegates = models.PositiveIntegerField("Всего делегатов по списку", default=30)
+    present_delegates = models.PositiveIntegerField("Присутствует делегатов", default=0)
+    guests = models.TextField(
+        "Приглашённые лица (каждый с новой строки)",
+        blank=True,
+        default=(
+            "Косенков Дмитрий Валерьевич, ответственный по воспитательной работе ИХНМ в ДАС №2\n"
+            "Михайлова Светлана Владимировна, ответственный по воспитательной работе ИУАИТ в ДАС №2\n"
+            "Егорова Резеда Ринатовна, заведующая ДАС №2"
+        ),
+    )
+    agenda = models.TextField(
+        "Повестка дня (каждый пункт с новой строки)",
+        blank=True,
+        default=(
+            "1. Отчёт о работе Студенческого совета и старост этажей.\n"
+            "2. Выборы старост этажей / Председателя Студенческого совета.\n"
+            "3. Разное."
+        ),
+    )
+    is_visible = models.BooleanField("Показывать вкладку ОВК в меню", default=False)
+    is_voting_open = models.BooleanField("Голосование открыто", default=False)
+    results_published = models.BooleanField("Опубликовать итоги студентам", default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Создал",
+    )
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Конференция ОВК"
+        verbose_name_plural = "Конференции ОВК"
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return f"{self.title} ({self.date.strftime('%d.%m.%Y')})"
+
+    @property
+    def quorum_required(self):
+        return math.ceil(self.total_delegates * 2 / 3) if self.total_delegates else 0
+
+    @property
+    def has_quorum(self):
+        return self.total_delegates > 0 and self.present_delegates >= self.quorum_required
+
+
+class ElectionPoll(models.Model):
+    """Отдельный бюллетень / вопрос голосования внутри ОВК."""
+    conference = models.ForeignKey(
+        ElectionConference,
+        on_delete=models.CASCADE,
+        related_name="polls",
+        verbose_name="Конференция",
+    )
+    title = models.CharField("Вопрос / должность (напр. Выборы старосты 1 этажа)", max_length=255)
+    sector = models.ForeignKey(
+        Sector,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Участок (пусто = весь ДАС)",
+    )
+    is_open = models.BooleanField("Бюллетень открыт", default=True)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+
+    class Meta:
+        verbose_name = "Бюллетень ОВК"
+        verbose_name_plural = "Бюллетени ОВК"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        scope = self.sector.name if self.sector else "Весь ДАС"
+        return f"{self.title} ({scope})"
+
+
+class ElectionCandidate(models.Model):
+    """Кандидат или вариант ответа в бюллетене ОВК."""
+    poll = models.ForeignKey(
+        ElectionPoll,
+        on_delete=models.CASCADE,
+        related_name="candidates",
+        verbose_name="Бюллетень",
+    )
+    name = models.CharField("ФИО кандидата / вариант", max_length=200)
+    description = models.CharField("Комната, курс или тезис (необязательно)", max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = "Кандидат ОВК"
+        verbose_name_plural = "Кандидаты ОВК"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.name} — {self.poll.title}"
+
+
+class ElectionVoter(models.Model):
+    """Факт участия студента в голосовании (без привязки к выбранному кандидату)."""
+    poll = models.ForeignKey(ElectionPoll, on_delete=models.CASCADE, related_name="voters")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ovk_votes")
+    voted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Отметка об участии в ОВК"
+        verbose_name_plural = "Участники голосования ОВК"
+        unique_together = ("poll", "user")
+
+
+class ElectionBallot(models.Model):
+    """Анонимный бюллетень (намеренно без user_id и без timestamp)."""
+    poll = models.ForeignKey(ElectionPoll, on_delete=models.CASCADE, related_name="ballots")
+    candidate = models.ForeignKey(ElectionCandidate, on_delete=models.CASCADE, related_name="ballots")
+
+    class Meta:
+        verbose_name = "Анонимный бюллетень"
+        verbose_name_plural = "Анонимные бюллетени"
+
+class NormativeDocument(models.Model):
+    """Нормативная база и шпаргалки («Правовуха») для студсовета."""
+    class Category(models.TextChoices):
+        LAW = "law", "Федеральные законы (273-ФЗ, ЖК РФ)"
+        PAYMENT = "payment", "Оплата, тарифы и льготы"
+        SANPIN = "sanpin", "СанПиН и санитарные нормы"
+        DISCIPLINE = "discipline", "Права, дисциплина и положение"
+        LOCAL = "local", "Локальные акты КНИТУ / ДАС"
+
+    category = models.CharField(
+        "Раздел",
+        max_length=20,
+        choices=Category.choices,
+        default=Category.LAW,
+    )
+    title = models.CharField("Название документа / статьи", max_length=255)
+    doc_number = models.CharField("Номер и дата (необязательно)", max_length=120, blank=True)
+    summary = models.TextField("Ключевые тезисы (шпаргалка)")
+    file = models.FileField("Полный файл (.docx / .pdf)", upload_to="normative_docs/", blank=True, null=True)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+    created_at = models.DateTimeField("Добавлен", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Нормативный документ"
+        verbose_name_plural = "Нормативная база (Правовуха)"
+        ordering = ["category", "order", "id"]
+
+    def __str__(self):
+        return self.title
+
+
+class QuizQuestion(models.Model):
+    """Банк вопросов по «Правовухе» и СанПиН для ежедневного теста СС."""
+    class Option(models.TextChoices):
+        A = "A", "Вариант A"
+        B = "B", "Вариант B"
+        C = "C", "Вариант C"
+        D = "D", "Вариант D"
+
+    topic = models.CharField("Тема", max_length=120, default="Правовуха")
+    question_text = models.TextField("Текст вопроса")
+    option_a = models.CharField("Вариант A", max_length=255)
+    option_b = models.CharField("Вариант B", max_length=255)
+    option_c = models.CharField("Вариант C", max_length=255)
+    option_d = models.CharField("Вариант D (необязательно)", max_length=255, blank=True)
+    correct_option = models.CharField("Правильный ответ", max_length=1, choices=Option.choices)
+    explanation = models.TextField("Пояснение / ссылка на статью", blank=True)
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        verbose_name = "Вопрос теста СС"
+        verbose_name_plural = "Тесты по Правовухе (СС)"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"[{self.topic}] {self.question_text[:60]}"
+
+    def get_options(self):
+        opts = [("A", self.option_a), ("B", self.option_b), ("C", self.option_c)]
+        if self.option_d:
+            opts.append(("D", self.option_d))
+        return opts
+
+
+class QuizAnswer(models.Model):
+    """Ответ члена студсовета на «Вопрос дня» (для рейтинга месяца)."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="quiz_answers",
+        verbose_name="Участник СС",
+    )
+    question = models.ForeignKey(
+        QuizQuestion,
+        on_delete=models.CASCADE,
+        related_name="answers",
+        verbose_name="Вопрос",
+    )
+    selected_option = models.CharField("Выбранный ответ", max_length=1)
+    is_correct = models.BooleanField("Верно", default=False)
+    answered_date = models.DateField("Дата ответа", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Ответ на вопрос дня"
+        verbose_name_plural = "Ответы на вопросы дня (СС)"
+        unique_together = ("user", "answered_date")
+        ordering = ["-answered_date", "-id"]
+
+
+class DashboardPoll(models.Model):
+    """Опросник на Главной странице для студентов."""
+    title = models.CharField("Вопрос опроса", max_length=255)
+    description = models.CharField("Пояснение (необязательно)", max_length=255, blank=True)
+    is_active = models.BooleanField("Показывать на Главной", default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Создал",
+    )
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Опрос на Главной"
+        verbose_name_plural = "Опросы на Главной"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+
+class DashboardPollOption(models.Model):
+    """Вариант ответа в опросе на Главной."""
+    poll = models.ForeignKey(
+        DashboardPoll,
+        on_delete=models.CASCADE,
+        related_name="options",
+        verbose_name="Опрос",
+    )
+    text = models.CharField("Вариант ответа", max_length=200)
+
+    class Meta:
+        verbose_name = "Вариант опроса"
+        verbose_name_plural = "Варианты опросов"
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.text
+
+
+class DashboardPollVote(models.Model):
+    """Голос студента в опросе на Главной."""
+    poll = models.ForeignKey(DashboardPoll, on_delete=models.CASCADE, related_name="votes")
+    option = models.ForeignKey(DashboardPollOption, on_delete=models.CASCADE, related_name="votes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="poll_votes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("poll", "user")

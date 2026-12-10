@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Опросы на Главной{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <h4 class="mb-0"><i class="bi bi-bar-chart-line text-primary me-2"></i>Опросники на Главной странице</h4>
+    <small class="text-body-secondary">Интерактивные опросы для всех студентов + случайный выбор счастливчика для раздатки</small>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3">Запустить новый опрос</h6>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_poll">
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Вопрос опроса *</label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Какой фильм смотрим в пятницу?" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Пояснение (необязательно)</label>
+                        <input type="text" name="description" class="form-control form-control-sm" placeholder="Среди проголосовавших разыграем стикерпак!">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Варианты ответа (каждый с новой строки) *</label>
+                        <textarea name="options" rows="4" class="form-control form-control-sm" placeholder="Интерстеллар&#10;Начало&#10;Шрек 2" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Опубликовать на Главной</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        {% for item in polls_data %}
+        <div class="card shadow-sm mb-3">
+            <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <strong class="small">{{ item.poll.title }}</strong>
+                    {% if item.poll.is_active %}
+                        <span class="badge bg-success ms-1">Активен на Главной</span>
+                    {% else %}
+                        <span class="badge bg-secondary ms-1">Скрыт</span>
+                    {% endif %}
+                    <span class="small text-body-secondary ms-2">Всего голосов: <strong>{{ item.total_votes }}</strong></span>
+                </div>
+                <div class="d-flex gap-1">
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="pick_winner">
+                        <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+                        <button type="submit" class="btn btn-outline-warning btn-sm py-0" title="Случайный счастливчик среди проголосовавших" {% if item.total_votes == 0 %}disabled{% endif %}>
+                            <i class="bi bi-gift me-1"></i>Счастливчик
+                        </button>
+                    </form>
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_active">
+                        <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm py-0">
+                            {% if item.poll.is_active %}Скрыть{% else %}Показать{% endif %}
+                        </button>
+                    </form>
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_poll">
+                        <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Удалить опрос?')">×</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card-body">
+                {% for o in item.options %}
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between small">
+                        <span>{{ o.option.text }}</span>
+                        <span><strong>{{ o.votes }}</strong> ({{ o.percent }}%)</span>
+                    </div>
+                    <div class="progress" style="height: 7px;">
+                        <div class="progress-bar bg-primary poll-progress"
+                             role="progressbar"
+                             aria-valuemin="0"
+                             aria-valuemax="100"
+                             data-percent="{{ o.percent }}"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="card shadow-sm">
+            <div class="card-body text-center text-body-secondary py-4">Опросов пока нет. Создайте первый слева.</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

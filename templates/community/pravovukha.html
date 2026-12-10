@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Правовуха и тесты СС{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-book-half text-primary me-2"></i>Нормативная база («Правовуха») и тесты СС</h4>
+        <small class="text-body-secondary">Подготовка студсовета к конкурсам, шпаргалки по законам и рейтинг месяца</small>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<ul class="nav nav-pills mb-4" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-docs" type="button">
+            <i class="bi bi-journal-text me-1"></i>Нормативная база ({{ docs|length }})
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-quiz" type="button">
+            <i class="bi bi-trophy me-1"></i>Вопрос дня и рейтинг месяца ({{ current_month }})
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- ВКЛАДКА 1: Нормативная база -->
+    <div class="tab-pane fade show active" id="tab-docs">
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по закону, статье, СанПиН, оплате...">
+            </div>
+            <div class="col-md-4">
+                <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Все разделы</option>
+                    {% for code, label in categories %}
+                        <option value="{{ code }}" {% if selected_category == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill">Найти</button>
+                {% if q or selected_category %}
+                    <a href="{% url 'pravovukha_hub' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+                {% endif %}
+            </div>
+        </form>
+
+        <div class="row g-4">
+            <div class="{% if can_edit %}col-lg-8{% else %}col-12{% endif %}">
+                {% for d in docs %}
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <span class="badge bg-primary-subtle text-primary border mb-1">{{ d.get_category_display }}</span>
+                                {% if d.doc_number %}<span class="badge bg-secondary ms-1">{{ d.doc_number }}</span>{% endif %}
+                                <h6 class="fw-bold mb-1">{{ d.title }}</h6>
+                            </div>
+                            <div class="d-flex gap-1">
+                                {% if d.file %}
+                                    <a href="{{ d.file.url }}" target="_blank" class="btn btn-outline-success btn-sm" title="Скачать документ">
+                                        <i class="bi bi-download"></i>
+                                    </a>
+                                {% endif %}
+                                {% if can_edit %}
+                                <form method="post" class="m-0">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_doc">
+                                    <input type="hidden" name="doc_id" value="{{ d.id }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить документ?')">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="small mt-2">{{ d.summary|linebreaksbr }}</div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="card shadow-sm">
+                    <div class="card-body text-center text-body-secondary py-4">Документов не найдено. Запустите <code>python manage.py seed_pravovukha</code>.</div>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if can_edit %}
+            <div class="col-lg-4">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-3">Добавить документ / шпаргалку</h6>
+                        <form method="post" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="add_doc">
+                            <div class="mb-2">
+                                <label class="form-label small mb-0">Раздел</label>
+                                <select name="category" class="form-select form-select-sm">
+                                    {% for code, label in categories %}
+                                        <option value="{{ code }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small mb-0">Название *</label>
+                                <input type="text" name="title" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small mb-0">Номер / дата</label>
+                                <input type="text" name="doc_number" class="form-control form-control-sm" placeholder="№ 273-ФЗ от 29.12.2012">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small mb-0">Ключевые тезисы *</label>
+                                <textarea name="summary" rows="4" class="form-control form-control-sm" required></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small mb-0">Прикрепить файл (.docx / .pdf)</label>
+                                <input type="file" name="file" class="form-control form-control-sm">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Сохранить</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 2: Вопрос дня и итоги месяца -->
+    <div class="tab-pane fade" id="tab-quiz">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                {% if today_question %}
+                <div class="card shadow-sm border-warning mb-4">
+                    <div class="card-body">
+                        <span class="badge bg-warning text-dark mb-2">Вопрос дня · {{ today_question.topic }}</span>
+                        <h6 class="fw-bold mb-3">{{ today_question.question_text }}</h6>
+                        {% if today_answer %}
+                            <div class="alert {% if today_answer.is_correct %}alert-success{% else %}alert-danger{% endif %} small mb-0">
+                                <strong>{% if today_answer.is_correct %}Вы ответили верно (+1 балл)!{% else %}Ваш ответ: {{ today_answer.selected_option }}. Правильный ответ: {{ today_question.correct_option }}.{% endif %}</strong>
+                                {% if today_question.explanation %}<div class="mt-1">{{ today_question.explanation }}</div>{% endif %}
+                            </div>
+                        {% else %}
+                            <form method="post" action="{% url 'daily_quiz_answer' %}" class="d-grid gap-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="question_id" value="{{ today_question.id }}">
+                                <input type="hidden" name="next" value="pravovukha_hub">
+                                {% for code, text in today_question.get_options %}
+                                <button type="submit" name="selected_option" value="{{ code }}" class="btn btn-outline-primary btn-sm text-start">
+                                    <strong>{{ code }}.</strong> {{ text }}
+                                </button>
+                                {% endfor %}
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="card shadow-sm">
+                    <div class="card-header py-2 fw-bold small">
+                        <i class="bi bi-trophy-fill text-warning me-1"></i>Итоги месяца ({{ current_month }}) — кто лучший знаток СС
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Член студсовета</th>
+                                    <th class="text-center">Верных</th>
+                                    <th class="text-center">Точность</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in leaderboard %}
+                                <tr>
+                                    <td class="fw-bold">{{ forloop.counter }}</td>
+                                    <td>
+                                        <strong>{{ row.user.full_name }}</strong>
+                                        <div class="text-body-secondary">{{ row.user.get_role_display }}</div>
+                                    </td>
+                                    <td class="text-center"><span class="badge bg-success">{{ row.correct }} / {{ row.total }}</span></td>
+                                    <td class="text-center">{{ row.accuracy }}%</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="text-center text-body-secondary py-3">В этом месяце ещё никто не отвечал на вопросы.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {% if can_edit %}
+            <div class="col-lg-6">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-1">Добавить вопрос в банк тестов</h6>
+                        <small class="text-body-secondary d-block mb-3">Сейчас в базе активных вопросов: {{ total_questions }}</small>
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="add_question">
+                            <div class="mb-2">
+                                <label class="form-label small mb-0">Тема</label>
+                                <input type="text" name="topic" value="Правовуха" class="form-control form-control-sm">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small mb-0">Вопрос *</label>
+                                <textarea name="question_text" rows="2" class="form-control form-control-sm" required></textarea>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6"><input type="text" name="option_a" placeholder="Вариант A *" class="form-control form-control-sm" required></div>
+                                <div class="col-6"><input type="text" name="option_b" placeholder="Вариант B *" class="form-control form-control-sm" required></div>
+                                <div class="col-6"><input type="text" name="option_c" placeholder="Вариант C *" class="form-control form-control-sm" required></div>
+                                <div class="col-6"><input type="text" name="option_d" placeholder="Вариант D (необяз.)" class="form-control form-control-sm"></div>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-4">
+                                    <label class="form-label small mb-0">Верный ответ</label>
+                                    <select name="correct_option" class="form-select form-select-sm">
+                                        <option value="A">A</option>
+                                        <option value="B">B</option>
+                                        <option value="C">C</option>
+                                        <option value="D">D</option>
+                                    </select>
+                                </div>
+                                <div class="col-8">
+                                    <label class="form-label small mb-0">Пояснение (статья закона)</label>
+                                    <input type="text" name="explanation" class="form-control form-control-sm" placeholder="Напр. ст. 105 ЖК РФ">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Добавить вопрос</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Управление ОВК{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-ballot text-primary me-2"></i>Отчётно-выборная конференция (ОВК)</h4>
+        <small class="text-body-secondary">Настройка бюллетеней, кворум 2/3, тумблер вкладки и протокол .docx</small>
+    </div>
+    {% if conference %}
+    <div class="d-flex flex-wrap gap-2">
+        {% if conference.is_visible %}
+            <a href="{% url 'ovk_hub' %}" class="btn btn-outline-primary btn-sm">Экран голосования</a>
+        {% endif %}
+        <a href="{% url 'ovk_protocol_docx' conference.id %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-word me-1"></i>Скачать протокол (.docx)
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<!-- Выбор конференции или создание новой -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-body py-3">
+                <h6 class="fw-bold mb-2">Создать новую ОВК</h6>
+                <form method="post" class="row g-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_conference">
+                    <div class="col-12">
+                        <input type="text" name="title" class="form-control form-control-sm" value="Отчётно-выборная конференция ДАС № 2" required>
+                    </div>
+                    <div class="col-6">
+                        <input type="date" name="date" value="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-6">
+                        <input type="number" name="total_delegates" value="30" min="1" class="form-control form-control-sm" placeholder="Делегатов">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Создать конференцию</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-body py-3">
+                <h6 class="fw-bold mb-2">Сохранённые конференции</h6>
+                <div class="list-group list-group-flush">
+                    {% for c in conferences %}
+                    <a href="{% url 'ovk_manage_detail' c.id %}" class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center {% if conference and conference.id == c.id %}active{% endif %}">
+                        <span class="small fw-semibold">{{ c.title }} ({{ c.date|date:"d.m.Y" }})</span>
+                        <span class="d-flex gap-1">
+                            {% if c.is_visible %}<span class="badge bg-info text-dark">В меню</span>{% endif %}
+                            {% if c.is_voting_open %}<span class="badge bg-success">Идёт</span>{% endif %}
+                        </span>
+                    </a>
+                    {% empty %}
+                    <div class="small text-body-secondary">Конференций пока нет.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if conference %}
+<!-- Тумблеры управления и кворум -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 pb-3 border-bottom">
+            <div>
+                <h5 class="fw-bold mb-0">{{ conference.title }}</h5>
+                <div class="small mt-1">
+                    <strong>Кворум 2/3:</strong> {{ conference.present_delegates }} / {{ conference.total_delegates }}
+                    (порог: {{ conference.quorum_required }} чел.) —
+                    {% if conference.has_quorum %}
+                        <span class="badge bg-success">Кворум имеется</span>
+                    {% else %}
+                        <span class="badge bg-danger">Кворума нет</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <form method="post" class="d-flex flex-wrap gap-2 m-0">
+                {% csrf_token %}
+                <button type="submit" name="action" value="toggle_visible" class="btn btn-sm {% if conference.is_visible %}btn-info{% else %}btn-outline-secondary{% endif %}">
+                    <i class="bi {% if conference.is_visible %}bi-eye{% else %}bi-eye-slash{% endif %} me-1"></i>
+                    {% if conference.is_visible %}Вкладка ОВК: ВКЛ{% else %}Вкладка ОВК: ВЫКЛ{% endif %}
+                </button>
+                <button type="submit" name="action" value="toggle_voting" class="btn btn-sm {% if conference.is_voting_open %}btn-danger{% else %}btn-success{% endif %}">
+                    {% if conference.is_voting_open %}Закрыть голосование{% else %}Открыть голосование{% endif %}
+                </button>
+                <button type="submit" name="action" value="toggle_results" class="btn btn-sm {% if conference.results_published %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                    {% if conference.results_published %}Итоги: видны всем{% else %}Опубликовать итоги{% endif %}
+                </button>
+            </form>
+        </div>
+
+        <!-- Редактирование кворума, приглашённых и повестки -->
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_conference">
+            <div class="row g-2 mb-2">
+                <div class="col-md-5">
+                    <label class="form-label small mb-0">Название</label>
+                    <input type="text" name="title" value="{{ conference.title }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-0">Место проведения</label>
+                    <input type="text" name="location" value="{{ conference.location }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0">Делегатов всего</label>
+                    <input type="number" name="total_delegates" value="{{ conference.total_delegates }}" min="1" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0">Присутствует</label>
+                    <input type="number" name="present_delegates" value="{{ conference.present_delegates }}" min="0" class="form-control form-control-sm">
+                </div>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-md-6">
+                    <label class="form-label small mb-0">Приглашённые (для протокола)</label>
+                    <textarea name="guests" rows="3" class="form-control form-control-sm">{{ conference.guests }}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small mb-0">Повестка дня (для протокола)</label>
+                    <textarea name="agenda" rows="3" class="form-control form-control-sm">{{ conference.agenda }}</textarea>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-outline-primary btn-sm">Сохранить параметры и кворум</button>
+        </form>
+    </div>
+</div>
+
+<!-- Добавление бюллетеня (вопроса голосования) -->
+<form method="post" class="card shadow-sm mb-4">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_poll">
+    <div class="card-body py-3">
+        <h6 class="fw-bold mb-2">Добавить бюллетень (вопрос голосования)</h6>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small mb-0">Вопрос / должность *</label>
+                <input type="text" name="poll_title" class="form-control form-control-sm" placeholder="Напр. Выборы старосты 1 этажа" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Кто может голосовать</label>
+                <select name="sector_id" class="form-select form-select-sm">
+                    <option value="">Весь ДАС</option>
+                    {% for s in sectors %}
+                        <option value="{{ s.id }}">{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Шаблон</label>
+                <select name="preset" class="form-select form-select-sm">
+                    <option value="">Кандидаты</option>
+                    <option value="yes_no">За / Против / Возд.</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Добавить</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Список бюллетеней, кандидатов и живые результаты -->
+{% for item in polls_summary %}
+<div class="card shadow-sm mb-3">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <div>
+            <strong class="small">{{ item.poll.title }}</strong>
+            <span class="badge bg-secondary ms-1">{% if item.poll.sector %}{{ item.poll.sector.name }}{% else %}Весь ДАС{% endif %}</span>
+            <span class="small text-body-secondary ms-2">Проголосовало: <strong>{{ item.total_votes }}</strong></span>
+        </div>
+        <form method="post" class="m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_poll">
+            <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Удалить бюллетень и все голоса в нём?')">Удалить</button>
+        </form>
+    </div>
+    <div class="card-body">
+        <!-- Добавить кандидата -->
+        <form method="post" class="row g-2 mb-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_candidate">
+            <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+            <div class="col-md-5">
+                <input type="text" name="cand_name" class="form-control form-control-sm" placeholder="ФИО кандидата или вариант ответа *" required>
+            </div>
+            <div class="col-md-5">
+                <input type="text" name="cand_desc" class="form-control form-control-sm" placeholder="Комната, курс или краткий тезис (необязательно)">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-success btn-sm w-100">+ Кандидат</button>
+            </div>
+        </form>
+
+        <!-- Кандидаты и текущие голоса -->
+        <div class="list-group list-group-flush">
+            {% for r in item.results %}
+            <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                <div class="flex-grow-1 me-3">
+                    <div class="d-flex justify-content-between small">
+                        <strong>{{ r.candidate.name }}</strong>
+                        <span>{{ r.votes }} гол. ({{ r.percent }}%)</span>
+                    </div>
+                    <progress class="w-100 mt-1" value="{{ r.percent }}" max="100" aria-label="{{ r.candidate.name }}"></progress>
+                </div>
+                <form method="post" class="m-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_candidate">
+                    <input type="hidden" name="candidate_id" value="{{ r.candidate.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm py-0">×</button>
+                </form>
+            </div>
+            {% empty %}
+            <div class="small text-body-secondary">Кандидаты ещё не добавлены.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

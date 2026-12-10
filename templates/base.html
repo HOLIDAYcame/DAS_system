@@ -129,6 +129,13 @@
                         {% if total_unread_count %}
                             <span class="badge rounded-pill bg-danger">{{ total_unread_count }}</span>
                         {% endif %}
+                        {% if ovk_is_visible %}
+                            <li class="nav-item">
+                                <a class="nav-link text-info fw-semibold" href="{% url 'ovk_hub' %}">
+                                    <i class="bi bi-ballot me-1"></i>ОВК (Выборы)
+                                </a>
+                            </li>
+                        {% endif %}
                     </a>
                 </li>
 
@@ -141,6 +148,7 @@
                             <span class="badge rounded-pill bg-danger">{{ pending_reg_count }}</span>
                         {% endif %}
                     </a>
+                    
                     <ul class="dropdown-menu">
                         {% if user.can_view_activity_score or user.is_superuser %}
                         <li><a class="dropdown-item" href="{% url 'rating_view' %}"><i class="bi bi-bar-chart me-2"></i>Аттестация</a></li>
@@ -159,9 +167,18 @@
                         <li><a class="dropdown-item" href="{% url 'merch_rewards_list' %}"><i class="bi bi-award me-2"></i>Раздатка (5 мер.)</a></li>
                         <li><a class="dropdown-item" href="{% url 'work_plan_list' %}"><i class="bi bi-file-earmark-word me-2"></i>План работы (.docx)</a></li>
                         {% endif %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'pravovukha_hub' %}"><i class="bi bi-book-half me-2"></i>Правовуха и тесты СС</a></li>
+                        <li><a class="dropdown-item" href="{% url 'polls_manage' %}"><i class="bi bi-bar-chart-line me-2"></i>Опросы на Главной</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        {% if user.role == 'chairman' or user.role == 'commandant' or user.role == 'secretary' or user.is_superuser %}
+                            <li><a class="dropdown-item" href="{% url 'ovk_manage' %}"><i class="bi bi-ballot me-2"></i>Управление ОВК</a></li>
+                        {% endif %}
                     </ul>
                 </li>
                 {% endif %}
+
+                
 
                 <!-- Управление (комендант, завхоз, админ) -->
                 {% if user.role == 'commandant' or user.role == 'manager' or user.is_superuser %}

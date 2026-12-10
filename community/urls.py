@@ -21,4 +21,12 @@ urlpatterns = [
     path("work-plans/", views.work_plan_list, name="work_plan_list"),
     path("work-plans/<int:plan_id>/", views.work_plan_detail, name="work_plan_detail"),
     path("work-plans/<int:plan_id>/docx/", views.work_plan_export_docx, name="work_plan_export_docx"),
+    path("ovk/", views.ovk_hub, name="ovk_hub"),
+    path("ovk/manage/", views.ovk_manage, name="ovk_manage"),
+    path("ovk/manage/<int:conf_id>/", views.ovk_manage, name="ovk_manage_detail"),
+    path("ovk/<int:conf_id>/protocol/", views.ovk_protocol_docx, name="ovk_protocol_docx"),
+    path("pravovukha/", views.pravovukha_hub, name="pravovukha_hub"),
+    path("pravovukha/answer/", views.daily_quiz_answer, name="daily_quiz_answer"),
+    path("polls/", views.polls_manage, name="polls_manage"),
+    path("polls/<int:poll_id>/vote/", views.dashboard_poll_vote, name="dashboard_poll_vote"),
 ]

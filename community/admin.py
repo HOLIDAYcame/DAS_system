@@ -13,11 +13,35 @@ from .models import (
     MerchReward,
     WorkPlan,
     WorkPlanItem,
+    ElectionCandidate,
+    ElectionConference,
+    ElectionPoll,
+    NormativeDocument,
+    QuizQuestion,
+    DashboardPoll,
+    DashboardPollOption,
 )
 
 class WorkPlanItemInline(admin.TabularInline):
     model = WorkPlanItem
     extra = 1
+
+class ElectionCandidateInline(admin.TabularInline):
+    model = ElectionCandidate
+    extra = 2
+
+
+@admin.register(ElectionConference)
+class ElectionConferenceAdmin(admin.ModelAdmin):
+    list_display = ("title", "date", "is_visible", "is_voting_open", "results_published")
+    list_filter = ("is_visible", "is_voting_open")
+
+
+@admin.register(ElectionPoll)
+class ElectionPollAdmin(admin.ModelAdmin):
+    list_display = ("title", "conference", "sector", "is_open")
+    list_filter = ("conference", "sector", "is_open")
+    inlines = [ElectionCandidateInline]
 
 
 @admin.register(WorkPlan)
@@ -89,3 +113,26 @@ class EventRaffleWinnerAdmin(admin.ModelAdmin):
 class MerchRewardAdmin(admin.ModelAdmin):
     list_display = ("student", "milestone", "is_claimed", "prize_given", "claimed_at")
     list_filter = ("is_claimed", "milestone")
+
+class DashboardPollOptionInline(admin.TabularInline):
+    model = DashboardPollOption
+    extra = 3
+
+
+@admin.register(NormativeDocument)
+class NormativeDocumentAdmin(admin.ModelAdmin):
+    list_display = ("title", "category", "doc_number", "order")
+    list_filter = ("category",)
+
+
+@admin.register(QuizQuestion)
+class QuizQuestionAdmin(admin.ModelAdmin):
+    list_display = ("topic", "question_text", "correct_option", "is_active")
+    list_filter = ("topic", "is_active")
+
+
+@admin.register(DashboardPoll)
+class DashboardPollAdmin(admin.ModelAdmin):
+    list_display = ("title", "is_active", "created_by", "created_at")
+    list_filter = ("is_active",)
+    inlines = [DashboardPollOptionInline]

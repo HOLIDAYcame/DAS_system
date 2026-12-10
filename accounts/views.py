@@ -18,6 +18,18 @@ def dashboard(request):
     from community.models import Event, NewsPost, Notification
     from maintenance.models import RepairRequest
     from schedules.models import DutyEntry
+    from django.db.models import Count
+    from community.models import (
+        DashboardPoll,
+        DashboardPollVote,
+        Event,
+        EventAttendance,
+        MerchReward,
+        NewsPost,
+        Notification,
+        QuizAnswer,
+    )
+    from community.views import get_today_quiz_question
 
     today = date.today()
     profile = getattr(request.user, "student_profile", None)
@@ -75,6 +87,36 @@ def dashboard(request):
             ).count(),
         }
 
+    # Виджет «Вопрос дня по Правовухе» (только для студсовета и администрации)
+    daily_quiz = None
+    if is_staff_role:
+        today_q = get_today_quiz_question()
+        if today_q:
+            today_ans = QuizAnswer.objects.filter(user=request.user, answered_date=today).first()
+            daily_quiz = {"question": today_q, "answer": today_ans}
+
+    # Активные опросники на Главной (для всех пользователей)
+    active_polls = []
+    for poll in DashboardPoll.objects.filter(is_active=True).prefetch_related("options")[:2]:
+        user_vote = DashboardPollVote.objects.filter(poll=poll, user=request.user).first()
+        counts = dict(
+            DashboardPollVote.objects.filter(poll=poll)
+            .values_list("option_id")
+            .annotate(cnt=Count("id"))
+        )
+        total = sum(counts.values())
+        opts = []
+        for opt in poll.options.all():
+            c = counts.get(opt.id, 0)
+            pct = round((c / total) * 100, 1) if total else 0
+            opts.append({"option": opt, "votes": c, "percent": pct})
+        active_polls.append({
+            "poll": poll,
+            "options": opts,
+            "total_votes": total,
+            "user_vote": user_vote,
+        })
+
     return render(
         request,
         "accounts/dashboard.html",
@@ -88,6 +130,9 @@ def dashboard(request):
             "last_repair": last_repair,
             "staff_stats": staff_stats,
             "merch_progress": merch_progress,
+            "today_quiz_question": get_today_quiz_question(),
+            "daily_quiz": daily_quiz,
+            "active_polls": active_polls,
         },
     )
 

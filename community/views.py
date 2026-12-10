@@ -7,7 +7,8 @@ from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponseForbidden, JsonResponse, HttpResponse
+from django.db import transaction
+from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import Sector, StudentProfile, User
 from datetime import date
@@ -26,6 +27,17 @@ from .models import (
     MerchReward,
     WorkPlan,
     WorkPlanItem,
+    ElectionBallot,
+    ElectionCandidate,
+    ElectionConference,
+    ElectionPoll,
+    ElectionVoter,
+    DashboardPoll,
+    DashboardPollOption,
+    DashboardPollVote,
+    NormativeDocument,
+    QuizAnswer,
+    QuizQuestion,
 )
 
 MERCH_PRESETS = [
@@ -1175,3 +1187,643 @@ def work_plan_export_docx(request, plan_id):
     )
     response["Content-Disposition"] = f'attachment; filename="Plan_raboty_{safe_year}.docx"'
     return response
+
+def _can_manage_ovk(user):
+    return user.role in {"chairman", "commandant", "secretary"} or user.is_superuser
+
+
+def _can_user_vote_in_poll(user, poll):
+    """Проверяет, имеет ли пользователь право голосовать в конкретном бюллетене."""
+    profile = getattr(user, "student_profile", None)
+    if not profile or profile.is_evicted or profile.approval_status != StudentProfile.ApprovalStatus.APPROVED:
+        return False, "Голосовать могут только одобренные проживающие студенты."
+    if poll.sector_id:
+        if not profile.room or profile.room.sector_id != poll.sector_id:
+            return False, f"Голосование только для избирателей участка «{poll.sector.name}»."
+    return True, ""
+
+
+def _build_poll_results(poll):
+    """Считает голоса и проценты по анонимным бюллетеням."""
+    counts = dict(
+        ElectionBallot.objects.filter(poll=poll)
+        .values_list("candidate_id")
+        .annotate(cnt=Count("id"))
+    )
+    total_votes = sum(counts.values())
+    rows = []
+    for cand in poll.candidates.all():
+        votes = counts.get(cand.id, 0)
+        pct = round((votes / total_votes) * 100, 1) if total_votes else 0
+        rows.append({"candidate": cand, "votes": votes, "percent": pct})
+    rows.sort(key=lambda r: r["votes"], reverse=True)
+    winner = rows[0] if rows and rows[0]["votes"] > 0 else None
+    return rows, total_votes, winner
+
+
+@login_required
+def ovk_hub(request):
+    """Публичная страница голосования ОВК для студентов (видна только при включённом тумблере)."""
+    can_manage = _can_manage_ovk(request.user)
+    conference = ElectionConference.objects.filter(is_visible=True).first()
+
+    if not conference:
+        if can_manage:
+            return redirect("ovk_manage")
+        return HttpResponseForbidden("Отчётно-выборная конференция сейчас не проводится.")
+
+    if request.method == "POST":
+        if not conference.is_voting_open:
+            messages.error(request, "Голосование сейчас закрыто.")
+            return redirect("ovk_hub")
+
+        poll = get_object_or_404(ElectionPoll, id=request.POST.get("poll_id"), conference=conference)
+        candidate = get_object_or_404(ElectionCandidate, id=request.POST.get("candidate_id"), poll=poll)
+
+        if not poll.is_open:
+            messages.error(request, "Этот бюллетень закрыт.")
+            return redirect("ovk_hub")
+
+        allowed, reason = _can_user_vote_in_poll(request.user, poll)
+        if not allowed:
+            messages.error(request, reason)
+            return redirect("ovk_hub")
+
+        if ElectionVoter.objects.filter(poll=poll, user=request.user).exists():
+            messages.warning(request, "Вы уже проголосовали по этому вопросу.")
+            return redirect("ovk_hub")
+
+        # Атомарно сохраняем факт участия и отдельный анонимный бюллетень
+        with transaction.atomic():
+            ElectionVoter.objects.create(poll=poll, user=request.user)
+            ElectionBallot.objects.create(poll=poll, candidate=candidate)
+
+        messages.success(request, f"Ваш анонимный голос по вопросу «{poll.title}» учтён!")
+        return redirect("ovk_hub")
+
+    voted_poll_ids = set(
+        ElectionVoter.objects.filter(poll__conference=conference, user=request.user).values_list("poll_id", flat=True)
+    )
+
+    polls_data = []
+    for poll in conference.polls.select_related("sector").prefetch_related("candidates").all():
+        allowed, reason = _can_user_vote_in_poll(request.user, poll)
+        already_voted = poll.id in voted_poll_ids
+        results_rows, total_votes, winner = _build_poll_results(poll)
+        show_results = conference.results_published or can_manage
+
+        polls_data.append({
+            "poll": poll,
+            "allowed": allowed,
+            "reason": reason,
+            "already_voted": already_voted,
+            "results": results_rows if show_results else [],
+            "total_votes": total_votes,
+            "winner": winner if show_results else None,
+            "show_results": show_results,
+        })
+
+    return render(
+        request,
+        "community/ovk_hub.html",
+        {
+            "conference": conference,
+            "polls_data": polls_data,
+            "can_manage": can_manage,
+        },
+    )
+
+
+@login_required
+def ovk_manage(request, conf_id=None):
+    """Панель управления ОВК: создание конференции, кворум 2/3, бюллетени, кандидаты и тумблеры."""
+    if not _can_manage_ovk(request.user):
+        return HttpResponseForbidden("Доступ только для председателя, секретаря и коменданта.")
+
+    conferences = ElectionConference.objects.all()
+    conference = (
+        get_object_or_404(ElectionConference, id=conf_id)
+        if conf_id
+        else conferences.first()
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_conference":
+            title = request.POST.get("title", "").strip() or "Отчётно-выборная конференция ДАС № 2"
+            conf_date = request.POST.get("date") or date.today()
+            total_del = max(1, int(request.POST.get("total_delegates") or 30))
+            new_conf = ElectionConference.objects.create(
+                title=title,
+                date=conf_date,
+                total_delegates=total_del,
+                created_by=request.user,
+            )
+            messages.success(request, f"Конференция «{title}» создана.")
+            return redirect("ovk_manage_detail", conf_id=new_conf.id)
+
+        if not conference:
+            return redirect("ovk_manage")
+
+        if action == "update_conference":
+            conference.title = request.POST.get("title", conference.title).strip() or conference.title
+            conference.location = request.POST.get("location", "").strip()
+            conference.total_delegates = max(1, int(request.POST.get("total_delegates") or 1))
+            conference.present_delegates = max(0, int(request.POST.get("present_delegates") or 0))
+            conference.guests = request.POST.get("guests", "").strip()
+            conference.agenda = request.POST.get("agenda", "").strip()
+            conference.save()
+            messages.success(request, "Данные конференции и кворум обновлены.")
+
+        elif action == "toggle_visible":
+            if not conference.is_visible:
+                # Выключаем остальные, чтобы активной была только одна ОВК
+                ElectionConference.objects.exclude(id=conference.id).update(is_visible=False)
+                conference.is_visible = True
+            else:
+                conference.is_visible = False
+                conference.is_voting_open = False
+            conference.save(update_fields=["is_visible", "is_voting_open"])
+            messages.info(
+                request,
+                "Вкладка «ОВК» включена в меню для всех студентов."
+                if conference.is_visible
+                else "Вкладка «ОВК» скрыта из меню.",
+            )
+
+        elif action == "toggle_voting":
+            conference.is_voting_open = not conference.is_voting_open
+            if conference.is_voting_open and not conference.is_visible:
+                ElectionConference.objects.exclude(id=conference.id).update(is_visible=False)
+                conference.is_visible = True
+            conference.save(update_fields=["is_visible", "is_voting_open"])
+            messages.info(
+                request,
+                "Голосование ОТКРЫТО." if conference.is_voting_open else "Голосование ЗАКРЫТО.",
+            )
+
+        elif action == "toggle_results":
+            conference.results_published = not conference.results_published
+            conference.save(update_fields=["results_published"])
+            messages.info(
+                request,
+                "Итоги опубликованы для студентов."
+                if conference.results_published
+                else "Итоги скрыты (видны только комиссии).",
+            )
+
+        elif action == "add_poll":
+            poll_title = request.POST.get("poll_title", "").strip()
+            sector_id = request.POST.get("sector_id") or None
+            preset = request.POST.get("preset", "")
+            if poll_title:
+                sector = Sector.objects.filter(id=sector_id).first() if sector_id else None
+                poll = ElectionPoll.objects.create(
+                    conference=conference,
+                    title=poll_title,
+                    sector=sector,
+                )
+                if preset == "yes_no":
+                    for opt in ["За", "Против", "Воздержался"]:
+                        ElectionCandidate.objects.create(poll=poll, name=opt)
+                messages.success(request, f"Бюллетень «{poll_title}» добавлен.")
+
+        elif action == "delete_poll":
+            ElectionPoll.objects.filter(id=request.POST.get("poll_id"), conference=conference).delete()
+            messages.info(request, "Бюллетень удалён.")
+
+        elif action == "add_candidate":
+            poll = get_object_or_404(ElectionPoll, id=request.POST.get("poll_id"), conference=conference)
+            cand_name = request.POST.get("cand_name", "").strip()
+            cand_desc = request.POST.get("cand_desc", "").strip()
+            if cand_name:
+                ElectionCandidate.objects.create(poll=poll, name=cand_name, description=cand_desc)
+                messages.success(request, f"Кандидат «{cand_name}» добавлен.")
+
+        elif action == "delete_candidate":
+            ElectionCandidate.objects.filter(id=request.POST.get("candidate_id"), poll__conference=conference).delete()
+
+        return redirect("ovk_manage_detail", conf_id=conference.id)
+
+    polls_summary = []
+    if conference:
+        for poll in conference.polls.select_related("sector").prefetch_related("candidates").all():
+            results_rows, total_votes, winner = _build_poll_results(poll)
+            polls_summary.append({
+                "poll": poll,
+                "results": results_rows,
+                "total_votes": total_votes,
+                "winner": winner,
+            })
+
+    return render(
+        request,
+        "community/ovk_manage.html",
+        {
+            "conferences": conferences,
+            "conference": conference,
+            "polls_summary": polls_summary,
+            "sectors": Sector.objects.all(),
+            "today": date.today(),
+        },
+    )
+
+
+@login_required
+def ovk_protocol_docx(request, conf_id):
+    """Автогенерация официального протокола ОВК в формате .docx."""
+    if not _can_manage_ovk(request.user):
+        return HttpResponseForbidden("Доступ только для председателя, секретаря и коменданта.")
+
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt
+    from accounts.models import DormSettings
+
+    conference = get_object_or_404(ElectionConference, id=conf_id)
+    dorm_settings = DormSettings.get_solo()
+    dorm_name = dorm_settings.dorm_name if dorm_settings else "ДАС № 2"
+    uni_name = dorm_settings.university_name if dorm_settings else "ФГБОУ ВО «КНИТУ»"
+
+    doc = Document()
+    for sec in doc.sections:
+        sec.top_margin = Cm(2.0)
+        sec.bottom_margin = Cm(2.0)
+        sec.left_margin = Cm(2.5)
+        sec.right_margin = Cm(1.5)
+
+    style = doc.styles["Normal"]
+    style.font.name = "Times New Roman"
+    style.font.size = Pt(12)
+
+    # Шапка протокола
+    p_uni = doc.add_paragraph(uni_name)
+    p_uni.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(8)
+    p_title.paragraph_format.space_after = Pt(6)
+    r_title = p_title.add_run(f"ПРОТОКОЛ № {conference.id}\n{conference.title}")
+    r_title.bold = True
+    r_title.font.size = Pt(14)
+
+    # Дата и место
+    meta_table = doc.add_table(rows=1, cols=2)
+    meta_table.rows[0].cells[0].paragraphs[0].add_run(f"Место проведения: {conference.location}")
+    p_dt = meta_table.rows[0].cells[1].paragraphs[0]
+    p_dt.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_dt.add_run(f"Дата: {conference.date.strftime('%d.%m.%Y')} г.")
+
+    # Кворум 2/3
+    quorum_text = "имеется" if conference.has_quorum else "отсутствует"
+    p_q = doc.add_paragraph()
+    p_q.paragraph_format.space_before = Pt(10)
+    rq = p_q.add_run("Присутствуют: ")
+    rq.bold = True
+    p_q.add_run(
+        f"{conference.present_delegates} чел. от общего числа делегатов, составляющих {conference.total_delegates} чел. "
+        f"Кворум 2/3 (не менее {conference.quorum_required} чел.) для работы конференции {quorum_text}."
+    )
+
+    # Приглашённые
+    guest_lines = [g.strip() for g in conference.guests.splitlines() if g.strip()]
+    if guest_lines:
+        p_g = doc.add_paragraph()
+        rg = p_g.add_run("На конференцию приглашены:")
+        rg.bold = True
+        for idx, g in enumerate(guest_lines, start=1):
+            doc.add_paragraph(f"{idx}. {g}")
+
+    # Повестка дня
+    agenda_lines = [a.strip() for a in conference.agenda.splitlines() if a.strip()]
+    if agenda_lines:
+        p_a = doc.add_paragraph()
+        p_a.paragraph_format.space_before = Pt(6)
+        ra = p_a.add_run("Повестка дня конференции:")
+        ra.bold = True
+        for line in agenda_lines:
+            doc.add_paragraph(line)
+
+    # Итоги закрытого анонимного голосования
+    p_res = doc.add_paragraph()
+    p_res.paragraph_format.space_before = Pt(10)
+    rr = p_res.add_run("Результаты закрытого (анонимного) электронного голосования:")
+    rr.bold = True
+
+    for idx, poll in enumerate(conference.polls.select_related("sector").prefetch_related("candidates").all(), start=1):
+        results_rows, total_votes, winner = _build_poll_results(poll)
+        scope = poll.sector.name if poll.sector else f"Весь {dorm_name}"
+
+        p_poll = doc.add_paragraph()
+        p_poll.paragraph_format.space_before = Pt(8)
+        rp = p_poll.add_run(f"Вопрос {idx}. {poll.title}")
+        rp.bold = True
+        p_poll.add_run(f" (избиратели: {scope}; проголосовало: {total_votes} чел.)")
+
+        table = doc.add_table(rows=1, cols=3)
+        table.style = "Table Grid"
+        headers = ["Кандидат / Вариант", "Голосов", "Доля (%)"]
+        for i, text in enumerate(headers):
+            p = table.rows[0].cells[i].paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            run = p.add_run(text)
+            run.bold = True
+            run.font.size = Pt(11)
+
+        for row in results_rows:
+            cells = table.add_row().cells
+            cells[0].paragraphs[0].add_run(row["candidate"].name)
+            p_v = cells[1].paragraphs[0]
+            p_v.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_v.add_run(str(row["votes"]))
+            p_p = cells[2].paragraphs[0]
+            p_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_p.add_run(f"{row['percent']}%")
+
+        p_dec = doc.add_paragraph()
+        p_dec.paragraph_format.space_before = Pt(4)
+        rd = p_dec.add_run("Постановили: ")
+        rd.bold = True
+        if winner:
+            p_dec.add_run(
+                f"по итогам закрытого голосования большинством голосов ({winner['votes']} из {total_votes}, {winner['percent']}%) "
+                f"утвердить выбор «{winner['candidate'].name}»."
+            )
+        else:
+            p_dec.add_run("голосов не подано, решение не принято.")
+
+    # Подписи
+    p_end = doc.add_paragraph("На этом повестка дня исчерпана. Отчётно-выборная конференция объявляется завершённой.")
+    p_end.paragraph_format.space_before = Pt(14)
+
+    sig_table = doc.add_table(rows=2, cols=2)
+    sig_table.rows[0].cells[0].paragraphs[0].add_run("Председатель конференции:")
+    sig_table.rows[0].cells[1].paragraphs[0].add_run("______________ / ___________________")
+    sig_table.rows[1].cells[0].paragraphs[0].add_run("Секретарь конференции:")
+    sig_table.rows[1].cells[1].paragraphs[0].add_run("______________ / ___________________")
+
+    buf = BytesIO()
+    doc.save(buf)
+    size = buf.tell()
+    buf.seek(0)
+
+    response = FileResponse(
+        buf,
+        as_attachment=True,
+        filename=f"Protokol_OVK_{conference.date.strftime('%Y-%m-%d')}.docx",
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    response["Content-Length"] = str(size)
+    response["Cache-Control"] = "no-store"
+    return response
+
+def get_today_quiz_question():
+    """Возвращает единый «Вопрос дня» для всего студсовета на сегодняшнюю дату."""
+    active_ids = list(QuizQuestion.objects.filter(is_active=True).values_list("id", flat=True))
+    if not active_ids:
+        return None
+    idx = date.today().toordinal() % len(active_ids)
+    return QuizQuestion.objects.filter(id=active_ids[idx]).first()
+
+
+@login_required
+def daily_quiz_answer(request):
+    """Обработка ответа члена СС на «Вопрос дня» с Главной или из Правовухи."""
+    if not _can_mark_attendance(request.user):
+        return HttpResponseForbidden("Тесты доступны только для студсовета и администрации.")
+
+    if request.method == "POST":
+        today = date.today()
+        question = get_object_or_404(QuizQuestion, id=request.POST.get("question_id"))
+        selected = request.POST.get("selected_option", "").strip().upper()
+
+        if selected in {"A", "B", "C", "D"} and not QuizAnswer.objects.filter(
+            user=request.user, answered_date=today
+        ).exists():
+            is_correct = selected == question.correct_option
+            QuizAnswer.objects.create(
+                user=request.user,
+                question=question,
+                selected_option=selected,
+                is_correct=is_correct,
+            )
+            if is_correct:
+                messages.success(request, "Верно! +1 балл в месячный рейтинг знатоков Правовухи.")
+            else:
+                messages.warning(
+                    request,
+                    f"Неверно. Правильный ответ: {question.correct_option}. {question.explanation}",
+                )
+
+    next_url = request.POST.get("next") or "dashboard"
+    return redirect(next_url)
+
+
+@login_required
+def pravovukha_hub(request):
+    """Нормативная база (шпаргалка + файлы) и рейтинг месяца по тестам СС."""
+    if not _can_mark_attendance(request.user):
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    can_edit = request.user.role in {"chairman", "commandant", "proforg", "secretary"} or request.user.is_superuser
+
+    if request.method == "POST" and can_edit:
+        action = request.POST.get("action")
+        if action == "add_doc":
+            title = request.POST.get("title", "").strip()
+            category = request.POST.get("category", NormativeDocument.Category.LAW)
+            doc_number = request.POST.get("doc_number", "").strip()
+            summary = request.POST.get("summary", "").strip()
+            doc_file = request.FILES.get("file")
+            if title and summary:
+                NormativeDocument.objects.create(
+                    category=category,
+                    title=title,
+                    doc_number=doc_number,
+                    summary=summary,
+                    file=doc_file,
+                )
+                messages.success(request, "Документ добавлен в нормативную базу.")
+        elif action == "delete_doc":
+            NormativeDocument.objects.filter(id=request.POST.get("doc_id")).delete()
+            messages.info(request, "Документ удалён.")
+        elif action == "add_question":
+            q_text = request.POST.get("question_text", "").strip()
+            topic = request.POST.get("topic", "Правовуха").strip() or "Правовуха"
+            opt_a = request.POST.get("option_a", "").strip()
+            opt_b = request.POST.get("option_b", "").strip()
+            opt_c = request.POST.get("option_c", "").strip()
+            opt_d = request.POST.get("option_d", "").strip()
+            correct = request.POST.get("correct_option", "A")
+            explanation = request.POST.get("explanation", "").strip()
+            if q_text and opt_a and opt_b and opt_c:
+                QuizQuestion.objects.create(
+                    topic=topic,
+                    question_text=q_text,
+                    option_a=opt_a,
+                    option_b=opt_b,
+                    option_c=opt_c,
+                    option_d=opt_d,
+                    correct_option=correct,
+                    explanation=explanation,
+                )
+                messages.success(request, "Вопрос добавлен в банк тестов.")
+        return redirect("pravovukha_hub")
+
+    # Поиск и фильтр по нормативным документам
+    q = request.GET.get("q", "").strip()
+    cat = request.GET.get("category", "")
+    docs_qs = NormativeDocument.objects.all()
+    if cat:
+        docs_qs = docs_qs.filter(category=cat)
+    if q:
+        q_lower = q.lower()
+        docs = [
+            d for d in docs_qs
+            if q_lower in f"{d.title} {d.doc_number} {d.summary}".lower()
+        ]
+    else:
+        docs = list(docs_qs)
+
+    # Итоги месяца по тестам СС
+    today = date.today()
+    month_answers = QuizAnswer.objects.filter(
+        answered_date__year=today.year,
+        answered_date__month=today.month,
+    ).select_related("user")
+
+    stats_map = {}
+    for ans in month_answers:
+        entry = stats_map.setdefault(
+            ans.user_id, {"user": ans.user, "correct": 0, "total": 0}
+        )
+        entry["total"] += 1
+        if ans.is_correct:
+            entry["correct"] += 1
+
+    leaderboard = []
+    for entry in stats_map.values():
+        entry["accuracy"] = round((entry["correct"] / entry["total"]) * 100) if entry["total"] else 0
+        leaderboard.append(entry)
+    leaderboard.sort(key=lambda x: (x["correct"], x["accuracy"], x["total"]), reverse=True)
+
+    today_q = get_today_quiz_question()
+    today_answer = QuizAnswer.objects.filter(user=request.user, answered_date=today).first()
+
+    return render(
+        request,
+        "community/pravovukha.html",
+        {
+            "docs": docs,
+            "categories": NormativeDocument.Category.choices,
+            "selected_category": cat,
+            "q": q,
+            "can_edit": can_edit,
+            "leaderboard": leaderboard,
+            "today_question": today_q,
+            "today_answer": today_answer,
+            "total_questions": QuizQuestion.objects.filter(is_active=True).count(),
+            "current_month": today.strftime("%m.%Y"),
+        },
+    )
+
+
+@login_required
+def dashboard_poll_vote(request, poll_id):
+    """Голосование студента в опросе прямо с Главной страницы."""
+    if request.method == "POST":
+        poll = get_object_or_404(DashboardPoll, id=poll_id, is_active=True)
+        option = get_object_or_404(DashboardPollOption, id=request.POST.get("option_id"), poll=poll)
+        _, created = DashboardPollVote.objects.get_or_create(
+            poll=poll,
+            user=request.user,
+            defaults={"option": option},
+        )
+        if created:
+            messages.success(request, "Ваш голос в опросе учтён!")
+        else:
+            messages.info(request, "Вы уже голосовали в этом опросе.")
+    return redirect("dashboard")
+
+
+@login_required
+def polls_manage(request):
+    """Создание и итоги опросников на Главной (+ случайный выбор победителя для раздатки)."""
+    if not _can_mark_attendance(request.user):
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    lucky_winner = None
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "create_poll":
+            title = request.POST.get("title", "").strip()
+            description = request.POST.get("description", "").strip()
+            raw_options = request.POST.get("options", "")
+            options_list = [line.strip() for line in raw_options.splitlines() if line.strip()]
+            if title and len(options_list) >= 2:
+                poll = DashboardPoll.objects.create(
+                    title=title,
+                    description=description,
+                    created_by=request.user,
+                )
+                for text in options_list:
+                    DashboardPollOption.objects.create(poll=poll, text=text)
+                messages.success(request, f"Опрос «{title}» опубликован на Главной.")
+            else:
+                messages.warning(request, "Укажите заголовок и минимум 2 варианта ответа.")
+            return redirect("polls_manage")
+
+        elif action == "toggle_active":
+            poll = get_object_or_404(DashboardPoll, id=request.POST.get("poll_id"))
+            poll.is_active = not poll.is_active
+            poll.save(update_fields=["is_active"])
+            return redirect("polls_manage")
+
+        elif action == "delete_poll":
+            DashboardPoll.objects.filter(id=request.POST.get("poll_id")).delete()
+            messages.info(request, "Опрос удалён.")
+            return redirect("polls_manage")
+
+        elif action == "pick_winner":
+            poll = get_object_or_404(DashboardPoll, id=request.POST.get("poll_id"))
+            voters = list(
+                DashboardPollVote.objects.filter(poll=poll).select_related("user__student_profile__room", "option")
+            )
+            if voters:
+                chosen = random.choice(voters)
+                room_num = (
+                    chosen.user.student_profile.room.number
+                    if hasattr(chosen.user, "student_profile") and chosen.user.student_profile.room
+                    else "—"
+                )
+                messages.success(
+                    request,
+                    f"Случайный счастливчик опроса «{poll.title}»: {chosen.user.full_name} (комн. {room_num})!",
+                )
+            else:
+                messages.warning(request, "В этом опросе ещё никто не проголосовал.")
+            return redirect("polls_manage")
+
+    polls_data = []
+    for poll in DashboardPoll.objects.prefetch_related("options").all():
+        counts = dict(
+            DashboardPollVote.objects.filter(poll=poll)
+            .values_list("option_id")
+            .annotate(cnt=Count("id"))
+        )
+        total = sum(counts.values())
+        opts = []
+        for opt in poll.options.all():
+            c = counts.get(opt.id, 0)
+            pct = round((c / total) * 100, 1) if total else 0
+            opts.append({"option": opt, "votes": c, "percent": pct})
+        polls_data.append({"poll": poll, "options": opts, "total_votes": total})
+
+    return render(
+        request,
+        "community/polls_manage.html",
+        {"polls_data": polls_data, "lucky_winner": lucky_winner},
+    )
