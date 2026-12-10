@@ -171,7 +171,7 @@
                     </th>
                     <th>
                         <a class="sort-link" href="?q={{ q|urlencode }}&sort=fluro&dir={% if sort_by == 'fluro' %}{{ next_dir }}{% else %}asc{% endif %}">
-                            Флюра до {% if sort_by == 'fluro' %}{% if direction == 'asc' %}▲{% else %}▼{% endif %}{% endif %}
+                            Дата флюорографии {% if sort_by == 'fluro' %}{% if direction == 'asc' %}▲{% else %}▼{% endif %}{% endif %}
                         </a>
                     </th>
                     <th>Дерматолог</th>
@@ -208,7 +208,14 @@
                     <td>{{ s.home_address|default:s.origin|default:"—" }}</td>
                     <td>{{ s.check_in_date|date:"d.m.Y"|default:"—" }}</td>
                     <td>{{ s.med_086_date|date:"d.m.Y"|default:"—" }}</td>
-                    <td>{{ s.fluorography_until|date:"d.m.Y"|default:"—" }}</td>
+                    <td>
+                        {% if s.fluorography_date %}
+                            {{ s.fluorography_date|date:"d.m.Y" }}
+                            <div class="text-body-secondary" style="font-size: 0.72rem;">до {{ s.fluorography_until|date:"d.m.Y" }}</div>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
                     <td class="text-center">{% if s.has_dermatologist %}да{% else %}нет{% endif %}</td>
                     <td class="text-end">{{ s.payment_amount }} ₽</td>
                     <td>{{ s.contract_number|default:"—" }}</td>

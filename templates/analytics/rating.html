@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block title %}Аттестация и рейтинг активности{% endblock %}
 
 {% block content %}
@@ -96,8 +97,7 @@
                     <td>
                         <div class="d-flex align-items-center gap-2">
                             <div class="progress flex-grow-1" style="height: 8px;">
-                                <div class="progress-bar bg-primary" data-progress="{{ sc.activity_pct }}" role="progressbar"
-                                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sc.activity_pct }}"></div>
+                                <div class="progress-bar bg-primary" style="width: {{ sc.activity_pct|unlocalize }}%;" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sc.activity_pct|unlocalize }}"></div>
                             </div>
                             <strong style="min-width: 44px;">{{ sc.activity_pct }}%</strong>
                         </div>

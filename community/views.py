@@ -53,9 +53,14 @@ MERCH_PRESETS = [
 
 
 def _check_merch_milestone(student, actor=None):
-    """Если студент достиг 5, 10, 15... мероприятий — создаёт право на раздатку и шлёт уведомление."""
+    """Если студент достиг N, 2N, 3N... мероприятий — создаёт право на раздатку и шлёт уведомление."""
+    from accounts.models import DormSettings
+
+    settings_obj = DormSettings.get_solo()
+    step = max(1, settings_obj.merch_milestone_step if settings_obj else 5)
     total_attended = EventAttendance.objects.filter(student=student).count()
-    for milestone in range(5, total_attended + 1, 5):
+
+    for milestone in range(step, total_attended + 1, step):
         _, created = MerchReward.objects.get_or_create(
             student=student,
             milestone=milestone,
@@ -65,9 +70,9 @@ def _check_merch_milestone(student, actor=None):
                 recipient=student.user,
                 sender=actor,
                 category=Notification.Category.EVENT,
-                title=f"Вы заработали раздатку! ({milestone} мероприятий)",
+                title=f"Вы заработали подарок! ({milestone} мероприятий)",
                 message=(
-                    f"Поздравляем! Вы посетили уже {milestone} мероприятий общежития. "
+                    f"Поздравляем! Вы собрали {milestone} отметок за посещение мероприятий. "
                     "Подойдите к профоргу или культоргу студсовета, чтобы забрать фирменную раздатку."
                 ),
             )

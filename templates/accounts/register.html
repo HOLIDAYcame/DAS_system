@@ -143,8 +143,9 @@
                                 <input type="date" name="med_086_date" value="{{ post.med_086_date|default:'' }}" class="form-control form-control-sm" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small">Флюорография действительна до *</label>
-                                <input type="date" name="fluorography_until" value="{{ post.fluorography_until|default:'' }}" class="form-control form-control-sm" required>
+                                <label class="form-label small">Дата прохождения флюорографии *</label>
+                                <input type="date" name="fluorography_date" value="{{ post.fluorography_date|default:'' }}" class="form-control form-control-sm" required>
+                                <div class="form-text" style="font-size: 0.72rem;">Срок действия (1 год) рассчитается автоматически.</div>
                             </div>
                         </div>
                     </div>

@@ -5,7 +5,7 @@ from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Q
 from datetime import date, datetime
-from .models import Room, StudentProfile, User, ViolationAct
+from .models import DormSettings, Room, StudentProfile, User, ViolationAct
 from community.models import EventAttendance, MerchReward
 
 
@@ -52,17 +52,23 @@ def dashboard(request):
             .first()
         )
 
-    # Цифровая карта активности (5 мероприятий → раздатка)
+    # Цифровая карта активности (N кружочков-печатей → раздатка)
     merch_progress = None
     if profile:
+        dorm_cfg = DormSettings.get_solo()
+        target = max(1, dorm_cfg.merch_milestone_step if dorm_cfg else 5)
         attended_cnt = EventAttendance.objects.filter(student=profile).count()
         unclaimed_rewards = MerchReward.objects.filter(student=profile, is_claimed=False).count()
-        step = attended_cnt % 5
+        step = attended_cnt % target
+        # Если студент только что собрал все N печатей и ещё не забрал подарок — показываем полную карту
+        filled_count = target if (attended_cnt > 0 and step == 0 and unclaimed_rewards > 0) else step
+        slots = [{"num": i, "filled": i <= filled_count} for i in range(1, target + 1)]
         merch_progress = {
             "total": attended_cnt,
-            "step": step,
-            "left": 5 - step,
-            "percent": int((step / 5) * 100),
+            "target": target,
+            "filled": filled_count,
+            "left": max(0, target - filled_count),
+            "slots": slots,
             "unclaimed": unclaimed_rewards,
         }
 
@@ -199,7 +205,7 @@ def student_database(request):
         "birth_date": lambda s: s.birth_date or min_date,
         "check_in": lambda s: s.check_in_date or min_date,
         "med_086": lambda s: s.med_086_date or min_date,
-        "fluro": lambda s: s.fluorography_until or min_date,
+        "fluro": lambda s: s.fluorography_date or min_date,
         "payment": lambda s: float(s.payment_amount or 0),
         "contract": lambda s: (s.contract_number or "").lower(),
     }
@@ -230,7 +236,7 @@ def export_students_excel(request):
     headers = [
         "ID", "В папке", "ФИО", "Комната", "Институт", "Группа", "Курс",
         "Основа", "Паспорт", "Регион", "Дата рождения", "Телефон",
-        "Заселение", "086/у", "Флюорография до", "Оплата", "СНИЛС",
+        "Заселение", "086/у", "Дата флюорографии", "Оплата", "СНИЛС",
         "Дерматолог", "Договор",
     ]
     ws.append(headers)
@@ -252,7 +258,7 @@ def export_students_excel(request):
             s.user.phone,
             s.check_in_date.strftime("%d.%m.%Y") if s.check_in_date else "",
             s.med_086_date.strftime("%d.%m.%Y") if s.med_086_date else "",
-            s.fluorography_until.strftime("%d.%m.%Y") if s.fluorography_until else "",
+            s.fluorography_date.strftime("%d.%m.%Y") if s.fluorography_date else "",
             float(s.payment_amount),
             s.snils,
             "да" if s.has_dermatologist else "нет",
@@ -562,7 +568,7 @@ def register_student(request):
         group_number = request.POST.get("group_number", "").strip()
         birth_date = request.POST.get("birth_date") or None
         med_086_date = request.POST.get("med_086_date") or None
-        fluorography_until = request.POST.get("fluorography_until") or None
+        fluorography_date = request.POST.get("fluorography_date") or None
         passport_number = request.POST.get("passport_number", "").strip()
         home_address = request.POST.get("home_address", "").strip()
         dorm_number = int(request.POST.get("dorm_number") or 2)
@@ -675,7 +681,7 @@ def pending_registrations(request):
             profile.snils = request.POST.get("snils", "").strip()
             profile.home_address = request.POST.get("home_address", "").strip()
             profile.med_086_date = request.POST.get("med_086_date") or None
-            profile.fluorography_until = request.POST.get("fluorography_until") or None
+            profile.fluorography_date = request.POST.get("fluorography_date") or None
             profile.contract_number = request.POST.get("contract_number", "").strip()
 
             try:

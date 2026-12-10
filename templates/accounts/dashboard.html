@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block title %}Главная — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
 
 {% block content %}
@@ -174,22 +175,43 @@
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <h6 class="fw-bold mb-0"><i class="bi bi-award text-warning me-1"></i>Карта активности</h6>
-                    <span class="small text-body-secondary">Всего: {{ merch_progress.total }}</span>
+                    <h6 class="fw-bold mb-0">
+                        <i class="bi bi-gift-fill text-primary me-1"></i>Посетил {{ merch_progress.target }} мероприятий — получи подарок!
+                    </h6>
+                    <span class="badge bg-body-secondary text-body">Всего: {{ merch_progress.total }}</span>
                 </div>
+
                 {% if merch_progress.unclaimed %}
-                    <div class="alert alert-success py-1 px-2 small mb-2">
-                        <i class="bi bi-gift-fill me-1"></i>Вам доступна раздатка ({{ merch_progress.unclaimed }} шт.)! Обратитесь в студсовет.
+                    <div class="alert alert-success py-1 px-2 small my-2">
+                        <i class="bi bi-stars me-1"></i>Подарок готов к выдаче ({{ merch_progress.unclaimed }} шт.)! Подойдите в студсовет.
                     </div>
                 {% endif %}
-                <div class="progress mb-1" style="height: 10px;">
-                    <div class="progress-bar bg-warning" role="progressbar"
-                         aria-valuenow="{{ merch_progress.percent }}" aria-valuemin="0" aria-valuemax="100"
-                         data-percent="{{ merch_progress.percent }}"></div>
+
+                <div class="stamp-grid">
+                    {% for slot in merch_progress.slots %}
+                    <div class="stamp-item">
+                        <div class="stamp-circle {% if slot.filled %}filled{% endif %}" title="{% if slot.filled %}Печать получена{% else %}Отметка {{ slot.num }}{% endif %}">
+                            {% if slot.filled %}
+                                <div class="stamp-badge">
+                                    <i class="bi bi-star-fill"></i>
+                                    <span>ДАС</span>
+                                </div>
+                            {% else %}
+                                <i class="bi bi-plus text-body-tertiary"></i>
+                            {% endif %}
+                        </div>
+                        <span class="stamp-num">{{ slot.num }}</span>
+                    </div>
+                    {% endfor %}
                 </div>
-                <small class="text-body-secondary">
-                    Прогресс: <strong>{{ merch_progress.step }} / 5</strong> · до следующей раздатки осталось {{ merch_progress.left }} мер.
-                </small>
+
+                <div class="text-center small text-body-secondary">
+                    {% if merch_progress.left == 0 %}
+                        Все <strong>{{ merch_progress.target }} из {{ merch_progress.target }}</strong> печатей собраны!
+                    {% else %}
+                        Собрано <strong>{{ merch_progress.filled }} из {{ merch_progress.target }}</strong> · осталось {{ merch_progress.left }} мер.
+                    {% endif %}
+                </div>
             </div>
         </div>
         {% endif %}
@@ -269,10 +291,10 @@
                                     <span class="{% if item.user_vote.option_id == o.option.id %}fw-bold text-primary{% endif %}">
                                         {{ o.option.text }}{% if item.user_vote.option_id == o.option.id %} ✓{% endif %}
                                     </span>
-                                    <span>{{ o.percent }}% ({{ o.votes }})</span>
+                                    <span>{{ o.percent|unlocalize }}% ({{ o.votes }})</span>
                                 </div>
                                 <div class="progress" style="height: 7px;">
-                                    <div class="progress-bar {% if item.user_vote.option_id == o.option.id %}bg-primary{% else %}bg-secondary{% endif %}" role="progressbar" aria-valuenow="{{ o.percent }}" aria-valuemin="0" aria-valuemax="100" style="--progress-width: {{ o.percent }}%; width: var(--progress-width);"></div>
+                                    <div class="progress-bar {% if item.user_vote.option_id == o.option.id %}bg-primary{% else %}bg-secondary{% endif %}" role="progressbar" aria-valuenow="{{ o.percent|unlocalize }}" aria-valuemin="0" aria-valuemax="100" style="--progress-width: {{ o.percent|unlocalize }}%; width: var(--progress-width);"></div>
                                 </div>
                             </div>
                             {% endfor %}

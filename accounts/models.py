@@ -5,6 +5,13 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.conf import settings
 
+def _shift_years(d, years):
+    if not d:
+        return None
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:
+        return d.replace(month=2, day=28, year=d.year + years)
 
 class User(AbstractUser):
     class Role(models.TextChoices):
@@ -206,7 +213,8 @@ class StudentProfile(models.Model):
 
     # Медицина
     med_086_date = models.DateField("Справка 086/у (от числа)", null=True, blank=True)
-    fluorography_until = models.DateField("Флюорография (до числа)", null=True, blank=True)
+    fluorography_date = models.DateField("Дата прохождения флюорографии", null=True, blank=True)
+    fluorography_until = models.DateField("Флюорография действительна до", null=True, blank=True)
     has_dermatologist = models.BooleanField("Справка от дерматолога", default=False)
 
     # Финансы и статус
@@ -222,6 +230,13 @@ class StudentProfile(models.Model):
     def __str__(self):
         room_str = f"комн. {self.room.number}" if self.room else "без комнаты"
         return f"#{self.id} {self.user.full_name} ({room_str})"
+
+    def save(self, *args, **kwargs):
+        if self.fluorography_date:
+            self.fluorography_until = _shift_years(self.fluorography_date, 1)
+        elif self.fluorography_until:
+            self.fluorography_date = _shift_years(self.fluorography_until, -1)
+        super().save(*args, **kwargs)
 
 
 class ViolationAct(models.Model):
@@ -281,6 +296,12 @@ class DormSettings(models.Model):
         blank=True,
         default="https://washer.mylaundry.ru/device/pr8das2",
         help_text="Ссылка на терминал MyLaundry вашего общежития. Если оставить пустым — раздел «Прачечная» скроется.",
+    )
+
+    merch_milestone_step = models.PositiveSmallIntegerField(
+        "Количество мероприятий до подарка (печатей)",
+        default=5,
+        help_text="Сколько отметок-печатей нужно собрать студенту для получения раздатки.",
     )
 
     class Meta:

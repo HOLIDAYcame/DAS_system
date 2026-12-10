@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block title %}Опросы на Главной{% endblock %}
 
 {% block content %}
@@ -82,14 +83,14 @@
                 <div class="mb-2">
                     <div class="d-flex justify-content-between small">
                         <span>{{ o.option.text }}</span>
-                        <span><strong>{{ o.votes }}</strong> ({{ o.percent }}%)</span>
+                        <span><strong>{{ o.votes }}</strong> ({{ o.percent|unlocalize }}%)</span>
                     </div>
                     <div class="progress" style="height: 7px;">
                         <div class="progress-bar bg-primary poll-progress"
                              role="progressbar"
                              aria-valuemin="0"
                              aria-valuemax="100"
-                             data-percent="{{ o.percent }}"></div>
+                             data-percent="{{ o.percent|unlocalize }}"></div>
                     </div>
                 </div>
                 {% endfor %}
