@@ -232,6 +232,39 @@
             <div class="small text-body-secondary">Кандидаты ещё не добавлены.</div>
             {% endfor %}
         </div>
+        {% if can_manage_council and item.winner %}
+        <form method="post" class="row g-2 align-items-end mt-3 pt-3 border-top">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="appoint_winner">
+            <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+            <div class="col-md-5">
+                <label class="form-label small mb-0 text-success fw-semibold">
+                    <i class="bi bi-award me-1"></i>Лидер: {{ item.winner.candidate.name }} — выбрать аккаунт
+                </label>
+                <select name="user_id" class="form-select form-select-sm" required>
+                    <option value="">— Выберите студента из базы —</option>
+                    {% for u in all_students_users %}
+                        <option value="{{ u.id }}" {% if item.matched_user_id == u.id %}selected{% endif %}>
+                            {{ u.full_name }}{% if u.student_profile and u.student_profile.room %} (комн. {{ u.student_profile.room.number }}){% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Назначить на должность</label>
+                <select name="role_code" class="form-select form-select-sm">
+                    {% for code, label in council_role_choices %}
+                        <option value="{{ code }}" {% if item.poll.sector and code == 'elder' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-success btn-sm w-100" onclick="return confirm('Назначить выбранного студента в студсовет?')">
+                    Назначить по итогам ОВК
+                </button>
+            </div>
+        </form>
+        {% endif %}
     </div>
 </div>
 {% endfor %}

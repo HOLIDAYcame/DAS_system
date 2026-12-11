@@ -29,4 +29,9 @@ urlpatterns = [
     path("pravovukha/answer/", views.daily_quiz_answer, name="daily_quiz_answer"),
     path("polls/", views.polls_manage, name="polls_manage"),
     path("polls/<int:poll_id>/vote/", views.dashboard_poll_vote, name="dashboard_poll_vote"),
+    path("council/", views.council_manage, name="council_manage"),
+    path("council/attendance-sheet/", views.council_attendance_sheet, name="council_attendance_sheet"),
+    path("council/attendance-sheet/docx/", views.council_attendance_sheet_docx, name="council_attendance_sheet_docx"),
+    path("media/<int:post_id>/edit/", views.media_edit, name="media_edit"),
+    path("event/<int:event_id>/edit/", views.event_edit, name="event_edit"),
 ]

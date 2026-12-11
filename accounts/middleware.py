@@ -8,6 +8,13 @@ class PrettyForbiddenMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.path.startswith("/media/student_docs/"):
+            return render(
+                request,
+                "403.html",
+                {"reason": "Прямой доступ к персональным документам закрыт (152-ФЗ). Открывайте файлы через систему."},
+                status=403,
+            )
         response = self.get_response(request)
         content_type = response.get("Content-Type", "")
         if (

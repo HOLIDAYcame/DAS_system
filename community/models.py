@@ -96,6 +96,11 @@ class NewsPost(models.Model):
         verbose_name_plural = "Новости и посты"
         ordering = ["-is_pinned", "-created_at"]
 
+    def save(self, *args, **kwargs):
+        from accounts.utils import compress_uploaded_image
+        compress_uploaded_image(self.image, max_side=1280, quality=82)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return self.title
 
@@ -271,12 +276,21 @@ class DirectMessage(models.Model):
 
 class CouncilMember(models.Model):
     """Карточка члена студенческого совета для карусели в разделе Инфо."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="council_card",
+        verbose_name="Аккаунт пользователя",
+    )
     full_name = models.CharField("ФИО / Имя", max_length=150)
     role_title = models.CharField("Должность", max_length=150)
     room_number = models.CharField("Комната / Место", max_length=50, blank=True)
     phone = models.CharField("Телефон", max_length=30, blank=True)
     vk_url = models.URLField("Ссылка на ВК", blank=True)
     tg_url = models.URLField("Ссылка на Telegram", blank=True)
+    photo = models.ImageField("Загрузить фото", upload_to="council_photos/", blank=True, null=True)
     photo_url = models.CharField(
         "Фото (URL или путь /static/...)",
         max_length=300,
@@ -289,6 +303,17 @@ class CouncilMember(models.Model):
         verbose_name = "Член студсовета"
         verbose_name_plural = "Состав студсовета"
         ordering = ["order", "full_name"]
+
+    @property
+    def display_photo_url(self):
+        if self.photo:
+            return self.photo.url
+        return self.photo_url
+
+    def save(self, *args, **kwargs):
+        from accounts.utils import compress_uploaded_image
+        compress_uploaded_image(self.photo, max_side=900, quality=84)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.role_title} — {self.full_name}"

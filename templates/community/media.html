@@ -73,6 +73,9 @@
                                 <i class="bi {% if post.is_pinned %}bi-pin-angle-fill{% else %}bi-pin-angle{% endif %}"></i>
                             </button>
                         </form>
+                        <a href="{% url 'media_edit' post.id %}" class="btn btn-outline-primary btn-sm" title="Редактировать">
+                            <i class="bi bi-pencil"></i>
+                        </a>
                         <form method="post" class="m-0">
                             {% csrf_token %}
                             <input type="hidden" name="action" value="delete_post">

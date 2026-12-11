@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Универсальный импорт Excel{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-file-earmark-spreadsheet text-success me-2"></i>Универсальный импорт базы из Excel</h4>
+        <small class="text-body-secondary">Подходит для любых ДАС — порядок и названия колонок в вашей таблице могут быть любыми</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'download_import_template' %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-download me-1"></i>Скачать чистый шаблон (.xlsx)
+        </a>
+        <a href="{% url 'student_database' %}" class="btn btn-outline-secondary btn-sm">← К базе</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+{% if step == 'upload' %}
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+        <h6 class="fw-bold mb-2">Шаг 1. Выберите файл Excel (.xlsx)</h6>
+        <p class="small text-body-secondary mb-3">
+            Первая строка таблицы должна содержать заголовки колонок. На следующем шаге вы сможете проверить, какая колонка какому полю соответствует.
+        </p>
+        <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2">
+            {% csrf_token %}
+            <input type="file" name="excel_file" accept=".xlsx" class="form-control form-control-sm" style="max-width: 340px;" required>
+            <button type="submit" class="btn btn-primary btn-sm px-4">Далее: сопоставить колонки →</button>
+        </form>
+    </div>
+</div>
+{% else %}
+<form method="post" class="card shadow-sm mb-4">
+    {% csrf_token %}
+    <input type="hidden" name="step" value="confirm">
+    <input type="hidden" name="file_token" value="{{ file_token }}">
+    <div class="card-body">
+        <h6 class="fw-bold mb-3">Шаг 2. Проверьте сопоставление колонок (система угадала их автоматически)</h6>
+        <div class="row g-2">
+            {% for f in field_rows %}
+            <div class="col-md-4">
+                <label class="form-label small mb-0 fw-semibold">{{ f.label }}</label>
+                <select name="map_{{ f.key }}" class="form-select form-select-sm" {% if f.key == 'full_name' %}required{% endif %}>
+                    <option value="">— Пропустить —</option>
+                    {% for h in headers %}
+                        <option value="{{ h.idx }}" {% if f.guessed == h.idx %}selected{% endif %}>
+                            [{{ h.idx|add:1 }}] {{ h.title }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+            <a href="{% url 'import_students_wizard' %}" class="btn btn-outline-secondary btn-sm">← Загрузить другой файл</a>
+            <button type="submit" class="btn btn-success btn-sm px-4">Запустить импорт в базу</button>
+        </div>
+    </div>
+</form>
+
+{% if preview_rows %}
+<div class="card shadow-sm">
+    <div class="card-header py-2 small fw-bold">Предпросмотр первых строк вашего файла</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0 small">
+            <thead class="table-light">
+                <tr>{% for h in headers %}<th>[{{ h.idx|add:1 }}] {{ h.title }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for r in preview_rows %}
+                <tr>{% for cell in r %}<td>{{ cell|default:"" }}</td>{% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

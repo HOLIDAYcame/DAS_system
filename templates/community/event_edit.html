@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Редактирование мероприятия{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Редактировать мероприятие</h4>
+            <a href="{% url 'events_list' %}" class="btn btn-outline-secondary btn-sm">← К мероприятиям</a>
+        </div>
+        <form method="post" class="card shadow-sm p-4">
+            {% csrf_token %}
+            <div class="mb-2">
+                <label class="form-label small">Название *</label>
+                <input type="text" name="title" value="{{ event.title }}" class="form-control" required>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-md-5">
+                    <label class="form-label small">Категория</label>
+                    <select name="category" class="form-select form-select-sm">
+                        {% for code, label in categories %}
+                            <option value="{{ code }}" {% if event.category == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Дата *</label>
+                    <input type="date" name="date" value="{{ event.date|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Баллы</label>
+                    <input type="number" name="points" value="{{ event.points }}" min="0" class="form-control form-control-sm">
+                </div>
+            </div>
+            <div class="mb-2">
+                <label class="form-label small">Место проведения</label>
+                <input type="text" name="location" value="{{ event.location|default:'' }}" class="form-control form-control-sm">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small">Описание</label>
+                <textarea name="description" rows="4" class="form-control form-control-sm">{{ event.description }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Сохранить изменения</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

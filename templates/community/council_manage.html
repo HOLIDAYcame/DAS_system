@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Состав студсовета{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Управление составом студсовета</h4>
+        <small class="text-body-secondary">Назначение на должности автоматически выдаёт права и обновляет карусель в «Инфо»</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'council_attendance_sheet' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-clipboard2-check me-1"></i>Явочный лист заседания СС
+        </a>
+        <a href="{% url 'info_page' %}" class="btn btn-outline-secondary btn-sm">Посмотреть в «Инфо»</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <!-- Левая колонка: Назначить нового члена СС -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3"><i class="bi bi-person-plus text-primary me-1"></i>Назначить в студсовет</h6>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="assign">
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Студент *</label>
+                        <select name="user_id" class="form-select form-select-sm" required>
+                            <option value="">— Выберите пользователя —</option>
+                            {% for u in candidates %}
+                                <option value="{{ u.id }}">
+                                    {{ u.full_name }}{% if u.student_profile and u.student_profile.room %} (комн. {{ u.student_profile.room.number }}){% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Роль (права на сайте) *</label>
+                        <select name="role_code" class="form-select form-select-sm" required>
+                            {% for code, label in role_choices %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Участок (если назначаете старосту)</label>
+                        <select name="sector_id" class="form-select form-select-sm">
+                            <option value="">— Не привязывать к участку —</option>
+                            {% for sec in sectors %}
+                                <option value="{{ sec.id }}">{{ sec.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Подпись должности (необязательно)</label>
+                        <input type="text" name="role_title" class="form-control form-control-sm" placeholder="Напр. Староста 2 этажа (ПК)">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small mb-0">Ссылка ВК</label>
+                            <input type="url" name="vk_url" class="form-control form-control-sm" placeholder="https://vk.com/...">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small mb-0">Ссылка TG</label>
+                            <input type="url" name="tg_url" class="form-control form-control-sm" placeholder="https://t.me/...">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-8">
+                            <label class="form-label small mb-0">Фото для карточки</label>
+                            <input type="file" name="photo" accept="image/*" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small mb-0">Порядок</label>
+                            <input type="number" name="order" value="10" min="0" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Назначить и обновить «Инфо»</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Правая колонка: Действующий состав -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header py-2 fw-bold small">Действующий состав в карусели «Инфо» ({{ cards|length }})</div>
+            <div class="list-group list-group-flush">
+                {% for c in cards %}
+                <div class="list-group-item py-3">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_card">
+                        <input type="hidden" name="card_id" value="{{ c.id }}">
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                {% if c.display_photo_url %}
+                                    <img src="{{ c.display_photo_url }}" alt="" style="width: 38px; height: 38px; object-fit: cover;" class="rounded-circle border">
+                                {% else %}
+                                    <i class="bi bi-person-circle fs-3 text-body-secondary"></i>
+                                {% endif %}
+                                <div>
+                                    <strong>{{ c.full_name }}</strong>
+                                    {% if c.user %}
+                                        <span class="badge bg-primary-subtle text-primary border ms-1">{{ c.user.get_role_display }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary ms-1">Только карточка</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <button type="submit" class="btn btn-outline-success btn-sm">Сохранить</button>
+                                <button type="submit" name="action" value="remove_card" class="btn btn-outline-danger btn-sm" onclick="return confirm('Снять с должности и убрать карточку?')">Снять</button>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 small">
+                            <div class="col-md-4">
+                                <input type="text" name="role_title" value="{{ c.role_title }}" class="form-control form-control-sm" placeholder="Должность">
+                            </div>
+                            {% if c.user %}
+                            <div class="col-md-3">
+                                <select name="role_code" class="form-select form-select-sm">
+                                    {% for code, label in role_choices %}
+                                        <option value="{{ code }}" {% if c.user.role == code %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            {% endif %}
+                            <div class="col-md-2">
+                                <input type="text" name="room_number" value="{{ c.room_number }}" class="form-control form-control-sm" placeholder="Комн.">
+                            </div>
+                            <div class="col-md-3">
+                                <input type="text" name="phone" value="{{ c.phone }}" class="form-control form-control-sm" placeholder="Телефон">
+                            </div>
+                            <div class="col-md-4">
+                                <input type="url" name="vk_url" value="{{ c.vk_url }}" class="form-control form-control-sm" placeholder="VK URL">
+                            </div>
+                            <div class="col-md-4">
+                                <input type="url" name="tg_url" value="{{ c.tg_url }}" class="form-control form-control-sm" placeholder="TG URL">
+                            </div>
+                            <div class="col-md-3">
+                                <input type="file" name="photo" accept="image/*" class="form-control form-control-sm" title="Сменить фото">
+                            </div>
+                            <div class="col-md-1">
+                                <input type="number" name="order" value="{{ c.order }}" class="form-control form-control-sm" title="Порядок">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary small py-4">Карточек состава пока нет.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if unlinked_council_users %}
+        <div class="card shadow-sm">
+            <div class="card-header py-2 fw-bold small">Пользователи с ролями СС без карточки в «Инфо» ({{ unlinked_council_users|length }})</div>
+            <div class="list-group list-group-flush">
+                {% for u in unlinked_council_users %}
+                <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+                    <div class="small">
+                        <strong>{{ u.full_name }}</strong>
+                        <span class="badge bg-secondary ms-1">{{ u.get_role_display }}</span>
+                    </div>
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="demote_user">
+                        <input type="hidden" name="user_id" value="{{ u.id }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Снять роль СС у этого пользователя?')">Снять роль</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

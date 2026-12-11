@@ -19,4 +19,29 @@ urlpatterns = [
     path("register/", views.register_student, name="register_student"),
     path("registrations/", views.pending_registrations, name="pending_registrations"),
     path("evictions/", views.eviction_hub, name="eviction_hub"),
+    path("profile/", views.user_profile, name="user_profile"),
+    path("students/<int:profile_id>/doc/<str:doc_field>/", views.student_document_view, name="student_document_view"),
+    path(
+        "password-reset/",
+        auth_views.PasswordResetView.as_view(template_name="accounts/password_reset_form.html"),
+        name="password_reset",
+    ),
+    path(
+        "password-reset/done/",
+        auth_views.PasswordResetDoneView.as_view(template_name="accounts/password_reset_done.html"),
+        name="password_reset_done",
+    ),
+    path(
+        "reset/<uidb64>/<token>/",
+        auth_views.PasswordResetConfirmView.as_view(template_name="accounts/password_reset_confirm.html"),
+        name="password_reset_confirm",
+    ),
+    path(
+        "reset/done/",
+        auth_views.PasswordResetCompleteView.as_view(template_name="accounts/password_reset_complete.html"),
+        name="password_reset_complete",
+    ),
+    path("students/<int:profile_id>/edit/", views.student_edit, name="student_edit"),
+    path("students/import-wizard/", views.import_students_wizard, name="import_students_wizard"),
+    path("students/import-template/", views.download_import_template, name="download_import_template"),
 ]

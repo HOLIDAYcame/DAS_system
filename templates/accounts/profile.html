@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Мой профиль{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-person-circle text-primary me-2"></i>{{ user.full_name }}</h4>
+        <small class="text-body-secondary">
+            {{ user.get_role_display }} · Логин: <strong>{{ user.username }}</strong>
+            {% if profile and profile.room %} · Комната {{ profile.room.number }}{% endif %}
+        </small>
+    </div>
+    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">← На главную</a>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %} py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <!-- Левая колонка: Проживание, справки и документы -->
+    <div class="col-lg-7">
+        {% if profile %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-header py-2 fw-bold small">Мои данные и медицинские справки</div>
+            <div class="card-body small">
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-3 pb-3 border-bottom">
+                    {% if profile.photo %}
+                        <a href="{% url 'student_document_view' profile.id 'photo' %}" data-lightbox="true" data-caption="{{ user.full_name }}">
+                            <img src="{% url 'student_document_view' profile.id 'photo' %}" alt="Фото 3×4" class="rounded-3 border shadow-sm" style="width: 90px; height: 120px; object-fit: cover;">
+                        </a>
+                    {% else %}
+                        <div class="rounded-3 border bg-body-tertiary d-flex flex-column align-items-center justify-content-center text-body-secondary" style="width: 90px; height: 120px;">
+                            <i class="bi bi-person fs-1"></i>
+                            <span style="font-size: 0.68rem;">Фото 3×4</span>
+                        </div>
+                    {% endif %}
+                    <div>
+                        <div class="fw-bold fs-6">{{ user.full_name }}</div>
+                        <div class="text-body-secondary">Электронная карточка проживающего</div>
+                        <div class="text-body-secondary">Email: <strong>{{ user.email|default:"не указан (нужен для сброса пароля)" }}</strong></div>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6"><strong>Комната:</strong> {{ profile.room.number|default:"Не назначена" }}{% if profile.room and profile.room.sector %} ({{ profile.room.sector.name }}){% endif %}</div>
+                    <div class="col-md-6"><strong>Группа / курс:</strong> {{ profile.group_number|default:"—" }} ({{ profile.course }} к.)</div>
+                    <div class="col-md-6"><strong>Институт:</strong> {{ profile.institute|default:"—" }}</div>
+                    <div class="col-md-6"><strong>Основа обучения:</strong> {{ profile.get_funding_type_display }}</div>
+                    <div class="col-md-6"><strong>Договор №:</strong> {{ profile.contract_number|default:"—" }}</div>
+                    <div class="col-md-6"><strong>Оплачено:</strong> {{ profile.payment_amount }} ₽</div>
+                </div>
+
+                <div class="p-3 rounded-3 bg-body-tertiary border">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <strong>Флюорография:</strong>
+                            {% if profile.fluorography_date %}
+                                от {{ profile.fluorography_date|date:"d.m.Y" }} (действует до {{ profile.fluorography_until|date:"d.m.Y" }})
+                            {% else %}
+                                не указана
+                            {% endif %}
+                        </div>
+                        {% if fluro_status == 'ok' %}
+                            <span class="badge bg-success">Действует (ост. {{ fluro_days_left }} дн.)</span>
+                        {% elif fluro_status == 'soon' %}
+                            <span class="badge bg-warning text-dark">Истекает через {{ fluro_days_left }} дн.</span>
+                        {% elif fluro_status == 'expired' %}
+                            <span class="badge bg-danger">Просрочена! Обновите справку</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Нет данных</span>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 text-body-secondary">
+                        <span><strong>Справка 086/у:</strong> {{ profile.med_086_date|date:"d.m.Y"|default:"нет данных" }}</span>
+                        <span><strong>Дерматолог:</strong> {% if profile.has_dermatologist %}есть{% else %}нет отметки{% endif %}</span>
+                    </div>
+                </div>
+
+                {% if user_docs %}
+                <div class="mt-3">
+                    <div class="fw-semibold mb-1"><i class="bi bi-shield-lock text-success me-1"></i>Мои загруженные сканы (защищены по 152-ФЗ):</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for d in user_docs %}
+                            <a href="{% url 'student_document_view' profile.id d.field %}" target="_blank" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-file-earmark-text me-1"></i>{{ d.label }}
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- История посещённых мероприятий -->
+        <div class="card shadow-sm">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small">Мои посещённые мероприятия</span>
+                <span class="badge bg-primary">{{ attendances|length }}</span>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for a in attendances %}
+                <div class="list-group-item d-flex justify-content-between align-items-center py-2 small">
+                    <div>
+                        <strong>{{ a.event.title }}</strong>
+                        <div class="text-body-secondary">{{ a.event.date|date:"d.m.Y" }} · {{ a.event.get_category_display }}</div>
+                    </div>
+                    {% if a.via_qr %}<span class="badge bg-info text-dark">QR</span>{% endif %}
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary small py-3">Вы ещё не отмечены ни на одном мероприятии.</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="card shadow-sm">
+            <div class="card-body text-body-secondary small">
+                К вашему аккаунту не привязана карточка проживающего студента (служебный аккаунт).
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Правая колонка: Контакты и смена пароля -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3"><i class="bi bi-telephone text-primary me-1"></i>Контактные данные</h6>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update_contact">
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Номер телефона</label>
+                        <input type="text" name="phone" value="{{ user.phone }}" class="form-control form-control-sm" placeholder="+7 999 000-00-00">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Email (необязательно)</label>
+                        <input type="email" name="email" value="{{ user.email }}" class="form-control form-control-sm" placeholder="name@example.com">
+                    </div>
+                    {% if profile %}
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Фотография 3×4 (JPG / PNG)</label>
+                        <input type="file" name="photo" accept="image/*" class="form-control form-control-sm">
+                    </div>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Сохранить контакты</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3"><i class="bi bi-key text-primary me-1"></i>Смена пароля</h6>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="change_password">
+                    {% if password_form.errors %}
+                        <div class="alert alert-danger py-2 small">
+                            {% for field, errs in password_form.errors.items %}
+                                {% for e in errs %}<div>{{ e }}</div>{% endfor %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Текущий пароль</label>
+                        <input type="password" name="old_password" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Новый пароль</label>
+                        <input type="password" name="new_password1" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Повторите новый пароль</label>
+                        <input type="password" name="new_password2" class="form-control form-control-sm" required>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">Обновить пароль</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -66,8 +66,8 @@
         <div class="council-slider mb-4" id="councilSlider">
             {% for m in council_members %}
             <div class="card shadow-sm council-card border-0">
-                {% if m.photo_url %}
-                    <img src="{{ m.photo_url }}" alt="{{ m.full_name }}" class="council-photo">
+                {% if m.display_photo_url %}
+                    <img src="{{ m.display_photo_url }}" alt="{{ m.full_name }}" class="council-photo">
                 {% else %}
                     <div class="council-photo bg-body-secondary d-flex align-items-center justify-content-center text-body-secondary">
                         <i class="bi bi-person-circle" style="font-size: 4.5rem;"></i>

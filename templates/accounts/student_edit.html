@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Редактирование — {{ profile.user.full_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-0">Карточка студента: {{ profile.user.full_name }}</h4>
+        <small class="text-body-secondary">Логин: {{ profile.user.username }}</small>
+    </div>
+    <a href="{% url 'student_database' %}" class="btn btn-outline-secondary btn-sm">← К базе проживающих</a>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card shadow-sm">
+    {% csrf_token %}
+    <div class="card-body">
+        <div class="row g-3">
+            <!-- Фото 3×4 -->
+            <div class="col-md-3 text-center">
+                {% if profile.photo %}
+                    <img src="{% url 'student_document_view' profile.id 'photo' %}" alt="Фото 3×4" class="rounded-3 border shadow-sm mb-2" style="width: 120px; height: 160px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded-3 border bg-body-tertiary d-inline-flex flex-column align-items-center justify-content-center text-body-secondary mb-2" style="width: 120px; height: 160px;">
+                        <i class="bi bi-person fs-1"></i>
+                        <small>Фото 3×4</small>
+                    </div>
+                {% endif %}
+                <input type="file" name="photo" accept="image/*" class="form-control form-control-sm">
+            </div>
+
+            <!-- Основные поля -->
+            <div class="col-md-9">
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Фамилия *</label>
+                        <input type="text" name="last_name" value="{{ profile.user.last_name }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Имя *</label>
+                        <input type="text" name="first_name" value="{{ profile.user.first_name }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Отчество</label>
+                        <input type="text" name="patronymic" value="{{ profile.user.patronymic }}" class="form-control form-control-sm">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Телефон</label>
+                        <input type="text" name="phone" value="{{ profile.user.phone }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Email (для входа/сброса)</label>
+                        <input type="email" name="email" value="{{ profile.user.email }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Комната</label>
+                        <select name="room_id" class="form-select form-select-sm">
+                            <option value="">— Без комнаты —</option>
+                            {% for r in rooms %}
+                                <option value="{{ r.id }}" {% if profile.room_id == r.id %}selected{% endif %}>Комн. {{ r.number }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Институт</label>
+                        <input type="text" name="institute" value="{{ profile.institute }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-0">Группа</label>
+                        <input type="text" name="group_number" value="{{ profile.group_number }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-0">Курс</label>
+                        <input type="number" name="course" value="{{ profile.course }}" min="1" max="6" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-0">Основа обучения</label>
+                        <select name="funding_type" class="form-select form-select-sm">
+                            {% for code, label in funding_choices %}
+                                <option value="{{ code }}" {% if profile.funding_type == code %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Дата справки 086/у</label>
+                        <input type="date" name="med_086_date" value="{{ profile.med_086_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Дата флюорографии</label>
+                        <input type="date" name="fluorography_date" value="{{ profile.fluorography_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Оплачено (₽)</label>
+                        <input type="number" step="0.01" name="payment_amount" value="{{ profile.payment_amount|stringformat:'0.2f' }}" class="form-control form-control-sm">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Номер договора</label>
+                        <input type="text" name="contract_number" value="{{ profile.contract_number }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Паспорт</label>
+                        <input type="text" name="passport_number" value="{{ profile.passport_number }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">СНИЛС</label>
+                        <input type="text" name="snils" value="{{ profile.snils }}" class="form-control form-control-sm">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Дата рождения</label>
+                        <input type="date" name="birth_date" value="{{ profile.birth_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Регион / страна</label>
+                        <input type="text" name="origin" value="{{ profile.origin }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Домашний адрес</label>
+                        <input type="text" name="home_address" value="{{ profile.home_address }}" class="form-control form-control-sm">
+                    </div>
+
+                    <div class="col-12 d-flex flex-wrap gap-4 pt-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="has_dermatologist" id="chkDerma" {% if profile.has_dermatologist %}checked{% endif %}>
+                            <label class="form-check-label small" for="chkDerma">Справка от дерматолога</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="in_folder" id="chkFolder" {% if profile.in_folder %}checked{% endif %}>
+                            <label class="form-check-label small" for="chkFolder">Личное дело в папке</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{% url 'student_database' %}" class="btn btn-outline-secondary btn-sm">Отмена</a>
+            <button type="submit" class="btn btn-primary btn-sm px-4">Сохранить изменения</button>
+        </div>
+    </div>
+</form>
+{% endblock %}

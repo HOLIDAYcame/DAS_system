@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Явочный лист заседания СС{% endblock %}
+
+{% block content %}
+<style>
+    @media print {
+        nav, .d-print-none { display: none !important; }
+        body, .card { background: #fff !important; color: #000 !important; box-shadow: none !important; border: none !important; }
+        table, th, td { border: 1px solid #000 !important; color: #000 !important; background: #fff !important; }
+    }
+</style>
+
+<!-- Панель параметров (скрывается при печати) -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-clipboard2-check text-primary me-2"></i>Явочный лист заседания Студсовета</h4>
+        <small class="text-body-secondary">Список формируется автоматически из действующего состава СС ({{ rows|length }} чел.)</small>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Печать (Ч/Б)
+        </button>
+        <a href="{% url 'council_attendance_sheet_docx' %}?date={{ meeting_date|urlencode }}&location={{ location|urlencode }}&agenda={{ agenda|urlencode }}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-word me-1"></i>Скачать .docx
+        </a>
+    </div>
+</div>
+
+<form method="get" class="card shadow-sm mb-4 d-print-none">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Дата заседания</label>
+                <input type="date" name="date" value="{{ meeting_date }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Место проведения</label>
+                <input type="text" name="location" value="{{ location }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small mb-0">Повестка дня (необязательно)</label>
+                <input type="text" name="agenda" value="{{ agenda }}" class="form-control form-control-sm" placeholder="Напр. Подготовка к Посвяту и графики дежурств">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Обновить бланк</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Печатный бланк -->
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+        <div class="text-center mb-3">
+            <div class="small text-body-secondary">{{ dorm_settings.university_name|default:"ФГБОУ ВО «КНИТУ»" }}</div>
+            <h5 class="fw-bold mt-1 mb-1">ЯВОЧНЫЙ ЛИСТ</h5>
+            <div class="fw-semibold">заседания Студенческого Совета {{ dorm_settings.dorm_name|default:"ДАС № 2" }}</div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between small mb-2">
+            <div><strong>Дата проведения:</strong> {{ meeting_date }}</div>
+            <div><strong>Место проведения:</strong> {{ location }}</div>
+        </div>
+        {% if agenda %}
+            <div class="small mb-3"><strong>Повестка дня:</strong> {{ agenda }}</div>
+        {% endif %}
+
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle mb-4 small">
+                <thead class="table-light text-center">
+                    <tr>
+                        <th style="width: 45px;">№</th>
+                        <th>ФИО</th>
+                        <th>Должность</th>
+                        <th style="width: 110px;">Комната</th>
+                        <th style="width: 160px;">Подпись</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rows %}
+                    <tr style="height: 36px;">
+                        <td class="text-center">{{ forloop.counter }}</td>
+                        <td><strong>{{ r.full_name }}</strong></td>
+                        <td>{{ r.role_title }}</td>
+                        <td class="text-center">{{ r.room }}</td>
+                        <td></td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-body-secondary py-3">Состав студсовета пока пуст.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-between small pt-3">
+            <div>Председатель Студенческого Совета: _________________________</div>
+            <div>/ _______________________ /</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

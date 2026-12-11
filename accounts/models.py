@@ -4,10 +4,15 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.conf import settings
+from django.utils.dateparse import parse_date
 
 def _shift_years(d, years):
     if not d:
         return None
+    if isinstance(d, str):
+        d = parse_date(d)
+        if not d:
+            return None
     try:
         return d.replace(year=d.year + years)
     except ValueError:
@@ -146,6 +151,7 @@ class StudentProfile(models.Model):
     dorm_number = models.PositiveSmallIntegerField("Номер ДАС", default=2)
 
     # Сканы документов при заселении
+    photo = models.ImageField("Фото 3×4", upload_to="student_docs/photos/", blank=True, null=True)
     doc_med_086 = models.FileField("Справка 086/у", upload_to="student_docs/086/", blank=True, null=True)
     doc_payment_receipt = models.FileField("Чек об оплате", upload_to="student_docs/payment/", blank=True, null=True)
     doc_passport = models.FileField("Ксерокопия паспорта", upload_to="student_docs/passport/", blank=True, null=True)
@@ -236,6 +242,19 @@ class StudentProfile(models.Model):
             self.fluorography_until = _shift_years(self.fluorography_date, 1)
         elif self.fluorography_until:
             self.fluorography_date = _shift_years(self.fluorography_until, -1)
+
+        from .utils import compress_uploaded_image
+
+        for doc_attr in (
+            "photo",
+            "doc_med_086",
+            "doc_payment_receipt",
+            "doc_passport",
+            "doc_fluorography",
+            "doc_snils",
+            "doc_dermatologist",
+        ):
+            compress_uploaded_image(getattr(self, doc_attr, None), max_side=1200, quality=84)
         super().save(*args, **kwargs)
 
 

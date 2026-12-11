@@ -69,6 +69,9 @@
         </form>
         <button onclick="window.print()" class="btn btn-outline-secondary btn-sm">Печать</button>
         <a href="{% url 'export_students_excel' %}" class="btn btn-success btn-sm">Скачать Excel (.xlsx)</a>
+        <a href="{% url 'import_students_wizard' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-sliders me-1"></i>Мастер импорта (для любых ДАС)
+        </a>
     </div>
 </div>
 
@@ -107,7 +110,7 @@
         <table class="table table-sm table-bordered table-hover align-middle mb-0 small db-table">
             <thead class="table-light">
                 <tr>
-                    <th class="sticky-col">
+                    <th>
                         <a class="sort-link" href="?q={{ q|urlencode }}&sort=name&dir={% if sort_by == 'name' %}{{ next_dir }}{% else %}asc{% endif %}">
                             ФИО {% if sort_by == 'name' %}{% if direction == 'asc' %}▲{% else %}▼{% endif %}{% endif %}
                         </a>
@@ -190,7 +193,9 @@
             <tbody>
                 {% for s in students %}
                 <tr class="{% if s.has_debt_or_med_issue %}table-danger{% endif %}">
-                    <td class="sticky-col"><strong>{{ s.user.full_name }}</strong></td>
+                    <td>
+                        <a href="{% url 'student_edit' s.id %}" class="fw-bold text-decoration-none">{{ s.user.full_name }}</a>
+                    </td>
                     <td><strong>{{ s.room.number|default:"—" }}</strong></td>
                     <td>{{ s.room.sector.name|default:"—" }}</td>
                     <td class="text-center">{{ s.dorm_number }}</td>

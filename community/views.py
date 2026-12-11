@@ -1409,6 +1409,26 @@ def ovk_manage(request, conf_id=None):
         elif action == "delete_candidate":
             ElectionCandidate.objects.filter(id=request.POST.get("candidate_id"), poll__conference=conference).delete()
 
+        elif action == "appoint_winner":
+            if not _can_manage_council(request.user):
+                messages.error(request, "Назначать в студсовет могут только председатель и комендант.")
+            else:
+                user_id = request.POST.get("user_id")
+                role_code = request.POST.get("role_code", User.Role.ELDER)
+                poll = get_object_or_404(ElectionPoll, id=request.POST.get("poll_id"), conference=conference)
+                target_user = User.objects.filter(id=user_id).first()
+                if target_user and role_code in COUNCIL_ROLE_CODES:
+                    _assign_council_member(
+                        user=target_user,
+                        role_code=role_code,
+                        sector=poll.sector,
+                    )
+                    messages.success(
+                        request,
+                        f"По итогам ОВК {target_user.full_name} назначен(а): {target_user.get_role_display()}! Карточка в «Инфо» обновлена.",
+                    )
+            return redirect("ovk_manage_detail", conf_id=conference.id)
+        
         return redirect("ovk_manage_detail", conf_id=conference.id)
 
     polls_summary = []
@@ -1422,6 +1442,22 @@ def ovk_manage(request, conf_id=None):
                 "winner": winner,
             })
 
+    all_students_users = list(
+        User.objects.filter(is_active=True)
+        .exclude(role__in=[User.Role.COMMANDANT, User.Role.MANAGER])
+        .select_related("student_profile__room")
+        .order_by("last_name", "first_name")
+    )
+    for item in polls_summary:
+        matched_user_id = None
+        if item["winner"]:
+            w_name = item["winner"]["candidate"].name.strip().lower()
+            for u in all_students_users:
+                if w_name and (w_name in u.full_name.lower() or u.full_name.lower() in w_name):
+                    matched_user_id = u.id
+                    break
+        item["matched_user_id"] = matched_user_id
+
     return render(
         request,
         "community/ovk_manage.html",
@@ -1431,6 +1467,9 @@ def ovk_manage(request, conf_id=None):
             "polls_summary": polls_summary,
             "sectors": Sector.objects.all(),
             "today": date.today(),
+            "all_students_users": all_students_users,
+            "council_role_choices": COUNCIL_ROLE_CHOICES,
+            "can_manage_council": _can_manage_council(request.user),
         },
     )
 
@@ -1831,4 +1870,400 @@ def polls_manage(request):
         request,
         "community/polls_manage.html",
         {"polls_data": polls_data, "lucky_winner": lucky_winner},
+    )
+
+COUNCIL_ROLE_CHOICES = [
+    (User.Role.CHAIRMAN, "Председатель студсовета"),
+    (User.Role.ELDER, "Староста"),
+    (User.Role.SANITARY, "Сансектор"),
+    (User.Role.CULTURAL, "Культорг"),
+    (User.Role.SPORT, "Спорторг"),
+    (User.Role.MEDIA, "Медийщик"),
+    (User.Role.PROFORG, "Профорг"),
+    (User.Role.SECRETARY, "Секретарь"),
+]
+COUNCIL_ROLE_CODES = {code for code, _ in COUNCIL_ROLE_CHOICES}
+
+
+def _can_manage_council(user):
+    return user.role in {"chairman", "commandant"} or user.is_superuser
+
+
+def _assign_council_member(
+    user,
+    role_code,
+    role_title="",
+    sector=None,
+    vk_url="",
+    tg_url="",
+    photo=None,
+    order=10,
+):
+    """Назначает роль пользователю, привязывает участок старосте и синхронизирует карточку в Инфо."""
+    if role_code not in COUNCIL_ROLE_CODES:
+        return None
+
+    # 1. Обновляем роль аккаунта
+    user.role = role_code
+    user.save(update_fields=["role"])
+
+    # 2. Если назначен старостой на участок — привязываем к Sector
+    if role_code == User.Role.ELDER and sector:
+        sector.elder = user
+        sector.save(update_fields=["elder"])
+
+    # 3. Определяем подпись должности и комнату
+    if not role_title:
+        if role_code == User.Role.ELDER and sector:
+            role_title = f"Староста ({sector.name})"
+        else:
+            role_title = dict(COUNCIL_ROLE_CHOICES).get(role_code, user.get_role_display())
+
+    profile = getattr(user, "student_profile", None)
+    room_str = f"комн. {profile.room.number}" if (profile and profile.room) else ""
+
+    # 4. Создаём или обновляем карточку CouncilMember
+    card = CouncilMember.objects.filter(user=user).first()
+    if not card:
+        card = CouncilMember(user=user)
+
+    card.full_name = user.full_name
+    card.role_title = role_title
+    if room_str:
+        card.room_number = room_str
+    if user.phone:
+        card.phone = user.phone
+    if vk_url:
+        card.vk_url = vk_url
+    if tg_url:
+        card.tg_url = tg_url
+    if photo:
+        card.photo = photo
+    if order is not None:
+        card.order = order
+    card.save()
+    return card
+
+
+def _collect_council_sheet_rows():
+    """Собирает единый список действующего СС для Явочного листа заседания (без дублей)."""
+    rows = []
+    seen_user_ids = set()
+
+    # Сначала карточки из CouncilMember (в заданном порядке)
+    for card in CouncilMember.objects.select_related("user__student_profile__room").all():
+        if card.user_id:
+            seen_user_ids.add(card.user_id)
+        room = card.room_number
+        if not room and card.user and hasattr(card.user, "student_profile") and card.user.student_profile.room:
+            room = f"комн. {card.user.student_profile.room.number}"
+        rows.append({
+            "full_name": card.user.full_name if card.user else card.full_name,
+            "role_title": card.role_title,
+            "room": room or "—",
+        })
+
+    # Добавляем пользователей с ролями СС, у которых ещё нет карточки в Инфо
+    extra_users = (
+        User.objects.filter(role__in=COUNCIL_ROLE_CODES, is_active=True)
+        .exclude(id__in=seen_user_ids)
+        .select_related("student_profile__room")
+        .order_by("role", "last_name")
+    )
+    for u in extra_users:
+        room = (
+            f"комн. {u.student_profile.room.number}"
+            if hasattr(u, "student_profile") and u.student_profile.room
+            else "—"
+        )
+        rows.append({
+            "full_name": u.full_name,
+            "role_title": u.get_role_display(),
+            "room": room,
+        })
+
+    return rows
+
+
+@login_required
+def council_manage(request):
+    """Веб-раздел управления составом студсовета (роли + карточки в Инфо)."""
+    if not _can_manage_council(request.user):
+        return HttpResponseForbidden("Доступ только для председателя студсовета и коменданта.")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "assign":
+            user_id = request.POST.get("user_id")
+            role_code = request.POST.get("role_code", "")
+            role_title = request.POST.get("role_title", "").strip()
+            sector_id = request.POST.get("sector_id") or None
+            vk_url = request.POST.get("vk_url", "").strip()
+            tg_url = request.POST.get("tg_url", "").strip()
+            photo = request.FILES.get("photo")
+            try:
+                order = int(request.POST.get("order") or 10)
+            except ValueError:
+                order = 10
+
+            target_user = User.objects.filter(id=user_id).first()
+            sector = Sector.objects.filter(id=sector_id).first() if sector_id else None
+            if target_user and role_code in COUNCIL_ROLE_CODES:
+                _assign_council_member(
+                    user=target_user,
+                    role_code=role_code,
+                    role_title=role_title,
+                    sector=sector,
+                    vk_url=vk_url,
+                    tg_url=tg_url,
+                    photo=photo,
+                    order=order,
+                )
+                messages.success(request, f"{target_user.full_name} назначен(а) на должность ({target_user.get_role_display()}).")
+            return redirect("council_manage")
+
+        elif action == "update_card":
+            card = get_object_or_404(CouncilMember, id=request.POST.get("card_id"))
+            card.role_title = request.POST.get("role_title", card.role_title).strip() or card.role_title
+            card.room_number = request.POST.get("room_number", card.room_number).strip()
+            card.phone = request.POST.get("phone", card.phone).strip()
+            card.vk_url = request.POST.get("vk_url", "").strip()
+            card.tg_url = request.POST.get("tg_url", "").strip()
+            try:
+                card.order = int(request.POST.get("order") or card.order)
+            except ValueError:
+                pass
+            if request.FILES.get("photo"):
+                card.photo = request.FILES["photo"]
+            new_role = request.POST.get("role_code")
+            if card.user and new_role in COUNCIL_ROLE_CODES and card.user.role != new_role:
+                card.user.role = new_role
+                card.user.save(update_fields=["role"])
+            card.save()
+            messages.success(request, f"Карточка «{card.full_name}» обновлена.")
+            return redirect("council_manage")
+
+        elif action == "remove_card":
+            card = get_object_or_404(CouncilMember, id=request.POST.get("card_id"))
+            name = card.full_name
+            if card.user:
+                Sector.objects.filter(elder=card.user).update(elder=None)
+                card.user.role = User.Role.STUDENT
+                card.user.save(update_fields=["role"])
+            card.delete()
+            messages.info(request, f"{name} снят(а) с должности, роль возвращена в «Студент».")
+            return redirect("council_manage")
+
+        elif action == "demote_user":
+            u = get_object_or_404(User, id=request.POST.get("user_id"))
+            Sector.objects.filter(elder=u).update(elder=None)
+            CouncilMember.objects.filter(user=u).delete()
+            u.role = User.Role.STUDENT
+            u.save(update_fields=["role"])
+            messages.info(request, f"Полномочия пользователя {u.full_name} сняты.")
+            return redirect("council_manage")
+
+    cards = CouncilMember.objects.select_related("user__student_profile__room").all()
+    linked_user_ids = {c.user_id for c in cards if c.user_id}
+
+    # Пользователи с ролями СС, которые ещё не добавлены в карточки «Инфо»
+    unlinked_council_users = (
+        User.objects.filter(role__in=COUNCIL_ROLE_CODES, is_active=True)
+        .exclude(id__in=linked_user_ids)
+        .select_related("student_profile__room")
+        .order_by("role", "last_name")
+    )
+
+    # Все активные пользователи для выбора при назначении
+    candidates = (
+        User.objects.filter(is_active=True)
+        .exclude(role__in=[User.Role.COMMANDANT, User.Role.MANAGER])
+        .select_related("student_profile__room")
+        .order_by("last_name", "first_name")
+    )
+
+    return render(
+        request,
+        "community/council_manage.html",
+        {
+            "cards": cards,
+            "unlinked_council_users": unlinked_council_users,
+            "candidates": candidates,
+            "role_choices": COUNCIL_ROLE_CHOICES,
+            "sectors": Sector.objects.all(),
+        },
+    )
+
+
+@login_required
+def council_attendance_sheet(request):
+    """Страница генерации и Ч/Б печати Явочного листа заседания Студсовета."""
+    if not _can_mark_attendance(request.user):
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    meeting_date = request.GET.get("date") or date.today().isoformat()
+    location = request.GET.get("location", "Комната Студенческого Совета, ДАС № 2").strip()
+    agenda = request.GET.get("agenda", "").strip()
+    rows = _collect_council_sheet_rows()
+
+    return render(
+        request,
+        "community/council_attendance_sheet.html",
+        {
+            "rows": rows,
+            "meeting_date": meeting_date,
+            "location": location,
+            "agenda": agenda,
+        },
+    )
+
+
+@login_required
+def council_attendance_sheet_docx(request):
+    """Выгрузка Явочного листа заседания Студсовета в .docx."""
+    if not _can_mark_attendance(request.user):
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt
+    from accounts.models import DormSettings
+
+    meeting_date_raw = request.GET.get("date") or date.today().isoformat()
+    try:
+        meeting_date_fmt = date.fromisoformat(meeting_date_raw).strftime("%d.%m.%Y")
+    except ValueError:
+        meeting_date_fmt = meeting_date_raw
+    location = request.GET.get("location", "Комната Студенческого Совета, ДАС № 2").strip()
+    agenda = request.GET.get("agenda", "").strip()
+
+    dorm_settings = DormSettings.get_solo()
+    dorm_name = dorm_settings.dorm_name if dorm_settings else "ДАС № 2"
+    uni_name = dorm_settings.university_name if dorm_settings else "ФГБОУ ВО «КНИТУ»"
+
+    doc = Document()
+    for sec in doc.sections:
+        sec.top_margin = Cm(1.8)
+        sec.bottom_margin = Cm(1.8)
+        sec.left_margin = Cm(2.0)
+        sec.right_margin = Cm(1.5)
+
+    style = doc.styles["Normal"]
+    style.font.name = "Times New Roman"
+    style.font.size = Pt(11)
+
+    p_uni = doc.add_paragraph(uni_name)
+    p_uni.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(6)
+    p_title.paragraph_format.space_after = Pt(8)
+    r_title = p_title.add_run(f"ЯВОЧНЫЙ ЛИСТ\nзаседания Студенческого Совета {dorm_name}")
+    r_title.bold = True
+    r_title.font.size = Pt(14)
+
+    p_meta = doc.add_paragraph(f"Дата проведения: {meeting_date_fmt} г.   |   Место проведения: {location}")
+    if agenda:
+        p_ag = doc.add_paragraph()
+        r_ag = p_ag.add_run("Повестка дня: ")
+        r_ag.bold = True
+        p_ag.add_run(agenda)
+
+    rows = _collect_council_sheet_rows()
+    table = doc.add_table(rows=1, cols=5)
+    table.style = "Table Grid"
+    headers = ["№", "ФИО", "Должность", "Комната", "Подпись"]
+    col_widths = [Cm(1.1), Cm(6.0), Cm(5.0), Cm(2.2), Cm(3.2)]
+
+    for i, text in enumerate(headers):
+        cell = table.rows[0].cells[i]
+        cell.width = col_widths[i]
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p.add_run(text)
+        run.bold = True
+
+    for idx, row in enumerate(rows, start=1):
+        cells = table.add_row().cells
+        vals = [str(idx), row["full_name"], row["role_title"], row["room"], ""]
+        for i, val in enumerate(vals):
+            cells[i].width = col_widths[i]
+            p = cells[i].paragraphs[0]
+            if i in (0, 3):
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.add_run(val)
+
+    p_sig = doc.add_paragraph()
+    p_sig.paragraph_format.space_before = Pt(16)
+    p_sig.add_run("Председатель Студенческого Совета: ___________________ / _______________________")
+
+    buf = BytesIO()
+    doc.save(buf)
+    size = buf.tell()
+    buf.seek(0)
+
+    response = FileResponse(
+        buf,
+        as_attachment=True,
+        filename=f"Yavochniy_list_SS_{meeting_date_raw}.docx",
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    response["Content-Length"] = str(size)
+    response["Cache-Control"] = "no-store"
+    return response
+
+@login_required
+def media_edit(request, post_id):
+    """Редактирование поста в Медиа без Админки."""
+    if request.user.role not in {"media", "chairman", "commandant"} and not request.user.is_superuser:
+        return HttpResponseForbidden("Редактировать посты могут только медийщик, председатель и комендант.")
+
+    post = get_object_or_404(NewsPost, id=post_id)
+    if request.method == "POST":
+        post.title = request.POST.get("title", post.title).strip() or post.title
+        post.content = request.POST.get("content", post.content).strip()
+        post.is_pinned = request.POST.get("is_pinned") == "on"
+        if request.POST.get("remove_image") == "on" and post.image:
+            post.image.delete(save=False)
+            post.image = None
+        if request.FILES.get("image"):
+            post.image = request.FILES["image"]
+        post.save()
+        messages.success(request, "Пост обновлён.")
+        return redirect("media_list")
+
+    return render(request, "community/media_edit.html", {"post": post})
+
+
+@login_required
+def event_edit(request, event_id):
+    """Редактирование мероприятия без Админки."""
+    if not _can_mark_attendance(request.user):
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    event = get_object_or_404(Event, id=event_id)
+    if request.method == "POST":
+        event.title = request.POST.get("title", event.title).strip() or event.title
+        cat = request.POST.get("category", event.category)
+        if cat in dict(Event.Category.choices):
+            event.category = cat
+        if request.POST.get("date"):
+            event.date = request.POST.get("date")
+        if hasattr(event, "location"):
+            event.location = request.POST.get("location", "").strip()
+        event.description = request.POST.get("description", "").strip()
+        try:
+            event.points = max(0, int(request.POST.get("points") or event.points))
+        except ValueError:
+            pass
+        event.save()
+        messages.success(request, "Мероприятие обновлено.")
+        return redirect("events_list")
+
+    return render(
+        request,
+        "community/event_edit.html",
+        {"event": event, "categories": Event.Category.choices},
     )

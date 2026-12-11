@@ -1,10 +1,16 @@
 import openpyxl
+import mimetypes
+import os
+import uuid
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import update_session_auth_hash
 from django.contrib import messages
-from django.http import HttpResponse, HttpResponseForbidden
+from django.contrib.auth.forms import PasswordChangeForm
+from django.http import HttpResponse, HttpResponseForbidden, FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Q
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from .models import DormSettings, Room, StudentProfile, User, ViolationAct
 from community.models import EventAttendance, MerchReward
 
@@ -703,6 +709,14 @@ def pending_registrations(request):
             profile.user.save()
             messages.warning(request, f"Заявка студента {profile.user.full_name} отклонена.")
 
+        from .services import get_active_residents_by_room, recommend_rooms_for_student
+        all_rooms_list = list(Room.objects.select_related("sector").order_by("floor", "number"))
+        residents_map = get_active_residents_by_room()
+        for p in pending:
+            p.recommended_rooms = recommend_rooms_for_student(
+                p, rooms=all_rooms_list, residents_map=residents_map, top_n=3
+            )
+
         return redirect("pending_registrations")
 
     q = request.GET.get("q", "").strip()
@@ -907,5 +921,531 @@ def eviction_hub(request):
             "q_proc": q_proc,
             "sort_proc": sort_proc,
             "active_tab": active_tab,
+        },
+    )
+
+STUDENT_DOC_FIELDS = {
+    "photo": "Фото 3×4",
+    "doc_med_086": "Справка 086/у",
+    "doc_payment_receipt": "Чек об оплате",
+    "doc_passport": "Паспорт",
+    "doc_fluorography": "Флюорография",
+    "doc_snils": "СНИЛС",
+    "doc_dermatologist": "Справка от дерматолога",
+}
+
+
+@login_required
+def student_document_view(request, profile_id, doc_field):
+    """Защищённая отдача сканов документов студента с проверкой прав (152-ФЗ)."""
+    if doc_field not in STUDENT_DOC_FIELDS:
+        raise Http404("Документ не найден.")
+
+    profile = get_object_or_404(StudentProfile.objects.select_related("user"), id=profile_id)
+    is_owner = profile.user_id == request.user.id
+    is_allowed_staff = request.user.role in {"commandant", "chairman", "secretary"} or request.user.is_superuser
+
+    if not (is_owner or is_allowed_staff):
+        return HttpResponseForbidden("Доступ к персональным документам ограничен (152-ФЗ).")
+
+    file_field = getattr(profile, doc_field, None)
+    if not file_field:
+        raise Http404("Файл не загружен.")
+
+    try:
+        file_handle = file_field.open("rb")
+    except FileNotFoundError:
+        raise Http404("Файл отсутствует на диске.")
+
+    content_type, _ = mimetypes.guess_type(file_field.name)
+    return FileResponse(file_handle, content_type=content_type or "application/octet-stream")
+
+
+@login_required
+def user_profile(request):
+    """Личный профиль: контакты, смена пароля, статус справок и история мероприятий."""
+    profile = getattr(request.user, "student_profile", None)
+    password_form = PasswordChangeForm(request.user)
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "update_contact":
+            request.user.phone = request.POST.get("phone", "").strip()
+            request.user.email = request.POST.get("email", "").strip()
+            request.user.save(update_fields=["phone", "email"])
+            if profile and request.FILES.get("photo"):
+                profile.photo = request.FILES["photo"]
+                profile.save()
+            messages.success(request, "Профиль и фото обновлены.")
+            return redirect("user_profile")
+
+        elif action == "change_password":
+            password_form = PasswordChangeForm(request.user, request.POST)
+            if password_form.is_valid():
+                user = password_form.save()
+                update_session_auth_hash(request, user)
+                messages.success(request, "Пароль успешно изменён.")
+                return redirect("user_profile")
+            else:
+                messages.error(request, "Не удалось сменить пароль. Проверьте поля ниже.")
+
+    # Статус флюорографии
+    fluro_status = "missing"
+    fluro_days_left = None
+    if profile and profile.fluorography_until:
+        fluro_days_left = (profile.fluorography_until - date.today()).days
+        if fluro_days_left < 0:
+            fluro_status = "expired"
+        elif fluro_days_left <= 30:
+            fluro_status = "soon"
+        else:
+            fluro_status = "ok"
+
+    # Список загруженных документов студента (через защищённые ссылки)
+    user_docs = []
+    if profile:
+        for field_name, label in STUDENT_DOC_FIELDS.items():
+            if getattr(profile, field_name, None):
+                user_docs.append({"field": field_name, "label": label})
+
+    # История посещённых мероприятий
+    attendances = []
+    if profile:
+        from community.models import EventAttendance
+        attendances = (
+            EventAttendance.objects.filter(student=profile)
+            .select_related("event")
+            .order_by("-event__date", "-marked_at")
+        )
+
+    return render(
+        request,
+        "accounts/profile.html",
+        {
+            "profile": profile,
+            "password_form": password_form,
+            "fluro_status": fluro_status,
+            "fluro_days_left": fluro_days_left,
+            "user_docs": user_docs,
+            "attendances": attendances,
+        },
+    )
+
+
+@login_required
+def student_edit(request, profile_id):
+    """Полное редактирование карточки студента комендантом / председателем / секретарём без Админки."""
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ запрещён.")
+
+    profile = get_object_or_404(StudentProfile.objects.select_related("user", "room"), id=profile_id)
+    u = profile.user
+
+    if request.method == "POST":
+        u.last_name = request.POST.get("last_name", u.last_name).strip()
+        u.first_name = request.POST.get("first_name", u.first_name).strip()
+        u.patronymic = request.POST.get("patronymic", "").strip()
+        u.phone = request.POST.get("phone", "").strip()
+        u.email = request.POST.get("email", "").strip()
+        u.save(update_fields=["last_name", "first_name", "patronymic", "phone", "email"])
+
+        room_id = request.POST.get("room_id") or None
+        profile.room = Room.objects.filter(id=room_id).first() if room_id else None
+        profile.institute = request.POST.get("institute", "").strip()
+        profile.group_number = request.POST.get("group_number", "").strip()
+        profile.course = int(request.POST.get("course") or 1)
+        profile.funding_type = request.POST.get("funding_type", profile.funding_type)
+        profile.passport_number = request.POST.get("passport_number", "").strip()
+        profile.snils = request.POST.get("snils", "").strip()
+        profile.origin = request.POST.get("origin", "").strip()
+        profile.home_address = request.POST.get("home_address", "").strip()
+        profile.birth_date = request.POST.get("birth_date") or None
+        profile.contract_number = request.POST.get("contract_number", "").strip()
+        profile.med_086_date = request.POST.get("med_086_date") or None
+        profile.fluorography_date = request.POST.get("fluorography_date") or None
+        profile.has_dermatologist = request.POST.get("has_dermatologist") == "on"
+        profile.in_folder = request.POST.get("in_folder") == "on"
+
+        try:
+            profile.payment_amount = float(str(request.POST.get("payment_amount") or 0).replace(",", "."))
+        except ValueError:
+            pass
+
+        if request.FILES.get("photo"):
+            profile.photo = request.FILES["photo"]
+
+        profile.save()
+        messages.success(request, f"Карточка студента {u.full_name} сохранена.")
+        return redirect("student_database")
+
+    return render(
+        request,
+        "accounts/student_edit.html",
+        {
+            "profile": profile,
+            "rooms": Room.objects.all().order_by("number"),
+            "funding_choices": StudentProfile.FundingType.choices,
+        },
+    )
+
+IMPORT_FIELD_SPECS = [
+    ("full_name", "ФИО (одной колонкой) *", ["фио", "фамилия имя", "студент", "проживающий"]),
+    ("room", "Номер комнаты", ["комн", "к.", "помещ"]),
+    ("institute", "Институт / Факультет", ["инстит", "факульт"]),
+    ("group_number", "Группа", ["групп"]),
+    ("course", "Курс", ["курс"]),
+    ("phone", "Телефон", ["телеф", "тел", "моб"]),
+    ("email", "Email", ["email", "почт", "mail"]),
+    ("passport_number", "Паспорт", ["паспорт"]),
+    ("snils", "СНИЛС", ["снилс"]),
+    ("origin", "Регион / страна", ["регион", "город", "откуда", "стран"]),
+    ("birth_date", "Дата рождения", ["рожд"]),
+    ("contract_number", "Номер договора", ["договор"]),
+    ("med_086_date", "Дата справки 086/у", ["086", "медсправ"]),
+    ("fluorography_date", "Дата флюорографии", ["флюор", "флюр"]),
+    ("payment_amount", "Оплата (руб.)", ["оплат", "сумм"]),
+    ("in_folder", "В папке (да/нет)", ["папк"]),
+]
+
+
+def _wizard_parse_date(val):
+    if not val:
+        return None
+    if isinstance(val, datetime):
+        return val.date()
+    if isinstance(val, date):
+        return val
+    s = str(val).strip()
+    for fmt in ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y", "%d.%m.%y"):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+@login_required
+def download_import_template(request):
+    """Скачивание чистого универсального шаблона Excel для любого ДАС."""
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ запрещён.")
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Шаблон базы"
+    ws.append([label.replace(" *", "") for _, label, _ in IMPORT_FIELD_SPECS])
+    ws.append([
+        "Иванов Иван Иванович", "305", "ИУАИТ", "4121-21", 2,
+        "+7 999 123-45-67", "ivanov@mail.ru", "9218 123456", "123-456-789 00",
+        "Республика Татарстан", "15.05.2005", "Д-2026/101",
+        "20.08.2026", "25.08.2026", 8500, "да",
+    ])
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = 'attachment; filename="shablon_bazy_DAS.xlsx"'
+    wb.save(response)
+    return response
+
+
+@login_required
+def import_students_wizard(request):
+    """Двухшаговый универсальный импорт Excel с сопоставлением колонок для любых ДАС."""
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ запрещён.")
+
+    import os
+    import uuid
+    from django.conf import settings
+
+    tmp_dir = os.path.join(settings.MEDIA_ROOT, "tmp_imports")
+    os.makedirs(tmp_dir, exist_ok=True)
+
+    # Шаг 2: импорт по выбранному сопоставлению колонок
+    if request.method == "POST" and request.POST.get("step") == "confirm":
+        token = os.path.basename(request.POST.get("file_token", ""))
+        tmp_path = os.path.join(tmp_dir, token)
+        if not token or not os.path.exists(tmp_path):
+            messages.error(request, "Временный файл не найден. Загрузите Excel заново.")
+            return redirect("import_students_wizard")
+
+        col_map = {}
+        for key, _, _ in IMPORT_FIELD_SPECS:
+            raw_idx = request.POST.get(f"map_{key}", "")
+            if raw_idx.isdigit():
+                col_map[key] = int(raw_idx)
+
+        if "full_name" not in col_map:
+            messages.error(request, "Обязательно укажите колонку с ФИО.")
+            return redirect("import_students_wizard")
+
+        wb = openpyxl.load_workbook(tmp_path, data_only=True)
+        ws = wb.active
+        created_cnt, updated_cnt = 0, 0
+
+        for row in ws.iter_rows(min_row=2, values_only=True):
+            def get_val(k):
+                idx = col_map.get(k)
+                return row[idx] if (idx is not None and idx < len(row)) else None
+
+            raw_fio = str(get_val("full_name") or "").strip()
+            if not raw_fio:
+                continue
+
+            parts = raw_fio.split()
+            last_name = parts[0]
+            first_name = parts[1] if len(parts) > 1 else ""
+            patronymic = " ".join(parts[2:]) if len(parts) > 2 else ""
+
+            # Ищем комнату
+            room = None
+            raw_room = _clean_room_number(get_val("room"))
+            if raw_room:
+                floor = int(raw_room[0]) if raw_room[0].isdigit() else 1
+                room, _ = Room.objects.get_or_create(
+                    number=raw_room, defaults={"floor": floor, "capacity": 3}
+                )
+
+            # Ищем существующего студента по ФИО или создаём нового
+            existing = StudentProfile.objects.select_related("user").filter(
+                user__last_name__iexact=last_name,
+                user__first_name__iexact=first_name,
+            ).first()
+
+            if existing:
+                profile = existing
+                u = existing.user
+                updated_cnt += 1
+            else:
+                base_login = f"st_{uuid.uuid4().hex[:8]}"
+                u = User.objects.create_user(
+                    username=base_login,
+                    password="12345",
+                    last_name=last_name,
+                    first_name=first_name,
+                    patronymic=patronymic,
+                    role=User.Role.STUDENT,
+                )
+                profile = StudentProfile(user=u, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+                created_cnt += 1
+
+            if get_val("phone"):
+                u.phone = str(get_val("phone")).strip()
+            if get_val("email"):
+                u.email = str(get_val("email")).strip()
+            u.save()
+
+            if room:
+                profile.room = room
+            if get_val("institute"):
+                profile.institute = str(get_val("institute")).strip()
+            if get_val("group_number"):
+                profile.group_number = str(get_val("group_number")).strip()
+            if get_val("course"):
+                try:
+                    profile.course = int(float(get_val("course")))
+                except (ValueError, TypeError):
+                    pass
+            if get_val("passport_number"):
+                profile.passport_number = str(get_val("passport_number")).strip()
+            if get_val("snils"):
+                profile.snils = str(get_val("snils")).strip()
+            if get_val("origin"):
+                profile.origin = str(get_val("origin")).strip()
+            if get_val("contract_number"):
+                profile.contract_number = str(get_val("contract_number")).strip()
+            if get_val("birth_date"):
+                profile.birth_date = _wizard_parse_date(get_val("birth_date"))
+            if get_val("med_086_date"):
+                profile.med_086_date = _wizard_parse_date(get_val("med_086_date"))
+            if get_val("fluorography_date"):
+                profile.fluorography_date = _wizard_parse_date(get_val("fluorography_date"))
+            if get_val("payment_amount") is not None:
+                try:
+                    profile.payment_amount = float(str(get_val("payment_amount")).replace(",", ".").replace(" ", ""))
+                except ValueError:
+                    pass
+            if get_val("in_folder") is not None:
+                profile.in_folder = str(get_val("in_folder")).strip().lower() in {"да", "yes", "1", "true", "+"}
+
+            profile.save()
+
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+
+        messages.success(
+            request,
+            f"Универсальный импорт завершён! Добавлено новых: {created_cnt}, обновлено: {updated_cnt}.",
+        )
+        return redirect("student_database")
+
+    # Шаг 1: загрузка файла и автоопределение колонок
+    if request.method == "POST" and request.FILES.get("excel_file"):
+        token = f"{uuid.uuid4().hex}.xlsx"
+        tmp_path = os.path.join(tmp_dir, token)
+        with open(tmp_path, "wb+") as dest:
+            for chunk in request.FILES["excel_file"].chunks():
+                dest.write(chunk)
+
+        wb = openpyxl.load_workbook(tmp_path, data_only=True)
+        ws = wb.active
+        header_row = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
+        headers = [
+            {"idx": i, "title": str(h).strip() if h is not None else f"Столбец {i + 1}"}
+            for i, h in enumerate(header_row)
+        ]
+
+        # Автоподбор колонок по ключевым словам
+        field_rows = []
+        for key, label, keywords in IMPORT_FIELD_SPECS:
+            guessed = None
+            for h in headers:
+                h_low = h["title"].lower()
+                if any(kw in h_low for kw in keywords):
+                    guessed = h["idx"]
+                    break
+            field_rows.append({"key": key, "label": label, "guessed": guessed})
+
+        preview_rows = list(ws.iter_rows(min_row=2, max_row=4, values_only=True))
+        return render(
+            request,
+            "accounts/import_wizard.html",
+            {
+                "step": "map",
+                "file_token": token,
+                "headers": headers,
+                "field_rows": field_rows,
+                "preview_rows": preview_rows,
+            },
+        )
+
+    return render(request, "accounts/import_wizard.html", {"step": "upload"})
+
+@login_required
+def rooms_chessboard(request):
+    """Интерактивная шахматка расселения по этажам и комнатам."""
+    if request.user.role == "student" and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ только для студсовета и администрации.")
+
+    from collections import defaultdict
+    from .models import Sector
+    from .services import get_active_residents_by_room
+
+    can_edit_students = _can_view_students_db(request.user)
+    selected_sector = request.GET.get("sector", "")
+    status_filter = request.GET.get("status", "all")
+
+    rooms_qs = Room.objects.select_related("sector").order_by("floor", "number")
+    if selected_sector.isdigit():
+        rooms_qs = rooms_qs.filter(sector_id=int(selected_sector))
+
+    residents_map = get_active_residents_by_room()
+    today = date.today()
+
+    floors_map = defaultdict(list)
+    rooms_json = {}
+
+    total_rooms = 0
+    total_capacity = 0
+    total_occupied = 0
+    issue_rooms_cnt = 0
+
+    for room in rooms_qs:
+        residents = residents_map.get(room.id, [])
+        occupied = len(residents)
+        free_beds = max(0, room.capacity - occupied)
+
+        room_has_issue = False
+        res_payload = []
+        for s in residents:
+            fluro_expired = not s.fluorography_until or s.fluorography_until < today
+            med_missing = not s.med_086_date
+            has_debt = (s.payment_amount or 0) <= 0
+            s_issue = fluro_expired or med_missing or has_debt
+            if s_issue:
+                room_has_issue = True
+
+            issues_list = []
+            if has_debt:
+                issues_list.append("нет оплаты")
+            if med_missing:
+                issues_list.append("нет 086/у")
+            if fluro_expired:
+                issues_list.append("просрочена флюорография")
+
+            res_payload.append({
+                "id": s.id,
+                "name": s.user.full_name,
+                "group": s.group_number or "—",
+                "course": s.course,
+                "institute": s.institute or "—",
+                "phone": s.user.phone or "—",
+                "has_issue": s_issue,
+                "issues": ", ".join(issues_list),
+            })
+
+        total_rooms += 1
+        total_capacity += room.capacity
+        total_occupied += occupied
+        if room_has_issue:
+            issue_rooms_cnt += 1
+
+        if room_has_issue:
+            status_code = "issue"
+        elif free_beds > 0:
+            status_code = "free"
+        else:
+            status_code = "full"
+
+        # Применяем фильтр статуса
+        if status_filter == "free" and free_beds <= 0:
+            continue
+        if status_filter == "full" and free_beds > 0:
+            continue
+        if status_filter == "issue" and not room_has_issue:
+            continue
+
+        room_item = {
+            "room": room,
+            "occupied": occupied,
+            "free_beds": free_beds,
+            "status_code": status_code,
+            "has_issue": room_has_issue,
+        }
+        floors_map[room.floor].append(room_item)
+
+        rooms_json[str(room.id)] = {
+            "number": room.number,
+            "floor": room.floor,
+            "sector": room.sector.name if room.sector else "Без участка",
+            "capacity": room.capacity,
+            "occupied": occupied,
+            "free_beds": free_beds,
+            "residents": res_payload,
+        }
+
+    floors = sorted(floors_map.items(), key=lambda x: x[0])
+
+    return render(
+        request,
+        "accounts/rooms_chessboard.html",
+        {
+            "floors": floors,
+            "rooms_json": rooms_json,
+            "sectors": Sector.objects.all(),
+            "selected_sector": selected_sector,
+            "status_filter": status_filter,
+            "can_edit_students": can_edit_students,
+            "stats": {
+                "total_rooms": total_rooms,
+                "total_capacity": total_capacity,
+                "total_occupied": total_occupied,
+                "total_free": max(0, total_capacity - total_occupied),
+                "issue_rooms": issue_rooms_cnt,
+            },
         },
     )

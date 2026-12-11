@@ -241,6 +241,12 @@
                         <li><a class="dropdown-item" href="{% url 'eviction_hub' %}"><i class="bi bi-box-arrow-right me-2"></i>Выселение</a></li>
                         {% if user.role == 'proforg' or user.role == 'chairman' or user.role == 'commandant' or user.is_superuser %}
                         <li><hr class="dropdown-divider"></li>
+
+                        {% if user.role == 'chairman' or user.role == 'commandant' or user.is_superuser %}
+                        <li><a class="dropdown-item" href="{% url 'council_manage' %}"><i class="bi bi-people me-2"></i>Состав студсовета</a></li>
+                        {% endif %}
+                        
+                        <li><a class="dropdown-item" href="{% url 'council_attendance_sheet' %}"><i class="bi bi-clipboard2-check me-2"></i>Явочный лист СС</a></li>
                         <li><a class="dropdown-item" href="{% url 'budget_list' %}"><i class="bi bi-receipt me-2"></i>Сметы</a></li>
                         <li><a class="dropdown-item" href="{% url 'merch_rewards_list' %}"><i class="bi bi-award me-2"></i>Раздатка (5 мер.)</a></li>
                         <li><a class="dropdown-item" href="{% url 'work_plan_list' %}"><i class="bi bi-file-earmark-word me-2"></i>План работы (.docx)</a></li>
@@ -280,10 +286,11 @@
                 <button id="themeToggle" type="button" class="btn btn-outline-secondary btn-sm text-white border-secondary" title="Сменить тему">
                     <i class="bi bi-moon-stars" id="themeIcon"></i>
                 </button>
-                <span class="small d-none d-lg-inline ms-1">
-                    {{ user.full_name }}
-                    <span class="badge bg-secondary ms-1">{{ user.get_role_display }}</span>
-                </span>
+                <a href="{% url 'user_profile' %}" class="text-white text-decoration-none small d-flex align-items-center gap-1" title="Мой профиль и смена пароля">
+                  <i class="bi bi-person-circle"></i>
+                  <span>{{ user.username }}</span>
+                  <span class="badge bg-light text-dark">{{ user.get_role_display }}</span>
+                </a>
                 <form method="post" action="{% url 'logout' %}" class="m-0">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-outline-light btn-sm">Выйти</button>

@@ -154,3 +154,13 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+AUTHENTICATION_BACKENDS = [
+    "accounts.backends.UsernameOrEmailBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+# Локально письма сброса пароля печатаются в консоль терминала.
+# Для боевого сервера замените на django.core.mail.backends.smtp.EmailBackend + EMAIL_HOST / USER / PASSWORD.
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "DAS-2 Система <noreply@das2.local>"
