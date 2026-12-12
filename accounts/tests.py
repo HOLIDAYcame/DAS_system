@@ -1,7 +1,7 @@
 from datetime import date
 from django.test import TestCase
 from django.urls import reverse
-from .models import Room, Sector, StudentProfile, User
+from .models import Room, Sector, StudentProfile, User, ViolationAct
 from .services import recommend_rooms_for_student
 
 
@@ -120,3 +120,47 @@ class AccountsCoreTests(TestCase):
         self.assertEqual(rec_numbers[0], "201")  # Одногруппник и тот же институт — на 1 месте
         self.assertNotIn("202", rec_numbers)     # Женская комната исключена
         self.assertNotIn("203", rec_numbers)     # Полная комната исключена
+
+
+class WatchmanAndSoftDeleteActTests(TestCase):
+    def setUp(self):
+        self.sector = Sector.objects.create(name="2 этаж (ЛК)")
+        self.room = Room.objects.create(number="205", floor=2, sector=self.sector, capacity=2)
+        self.student_user = User.objects.create_user(username="st_act", password="123", role=User.Role.STUDENT)
+        self.profile = StudentProfile.objects.create(
+            user=self.student_user, room=self.room, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
+        self.watchman = User.objects.create_user(username="watch1", password="123", role=User.Role.WATCHMAN)
+        self.chairman = User.objects.create_user(username="chair1", password="123", role=User.Role.CHAIRMAN)
+
+    def test_watchman_isolated_from_council_and_db(self):
+        self.client.force_login(self.watchman)
+        # При заходе на главную перекидывает на Пост вахты
+        resp_home = self.client.get("/")
+        self.assertEqual(resp_home.status_code, 302)
+        self.assertIn("/watchman/", resp_home["Location"])
+        # Пост вахты доступен, а база и акты — закрыты
+        self.assertEqual(self.client.get("/watchman/").status_code, 200)
+        self.assertEqual(self.client.get("/students/").status_code, 403)
+        self.assertEqual(self.client.get("/acts/").status_code, 403)
+
+    def test_soft_deleted_act_excluded_from_rating_and_restorable(self):
+        from analytics.services import calculate_activity_rating
+
+        act = ViolationAct.objects.create(student=self.profile, reason="Шум", issued_by=self.chairman)
+        rows, stats = calculate_activity_rating()
+        self.assertEqual(stats["total_acts"], 1)
+
+        # Мягко удаляем акт через view
+        self.client.force_login(self.chairman)
+        self.client.post("/acts/", {"action": "delete", "act_id": act.id})
+        act.refresh_from_db()
+        self.assertTrue(act.is_deleted)
+
+        rows, stats = calculate_activity_rating()
+        self.assertEqual(stats["total_acts"], 0)
+
+        # Восстанавливаем акт из корзины
+        self.client.post("/acts/", {"action": "restore", "act_id": act.id})
+        act.refresh_from_db()
+        self.assertFalse(act.is_deleted)

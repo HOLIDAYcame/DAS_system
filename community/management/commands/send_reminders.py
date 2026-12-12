@@ -10,6 +10,6 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"Отправлено напоминаний: {res['total']} "
-                f"(флюорография: {res['fluro']}, дежурства: {res['duty']}, оплата: {res['payment']})."
+                f"(флюорография: {res['fluro']}, дежурства: {res['duty']}, оплата: {res['payment']}, мероприятия: {res['events']})."
             )
         )

@@ -8,6 +8,7 @@ from .services import generate_monthly_schedule, get_room_away_days_map
 from datetime import date, datetime
 from .models import DutyEntry, SanitaryCheck
 from django.contrib import messages
+from django.db.models import Avg, Count
 
 def _can_edit_schedule(user, sector=None):
     if user.is_superuser or user.role in {"commandant", "chairman"}:
@@ -220,6 +221,18 @@ def sanitary_log(request):
                 "comment": sel_chk.comment if sel_chk else "",
             })
 
+    month_leaders = list(
+        SanitaryCheck.objects.filter(
+            date__year=today.year,
+            date__month=today.month,
+        )
+        .values("room__number", "room__sector__name")
+        .annotate(avg_score=Avg("score"), checks_cnt=Count("id"))
+        .order_by("-avg_score", "-checks_cnt", "room__number")[:3]
+    )
+    for item in month_leaders:
+        item["avg_score"] = round(item["avg_score"], 2)
+
     return render(
         request,
         "schedules/sanitary_log.html",
@@ -232,43 +245,6 @@ def sanitary_log(request):
             "room_rows": room_rows,
             "can_edit": can_edit,
             "score_choices": [5, 4, 3, 2, 1],
-        },
-    )
-
-    room_rows = []
-    if selected_sector:
-        rooms = Room.objects.filter(sector=selected_sector).order_by("number")
-        existing = {
-            c.room_id: c
-            for c in SanitaryCheck.objects.filter(room__sector=selected_sector, date=selected_date)
-        }
-        for r in rooms:
-            check = existing.get(r.id)
-            room_rows.append({
-                "room": r,
-                "score": check.score if check else None,
-                "comment": check.comment if check else "",
-            })
-
-    recent_dates = (
-        SanitaryCheck.objects.filter(room__sector=selected_sector)
-        .values_list("date", flat=True)
-        .distinct()
-        .order_by("-date")[:5]
-        if selected_sector
-        else []
-    )
-
-    return render(
-        request,
-        "schedules/sanitary_log.html",
-        {
-            "sectors": sectors,
-            "selected_sector": selected_sector,
-            "selected_date": selected_date,
-            "room_rows": room_rows,
-            "can_edit": can_edit,
-            "recent_dates": recent_dates,
-            "score_choices": [5, 4, 3, 2, 1],
+            "month_leaders": month_leaders, "today": today,
         },
     )

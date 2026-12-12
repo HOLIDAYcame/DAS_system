@@ -300,20 +300,60 @@ def acts_list(request):
         action = request.POST.get("action", "create")
 
         if action == "delete" and can_delete:
-            act_id = request.POST.get("act_id")
-            act_obj = ViolationAct.objects.select_related("student__user").filter(id=act_id).first()
+            act_id = (request.POST.get("act_id") or "").strip()
+            act_obj = (
+                ViolationAct.objects.select_related("student__user")
+                .filter(id=int(act_id), is_deleted=False)
+                .first()
+                if act_id.isdigit()
+                else None
+            )
             if act_obj:
-                log_audit(request, AuditLog.Category.ACT, "Удалён акт о нарушении", f"{act_obj.student.user.full_name}: {act_obj.reason}")
-                act_obj.delete()
-            ViolationAct.objects.filter(id=act_id).delete()
-            messages.info(request, "Акт удалён.")
+                act_obj.is_deleted = True
+                act_obj.deleted_at = timezone.now()
+                act_obj.deleted_by = request.user
+                act_obj.save(update_fields=["is_deleted", "deleted_at", "deleted_by"])
+                log_audit(
+                    request,
+                    AuditLog.Category.ACT,
+                    "Акт перенесён в корзину",
+                    f"{act_obj.student.user.full_name}: {act_obj.reason}",
+                )
+                messages.info(request, "Акт перенесён в корзину (его можно восстановить).")
             return redirect("acts_list")
 
+        if action == "restore" and can_delete:
+            act_id = (request.POST.get("act_id") or "").strip()
+            act_obj = (
+                ViolationAct.objects.select_related("student__user")
+                .filter(id=int(act_id), is_deleted=True)
+                .first()
+                if act_id.isdigit()
+                else None
+            )
+            if act_obj:
+                act_obj.is_deleted = False
+                act_obj.deleted_at = None
+                act_obj.deleted_by = None
+                act_obj.save(update_fields=["is_deleted", "deleted_at", "deleted_by"])
+                log_audit(
+                    request,
+                    AuditLog.Category.ACT,
+                    "Акт восстановлен из корзины",
+                    f"{act_obj.student.user.full_name}: {act_obj.reason}",
+                )
+                messages.success(request, f"Акт на {act_obj.student.user.full_name} восстановлен.")
+            return redirect("/acts/?show_deleted=1")
+
         if action == "create":
-            student_id = request.POST.get("student_id")
+            student_id = (request.POST.get("student_id") or "").strip()
             reason = request.POST.get("reason", "").strip()
             description = request.POST.get("description", "").strip()
-            student = StudentProfile.objects.filter(id=student_id).first()
+            student = (
+                StudentProfile.objects.select_related("user").filter(id=int(student_id)).first()
+                if student_id.isdigit()
+                else None
+            )
             if student and reason:
                 ViolationAct.objects.create(
                     student=student,
@@ -321,8 +361,56 @@ def acts_list(request):
                     description=description,
                     issued_by=request.user,
                 )
+                log_audit(
+                    request,
+                    AuditLog.Category.ACT,
+                    "Оформлен акт о нарушении",
+                    f"{student.user.full_name}: {reason}",
+                )
                 messages.success(request, f"Акт на {student.user.full_name} оформлен (−10 баллов).")
+            else:
+                messages.error(request, "Выберите студента и укажите причину акта.")
             return redirect("acts_list")
+
+    show_deleted = can_delete and request.GET.get("show_deleted") == "1"
+    q = request.GET.get("q", "").strip()
+    acts_qs = ViolationAct.objects.select_related(
+        "student__user", "student__room", "issued_by", "deleted_by"
+    ).filter(is_deleted=show_deleted)
+
+    if q:
+        q_lower = q.lower()
+        acts = [
+            a for a in acts_qs
+            if q_lower in f"{a.student.user.full_name} {a.student.room.number if a.student.room else ''} {a.reason} {a.description}".lower()
+        ]
+    else:
+        acts = list(acts_qs)
+
+    deleted_count = ViolationAct.objects.filter(is_deleted=True).count() if can_delete else 0
+
+    paginator = Paginator(acts, 25)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    students = (
+        StudentProfile.objects.select_related("user", "room")
+        .filter(is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        .order_by("room__number", "user__last_name")
+    )
+
+    return render(
+        request,
+        "accounts/acts_list.html",
+        {
+            "acts": page_obj.object_list,
+            "page_obj": page_obj,
+            "students": students,
+            "q": q,
+            "can_delete": can_delete,
+            "show_deleted": show_deleted,
+            "deleted_count": deleted_count,
+        },
+    )
 
     q = request.GET.get("q", "").strip()
     acts_qs = ViolationAct.objects.select_related(
@@ -957,7 +1045,7 @@ STUDENT_DOC_FIELDS = {
 
 @login_required
 def student_document_view(request, profile_id, doc_field):
-    """Защищённая отдача сканов документов студента с проверкой прав (152-ФЗ)."""
+    """Защищённая отдача сканов документов студента с проверкой прав."""
     if doc_field not in STUDENT_DOC_FIELDS:
         raise Http404("Документ не найден.")
 
@@ -967,11 +1055,11 @@ def student_document_view(request, profile_id, doc_field):
     is_pass_photo_viewer = doc_field == "photo" and (request.user.role != "student" or request.user.is_superuser)
 
     if not (is_owner or is_allowed_staff or is_pass_photo_viewer):
-        return HttpResponseForbidden("Доступ к персональным документам ограничен (152-ФЗ).")
+        return HttpResponseForbidden("Доступ к персональным документам ограничен.")
     
 
     if not (is_owner or is_allowed_staff):
-        return HttpResponseForbidden("Доступ к персональным документам ограничен (152-ФЗ).")
+        return HttpResponseForbidden("Доступ к персональным документам ограничен.")
 
     file_field = getattr(profile, doc_field, None)
     if not file_field:
@@ -1842,7 +1930,7 @@ def student_qr_pass(request, profile_id):
     fluro_ok = bool(profile.fluorography_until and profile.fluorography_until >= today)
     recent_events = Event.objects.all().order_by("-date")[:10]
     active_linen = LinenRecord.objects.filter(student=profile, is_returned=False).count()
-    acts_count = ViolationAct.objects.filter(student=profile).count()
+    acts_count = ViolationAct.objects.filter(student=profile, is_deleted=False).count()
 
     return render(
         request,
@@ -2024,12 +2112,12 @@ def guest_qr_pass(request, visit_id, token):
 
 @login_required
 def pending_change_file_view(request, req_id):
-    """Защищённая отдача файла из заявки на модерацию (152-ФЗ)."""
+    """Защищённая отдача файла из заявки на модерацию."""
     req_obj = get_object_or_404(ProfileChangeRequest.objects.select_related("student__user"), id=req_id)
     is_owner = req_obj.student.user_id == request.user.id
     is_mod = _can_view_students_db(request.user)
     if not (is_owner or is_mod):
-        return HttpResponseForbidden("Доступ запрещён (152-ФЗ).")
+        return HttpResponseForbidden("Доступ запрещён.")
     if not req_obj.new_file:
         raise Http404("Файл не найден.")
     content_type, _ = mimetypes.guess_type(req_obj.new_file.name)

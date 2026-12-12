@@ -119,6 +119,37 @@
 </div>
 {% endif %}
 
+{% if month_leaders %}
+<div class="card shadow-sm border-success mb-4 d-print-none">
+    <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="fw-bold small text-success mb-1">
+                <i class="bi bi-trophy-fill text-warning me-1"></i>Самые чистые комнаты месяца ({{ today|date:"m.Y" }})
+            </div>
+            <div class="d-flex flex-wrap gap-2 small">
+                {% for top in month_leaders %}
+                    <span class="badge {% if forloop.first %}bg-success{% else %}bg-secondary{% endif %} py-2 px-2">
+                        #{{ forloop.counter }} Комн. {{ top.room__number }} ({{ top.room__sector__name|default:"—" }}) — {{ top.avg_score }}/5
+                    </span>
+                {% endfor %}
+            </div>
+        </div>
+        <button type="button" class="btn btn-outline-success btn-sm" onclick="copyCleanestPost(this)">
+            <i class="bi bi-clipboard me-1"></i>Текст поста для медийщика
+        </button>
+    </div>
+</div>
+<script>
+    function copyCleanestPost(btn) {
+        const text = `🏆 Итоги санитарных обходов за {{ today|date:"m.Y" }}!\n\nСамые чистые комнаты ДАС № 2:\n{% for top in month_leaders %}{{ forloop.counter }}. Комната {{ top.room__number }} ({{ top.room__sector__name|default:"—" }}) — средний балл {{ top.avg_score }}/5\n{% endfor %}\nПоздравляем ребят и благодарим за поддержание уюта в общежитии!`;
+        navigator.clipboard.writeText(text).then(() => {
+            btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Скопировано!';
+            setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Текст поста для медийщика'; }, 2000);
+        });
+    }
+</script>
+{% endif %}
+
 <!-- Сводная таблица-матрица -->
 <div class="card shadow-sm">
     <div class="card-header py-2 d-flex justify-content-between align-items-center">

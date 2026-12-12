@@ -299,6 +299,16 @@ class ViolationAct(models.Model):
         related_name="issued_acts",
         verbose_name="Кто составил",
     )
+    is_deleted = models.BooleanField("Удалён (в корзине)", default=False)
+    deleted_at = models.DateTimeField("Дата удаления", null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="deleted_acts",
+        verbose_name="Кто удалил",
+    )
 
     class Meta:
         verbose_name = "Акт о правонарушении"

@@ -12,7 +12,7 @@ class PrettyForbiddenMiddleware:
             return render(
                 request,
                 "403.html",
-                {"reason": "Прямой доступ к персональным документам закрыт (152-ФЗ). Открывайте файлы через систему."},
+                {"reason": "Прямой доступ к персональным документам закрыт. Открывайте файлы через систему."},
                 status=403,
             )
         response = self.get_response(request)

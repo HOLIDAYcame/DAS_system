@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from django.utils import timezone
 from accounts.models import StudentProfile
 from schedules.models import DutyEntry
-from .models import Notification
+from .models import Event, Notification
 
 
 def run_automated_reminders(actor=None):
@@ -39,7 +39,7 @@ def run_automated_reminders(actor=None):
         recent_sent.add(key)
         return True
 
-    stats = {"fluro": 0, "duty": 0, "payment": 0}
+    stats = {"fluro": 0, "duty": 0, "payment": 0, "events": 0}
 
     active_students = StudentProfile.objects.select_related("user", "room").filter(
         is_evicted=False,
@@ -92,6 +92,22 @@ def run_automated_reminders(actor=None):
         for sp in room_students:
             if send_once(sp.user, Notification.Category.INFO, title, msg):
                 stats["duty"] += 1
+
+    # 3. Напоминания о ближайших мероприятиях (завтра и сегодня)
+    upcoming_events = Event.objects.filter(date__in=[today, tomorrow])
+    for ev in upcoming_events:
+        when_label = "Сегодня" if ev.date == today else "Завтра"
+        loc = f" Место: {ev.location}." if getattr(ev, "location", "") else ""
+        title = f"{when_label} мероприятие: {ev.title}"
+        msg = (
+            f"Напоминаем: {when_label.lower()} ({ev.date.strftime('%d.%m.%Y')}) пройдёт «{ev.title}».{loc} "
+            f"За участие начисляется +{ev.points} баллов."
+        )
+        for sp in active_students:
+            if send_once(sp.user, Notification.Category.EVENT, title, msg):
+                stats["events"] += 1
+
+    stats["total"] = stats["fluro"] + stats["duty"] + stats["payment"] + stats["events"]
 
     stats["total"] = stats["fluro"] + stats["duty"] + stats["payment"]
     return stats

@@ -56,7 +56,9 @@ def calculate_activity_rating(sector_id=None):
 
     # Количество актов по студентам
     acts_by_student = dict(
-        ViolationAct.objects.values_list("student_id").annotate(cnt=Count("id"))
+        ViolationAct.objects.filter(is_deleted=False)
+        .values_list("student_id")
+        .annotate(cnt=Count("id"))
     )
 
     def _build_row(s):
@@ -153,7 +155,7 @@ def calculate_activity_rating(sector_id=None):
         "total_event_visits": total_event_visits,
         "avg_events_per_student": avg_events_per_student,
         "total_completed_duties": duties_qs.count(),
-        "total_acts": total_acts,
+        "total_acts": ViolationAct.objects.filter(is_deleted=False).count(),
         "avg_score": avg_score,
         "sector_comparison": sector_comparison,
     }

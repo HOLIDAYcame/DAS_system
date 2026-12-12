@@ -7,7 +7,17 @@
         <div class="alert alert-info py-2 small">{{ message }}</div>
     {% endfor %}
 {% endif %}
-
+{% if can_delete %}
+    <form method="post" class="d-inline m-0">
+        {% csrf_token %}
+        <input type="hidden" name="act_id" value="{{ act.id }}">
+        {% if show_deleted %}
+            <button type="submit" name="action" value="restore" class="btn btn-outline-success btn-sm py-0">Восстановить</button>
+        {% else %}
+            <button type="submit" name="action" value="delete" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Перенести акт в корзину?')">В корзину</button>
+        {% endif %}
+    </form>
+    {% endif %}
 <div class="row g-4">
     <div class="col-md-4">
         <div class="card shadow-sm">
@@ -80,14 +90,15 @@
                                         <i class="bi bi-printer"></i>
                                     </a>
                                     {% if can_delete %}
-                                    <form method="post" class="d-inline m-0">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="delete">
-                                        <input type="hidden" name="act_id" value="{{ act.id }}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить этот акт? Баллы в аттестации пересчитаются автоматически.')" title="Удалить акт">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
+                                        <form method="post" class="d-inline m-0">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="act_id" value="{{ act.id }}">
+                                            {% if show_deleted %}
+                                                <button type="submit" name="action" value="restore" class="btn btn-outline-success btn-sm py-0">Восстановить</button>
+                                            {% else %}
+                                                <button type="submit" name="action" value="delete" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Перенести акт в корзину?')">В корзину</button>
+                                            {% endif %}
+                                        </form>
                                     {% endif %}
                                 </td>
                             </tr>
