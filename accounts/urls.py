@@ -54,4 +54,5 @@ urlpatterns = [
     path("guests/<int:visit_id>/pass/<str:token>/", views.guest_qr_pass, name="guest_qr_pass"),
     path("profile-changes/", views.profile_changes_moderation, name="profile_changes_moderation"),
     path("profile-changes/<int:req_id>/file/", views.pending_change_file_view, name="pending_change_file_view"),
+    path("watchman/", views.watchman_dashboard, name="watchman_dashboard"),
 ]

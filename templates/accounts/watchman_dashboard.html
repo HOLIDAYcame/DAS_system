@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Пост вахты — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-shield-shaded text-primary me-2"></i>Пост вахты ({{ today|date:"d.m.Y" }})</h4>
+        <small class="text-body-secondary">Проверка пропусков, одобренные гости на сегодня, пожарная сигнализация и график смен</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'messages_hub' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-chat-dots me-1"></i>Сообщения
+        </a>
+        <a href="{% url 'guest_log' %}" class="btn btn-outline-secondary btn-sm">Весь журнал гостей</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<!-- Верхний ряд: Проверка пропуска + Пожарная сигнализация -->
+<div class="row g-4 mb-4">
+    <!-- 1. Проверка пропуска студента (по фамилии, комнате или QR) -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header py-2 fw-bold small">
+                <i class="bi bi-qr-code-scan text-success me-1"></i>Проверка пропуска студента
+            </div>
+            <div class="card-body">
+                <form method="get" class="d-flex gap-2 mb-3">
+                    <input type="search" name="q_pass" value="{{ q_pass }}" class="form-control form-control-sm" placeholder="Фамилия, комната (напр. 403) или институт...">
+                    <button type="submit" class="btn btn-primary btn-sm">Проверить</button>
+                    {% if q_pass %}
+                        <a href="{% url 'watchman_dashboard' %}" class="btn btn-outline-secondary btn-sm">×</a>
+                    {% endif %}
+                </form>
+
+                {% if q_pass %}
+                    {% for s in found_students %}
+                    <div class="p-2 mb-2 rounded-3 border d-flex align-items-center justify-content-between gap-2 {% if s.is_pass_valid %}border-success bg-success-subtle{% else %}border-danger bg-danger-subtle{% endif %}">
+                        <div class="d-flex align-items-center gap-2">
+                            {% if s.photo %}
+                                <img src="{% url 'student_document_view' s.id 'photo' %}" class="rounded border" style="width: 48px; height: 64px; object-fit: cover;">
+                            {% else %}
+                                <div class="rounded border bg-body d-flex align-items-center justify-content-center" style="width: 48px; height: 64px;">
+                                    <i class="bi bi-person fs-4 text-body-secondary"></i>
+                                </div>
+                            {% endif %}
+                            <div class="small">
+                                <div class="fw-bold">{{ s.user.full_name }}</div>
+                                <div>Комн. <strong>{{ s.room.number|default:"—" }}</strong> · {{ s.institute|default:"—" }}</div>
+                                <span class="badge {% if s.is_pass_valid %}bg-success{% else %}bg-danger{% endif %}">
+                                    {% if s.is_pass_valid %}Действует до {{ s.effective_pass_valid_until|date:"d.m.Y" }}{% elif s.is_evicted %}ВЫСЕЛЕН{% else %}ПРОСРОЧЕН{% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <a href="{% url 'student_qr_pass' s.id %}" class="btn btn-outline-dark btn-sm">Открыть</a>
+                    </div>
+                    {% empty %}
+                        <div class="text-center text-body-secondary small py-2">По запросу «{{ q_pass }}» жильцов не найдено.</div>
+                    {% endfor %}
+                {% else %}
+                    <div class="small text-body-secondary">
+                        Наведите камеру телефона на QR-пропуск студента или гостя — карточка проверки откроется автоматически. Если у студента разрядился телефон, просто введите его фамилию или номер комнаты выше.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Гости на сегодня -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100 border-primary">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small"><i class="bi bi-person-vcard text-primary me-1"></i>Одобренные гости на сегодня</span>
+                <span class="badge bg-primary">{{ today_guests|length }}</span>
+            </div>
+            <div class="card-body p-2">
+                <input type="search" class="form-control form-control-sm mb-2" placeholder="Быстрый поиск по фамилии гостя или комнате..." oninput="filterWatchTable('guestsTodayList', this.value)">
+                <div id="guestsTodayList" class="list-group list-group-flush small">
+                    {% for g in today_guests %}
+                    <div class="list-group-item px-2 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 watch-row">
+                        <div>
+                            <strong>{{ g.guest_name }}</strong>
+                            <div class="text-body-secondary">
+                                к {{ g.host.user.full_name }} (комн. <strong>{{ g.host.room.number|default:"—" }}</strong>) · {{ g.time_from|time:"H:i"|default:"—" }}–{{ g.time_to|time:"H:i"|default:"—" }}
+                            </div>
+                            {% if g.guest_doc %}<div class="text-body-secondary" style="font-size: 0.72rem;">Док: {{ g.guest_doc }}</div>{% endif %}
+                        </div>
+                        <form method="post" class="m-0 d-flex align-items-center gap-1">
+                            {% csrf_token %}
+                            <input type="hidden" name="visit_id" value="{{ g.id }}">
+                            {% if not g.arrived_at %}
+                                <button type="submit" name="action" value="mark_arrived" class="btn btn-success btn-sm py-0">Пришёл</button>
+                            {% elif not g.left_at %}
+                                <span class="badge bg-success me-1">С {{ g.arrived_at|time:"H:i" }}</span>
+                                <button type="submit" name="action" value="mark_left" class="btn btn-outline-secondary btn-sm py-0">Ушёл</button>
+                            {% else %}
+                                <span class="badge bg-secondary">Ушёл в {{ g.left_at|time:"H:i" }}</span>
+                            {% endif %}
+                        </form>
+                    </div>
+                    {% empty %}
+                    <div class="text-center text-body-secondary py-3">На сегодня одобренных гостей нет.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Справочник пожарной сигнализации (АПС «Аврора») -->
+<div class="card shadow-sm border-danger mb-4">
+    <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold small text-danger"><i class="bi bi-fire me-1"></i>Пожарная сигнализация — справочник датчиков (АПС)</span>
+        <input type="search" class="form-control form-control-sm" style="max-width: 300px;" placeholder="Мгновенный поиск: Аврора 12, 103, кухня..." oninput="filterWatchTable('alarmTableBody', this.value)">
+    </div>
+    <div class="card-body p-0">
+        {% if can_edit %}
+        <form method="post" class="row g-2 p-3 border-bottom bg-body-tertiary align-items-end m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_alarm_zone">
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Датчик / шлейф *</label>
+                <input type="text" name="zone_code" class="form-control form-control-sm" placeholder="Аврора 12" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Место расположения *</label>
+                <input type="text" name="location" class="form-control form-control-sm" placeholder="Комната 103 / Кухня ПК" required>
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small mb-0">Этаж</label>
+                <input type="number" name="floor" value="1" min="0" max="9" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Тип</label>
+                <input type="text" name="sensor_type" value="Дымовой" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Примечание</label>
+                <input type="text" name="notes" class="form-control form-control-sm" placeholder="Необязательно">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-danger btn-sm w-100">Добавить</button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 180px;">Название / Шлейф</th>
+                        <th>Место расположения</th>
+                        <th style="width: 80px;">Этаж</th>
+                        <th style="width: 140px;">Тип датчика</th>
+                        <th>Примечание</th>
+                        {% if can_edit %}<th style="width: 50px;"></th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody id="alarmTableBody">
+                    {% for z in alarm_zones %}
+                    <tr class="watch-row">
+                        <td class="fw-bold text-danger">{{ z.zone_code }}</td>
+                        <td class="fw-semibold">{{ z.location }}</td>
+                        <td>{{ z.floor }} эт.</td>
+                        <td>{{ z.sensor_type }}</td>
+                        <td class="text-body-secondary">{{ z.notes|default:"—" }}</td>
+                        {% if can_edit %}
+                        <td class="text-end">
+                            <form method="post" class="m-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_alarm_zone">
+                                <input type="hidden" name="zone_id" value="{{ z.id }}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Удалить датчик?')">×</button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-body-secondary py-3">Справочник датчиков АПС пока пуст. Администрация может добавить их формой выше.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 4. График смен вахтёров -->
+<div class="card shadow-sm">
+    <div class="card-header py-2 fw-bold small">
+        <i class="bi bi-calendar-week text-primary me-1"></i>График смен вахтёров
+    </div>
+    <div class="card-body p-0">
+        {% if can_edit %}
+        <form method="post" class="row g-2 p-3 border-bottom bg-body-tertiary align-items-end m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_shift">
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Дата *</label>
+                <input type="date" name="shift_date" value="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">ФИО вахтёра *</label>
+                <input type="text" name="watchman_name" class="form-control form-control-sm" placeholder="Иванова Мария Петровна" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Смена</label>
+                <select name="shift_type" class="form-select form-select-sm">
+                    {% for code, label in shift_types %}
+                        <option value="{{ code }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">Телефон / заметка</label>
+                <input type="text" name="notes" class="form-control form-control-sm" placeholder="Необязательно">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Добавить</button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 130px;">Дата</th>
+                        <th>Вахтёр</th>
+                        <th>Смена</th>
+                        <th>Примечание</th>
+                        {% if can_edit %}<th style="width: 50px;"></th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sh in upcoming_shifts %}
+                    <tr class="{% if sh.date == today %}table-primary fw-semibold{% endif %}">
+                        <td>{{ sh.date|date:"d.m.Y (D)" }}</td>
+                        <td>{{ sh.watchman_name }}</td>
+                        <td>{{ sh.get_shift_type_display }}</td>
+                        <td class="text-body-secondary">{{ sh.notes|default:"—" }}</td>
+                        {% if can_edit %}
+                        <td class="text-end">
+                            <form method="post" class="m-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_shift">
+                                <input type="hidden" name="shift_id" value="{{ sh.id }}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Удалить смену?')">×</button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-body-secondary py-3">Предстоящих смен в графике пока нет.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function filterWatchTable(containerId, query) {
+        const q = (query || "").trim().toLowerCase();
+        const rows = document.querySelectorAll(`#${containerId} .watch-row`);
+        rows.forEach(row => {
+            row.style.display = (!q || row.textContent.toLowerCase().includes(q)) ? "" : "none";
+        });
+    }
+</script>
+{% endblock %}

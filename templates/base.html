@@ -184,51 +184,44 @@
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto align-items-lg-center">
-                <li class="nav-item">
-                    <a class="nav-link" href="{% url 'dashboard' %}">Главная</a>
-                </li>
-                {% if user.student_profile %}
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold text-success" href="{% url 'my_digital_pass' %}"><i class="bi bi-qr-code me-1"></i>Мой пропуск</a>
-                    </li>
-                {% endif %}
-                
                 {% if user.role == 'watchman' %}
                     <li class="nav-item">
-                        <a class="nav-link fw-semibold" href="{% url 'guest_log' %}"><i class="bi bi-person-vcard me-1"></i>Вахта и гости</a>
+                        <a class="nav-link fw-semibold" href="{% url 'watchman_dashboard' %}"><i class="bi bi-person-vcard me-1"></i>Вахта и гости</a>
                     </li>
                     {% else %}
-
-                    
-                    <!-- Быт -->
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Быт</a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{% url 'repair_list' %}"><i class="bi bi-wrench me-2"></i>Ремонт</a></li>
-                            {% if dorm_settings.laundry_url %}
-                            <li><a class="dropdown-item" href="{% url 'laundry_view' %}"><i class="bi bi-droplet-half me-2"></i>Прачечная</a></li>
-                            {% endif %}
-                            <li><a class="dropdown-item" href="{% url 'schedule_list' %}"><i class="bi bi-calendar3 me-2"></i>Графики дежурств</a></li>
-                            <li><a class="dropdown-item" href="{% url 'sanitary_log' %}"><i class="bi bi-clipboard-check me-2"></i>Сан. обходы</a></li>
-                            <li><a class="dropdown-item" href="{% url 'transfer_list' %}"><i class="bi bi-arrow-left-right me-2"></i>Переселение</a></li>
-                            <li><a class="dropdown-item" href="{% url 'guest_log' %}"><i class="bi bi-person-vcard me-2"></i>Журнал гостей</a></li>
-                        </ul>
-                    </li>
-                    
-
-                    <!-- Жизнь ДАС -->
-                    
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Жизнь ДАС</a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{% url 'media_list' %}"><i class="bi bi-newspaper me-2"></i>Медиа и новости</a></li>
-                            <li><a class="dropdown-item" href="{% url 'events_list' %}"><i class="bi bi-calendar-event me-2"></i>Мероприятия</a></li>
-                            <li><a class="dropdown-item" href="{% url 'initiatives_hub' %}"><i class="bi bi-lightbulb me-2"></i>Предложка ДАС</a></li>
-                            <li><a class="dropdown-item" href="{% url 'board_list' %}"><i class="bi bi-bag-heart me-2"></i>Бюро находок / Барахолка</a></li>
-                            <li><a class="dropdown-item" href="{% url 'info_page' %}"><i class="bi bi-info-circle me-2"></i>Инфо / FAQ</a></li>
-                        </ul>
-                    </li>
-                    
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'dashboard' %}">Главная</a>
+                        </li>
+                        {% if user.student_profile %}
+                            <li class="nav-item">
+                                <a class="nav-link fw-semibold text-success" href="{% url 'my_digital_pass' %}"><i class="bi bi-qr-code me-1"></i>Мой пропуск</a>
+                            </li>
+                        {% endif %}
+                        <!-- Быт -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Быт</a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'repair_list' %}"><i class="bi bi-wrench me-2"></i>Ремонт</a></li>
+                                {% if dorm_settings.laundry_url %}
+                                <li><a class="dropdown-item" href="{% url 'laundry_view' %}"><i class="bi bi-droplet-half me-2"></i>Прачечная</a></li>
+                                {% endif %}
+                                <li><a class="dropdown-item" href="{% url 'schedule_list' %}"><i class="bi bi-calendar3 me-2"></i>Графики дежурств</a></li>
+                                <li><a class="dropdown-item" href="{% url 'sanitary_log' %}"><i class="bi bi-clipboard-check me-2"></i>Сан. обходы</a></li>
+                                <li><a class="dropdown-item" href="{% url 'transfer_list' %}"><i class="bi bi-arrow-left-right me-2"></i>Переселение</a></li>
+                                <li><a class="dropdown-item" href="{% url 'guest_log' %}"><i class="bi bi-person-vcard me-2"></i>Журнал гостей</a></li>
+                            </ul>
+                        </li>
+                        <!-- Жизнь ДАС -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Жизнь ДАС</a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'media_list' %}"><i class="bi bi-newspaper me-2"></i>Медиа и новости</a></li>
+                                <li><a class="dropdown-item" href="{% url 'events_list' %}"><i class="bi bi-calendar-event me-2"></i>Мероприятия</a></li>
+                                <li><a class="dropdown-item" href="{% url 'initiatives_hub' %}"><i class="bi bi-lightbulb me-2"></i>Предложка ДАС</a></li>
+                                <li><a class="dropdown-item" href="{% url 'board_list' %}"><i class="bi bi-bag-heart me-2"></i>Бюро находок / Барахолка</a></li>
+                                <li><a class="dropdown-item" href="{% url 'info_page' %}"><i class="bi bi-info-circle me-2"></i>Инфо / FAQ</a></li>
+                            </ul>
+                        </li>
                 {% endif %}
 
                 <!-- Сообщения всегда на виду со счётчиком -->
@@ -305,6 +298,7 @@
                         {% endif %}
                         <li><a class="dropdown-item" href="{% url 'rooms_chessboard' %}"><i class="bi bi-grid-3x3-gap me-2"></i>Шахматка расселения</a></li>
                         <li><a class="dropdown-item" href="{% url 'linen_list' %}"><i class="bi bi-layers me-2"></i>Журнал белья</a></li>
+                        <li><a class="dropdown-item" href="{% url 'watchman_dashboard' %}"><i class="bi bi-shield-shaded me-2"></i>Пост вахты и АПС</a></li>
                         <li><a class="dropdown-item" href="{% url 'profile_changes_moderation' %}"><i class="bi bi-person-check me-2"></i>Модерация фото и доков</a></li>
                         {% if user.role == 'commandant' or user.role == 'chairman' or user.is_superuser %}
                             <li><a class="dropdown-item" href="{% url 'audit_log' %}"><i class="bi bi-shield-check me-2"></i>Журнал аудита и бэкап</a></li>

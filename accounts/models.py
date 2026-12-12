@@ -556,3 +556,50 @@ class ProfileChangeRequest(models.Model):
 
     def __str__(self):
         return f"{self.student.user.full_name} — {self.get_field_name_display()} ({self.get_status_display()})"
+
+    
+class FireAlarmZone(models.Model):
+    """Справочник датчиков / шлейфов пожарной сигнализации (для вахты)."""
+    zone_code = models.CharField("Название / номер датчика (напр. Аврора 12)", max_length=80, unique=True)
+    location = models.CharField("Место расположения (напр. Комната 103 / Кухня ПК)", max_length=200)
+    floor = models.PositiveSmallIntegerField("Этаж", default=1)
+    sensor_type = models.CharField("Тип датчика", max_length=80, blank=True, default="Дымовой")
+    notes = models.CharField("Примечание (ключ, щиток и т.д.)", max_length=200, blank=True)
+
+    class Meta:
+        verbose_name = "Датчик пожарной сигнализации"
+        verbose_name_plural = "Справочник пожарной сигнализации (АПС)"
+        ordering = ["floor", "zone_code"]
+
+    def __str__(self):
+        return f"{self.zone_code} — {self.location}"
+
+
+class WatchmanShift(models.Model):
+    """График смен вахтёров."""
+    class ShiftType(models.TextChoices):
+        FULL_DAY = "24h", "Сутки (08:00–08:00)"
+        DAY = "day", "Дневная (08:00–20:00)"
+        NIGHT = "night", "Ночная (20:00–08:00)"
+
+    date = models.DateField("Дата смены")
+    watchman = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        limit_choices_to={"role": User.Role.WATCHMAN},
+        related_name="watchman_shifts",
+        verbose_name="Аккаунт вахтёра (необязательно)",
+    )
+    watchman_name = models.CharField("ФИО вахтёра", max_length=150)
+    shift_type = models.CharField("Смена", max_length=10, choices=ShiftType.choices, default=ShiftType.FULL_DAY)
+    notes = models.CharField("Примечание / телефон", max_length=150, blank=True)
+
+    class Meta:
+        verbose_name = "Смена вахтёра"
+        verbose_name_plural = "График смен вахтёров"
+        ordering = ["date", "shift_type"]
+
+    def __str__(self):
+        return f"{self.date:%d.%m.%Y} — {self.watchman_name} ({self.get_shift_type_display()})"

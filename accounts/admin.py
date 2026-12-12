@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Room, Sector, StudentProfile, User, ViolationAct, DormSettings, AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest
+from .models import Room, Sector, StudentProfile, User, ViolationAct, DormSettings, AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest, FireAlarmZone, WatchmanShift
 from django import forms
 
 @admin.register(ProfileChangeRequest)
@@ -104,3 +104,16 @@ class DormSettingsAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         # Не даем создать больше одной записи настроек
         return not DormSettings.objects.exists()
+
+@admin.register(FireAlarmZone)
+class FireAlarmZoneAdmin(admin.ModelAdmin):
+    list_display = ("zone_code", "location", "floor", "sensor_type")
+    list_filter = ("floor", "sensor_type")
+    search_fields = ("zone_code", "location", "notes")
+
+
+@admin.register(WatchmanShift)
+class WatchmanShiftAdmin(admin.ModelAdmin):
+    list_display = ("date", "watchman_name", "shift_type", "notes")
+    list_filter = ("shift_type", "date")
+    search_fields = ("watchman_name",)

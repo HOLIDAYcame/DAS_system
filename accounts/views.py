@@ -13,10 +13,9 @@ from django.http import HttpResponse, HttpResponseForbidden, FileResponse, Http4
 from django.shortcuts import get_object_or_404, redirect, render
 from django.db.models import Q
 from datetime import date, datetime, timedelta
-from .models import DormSettings, Room, StudentProfile, User, ViolationAct
+from .models import DormSettings, Room, StudentProfile, User, ViolationAct, AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest, FireAlarmZone, WatchmanShift
 from community.models import EventAttendance, MerchReward
 from django.core.paginator import Paginator
-from .models import AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest
 from .utils import log_audit
 
 def _can_view_students_db(user):
@@ -25,6 +24,8 @@ def _can_view_students_db(user):
 
 @login_required
 def dashboard(request):
+    if request.user.role == User.Role.WATCHMAN and not request.user.is_superuser:
+        return redirect("watchman_dashboard")
     from community.models import Event, NewsPost, Notification
     from maintenance.models import RepairRequest
     from schedules.models import DutyEntry
@@ -2108,4 +2109,110 @@ def profile_changes_moderation(request):
         request,
         "accounts/profile_changes.html",
         {"pending": pending, "history": history},
+    )
+
+@login_required
+def watchman_dashboard(request):
+    """Рабочее место вахтёра: проверка пропусков, гости на сегодня, АПС («Аврора») и график смен."""
+    allowed_roles = {"watchman", "commandant", "chairman", "manager"}
+    if request.user.role not in allowed_roles and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ только для вахты и администрации.")
+
+    can_edit_watchman_data = request.user.role in {"commandant", "chairman", "manager"} or request.user.is_superuser
+    today = date.today()
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action in {"mark_arrived", "mark_left"}:
+            visit = get_object_or_404(GuestVisit, id=request.POST.get("visit_id"), status=GuestVisit.Status.APPROVED)
+            if action == "mark_arrived" and not visit.arrived_at:
+                visit.arrived_at = timezone.now()
+                visit.save(update_fields=["arrived_at"])
+                messages.success(request, f"Приход гостя «{visit.guest_name}» отмечен.")
+            elif action == "mark_left" and visit.arrived_at and not visit.left_at:
+                visit.left_at = timezone.now()
+                visit.save(update_fields=["left_at"])
+                messages.info(request, f"Уход гостя «{visit.guest_name}» отмечен.")
+            return redirect("watchman_dashboard")
+
+        elif action == "add_alarm_zone" and can_edit_watchman_data:
+            code = request.POST.get("zone_code", "").strip()
+            loc = request.POST.get("location", "").strip()
+            if code and loc:
+                FireAlarmZone.objects.update_or_create(
+                    zone_code=code,
+                    defaults={
+                        "location": loc,
+                        "floor": int(request.POST.get("floor") or 1),
+                        "sensor_type": request.POST.get("sensor_type", "").strip() or "Дымовой",
+                        "notes": request.POST.get("notes", "").strip(),
+                    },
+                )
+                messages.success(request, f"Датчик «{code}» сохранён.")
+            return redirect("watchman_dashboard")
+
+        elif action == "delete_alarm_zone" and can_edit_watchman_data:
+            FireAlarmZone.objects.filter(id=request.POST.get("zone_id")).delete()
+            messages.info(request, "Запись датчика удалена.")
+            return redirect("watchman_dashboard")
+
+        elif action == "add_shift" and can_edit_watchman_data:
+            from django.utils.dateparse import parse_date
+            s_date = parse_date(request.POST.get("shift_date") or "")
+            w_id = request.POST.get("watchman_id") or None
+            w_user = User.objects.filter(id=w_id).first() if w_id else None
+            w_name = request.POST.get("watchman_name", "").strip() or (w_user.full_name if w_user else "")
+            if s_date and w_name:
+                WatchmanShift.objects.create(
+                    date=s_date,
+                    watchman=w_user,
+                    watchman_name=w_name,
+                    shift_type=request.POST.get("shift_type", WatchmanShift.ShiftType.FULL_DAY),
+                    notes=request.POST.get("notes", "").strip(),
+                )
+                messages.success(request, f"Смена на {s_date:%d.%m.%Y} ({w_name}) добавлена.")
+            return redirect("watchman_dashboard")
+
+        elif action == "delete_shift" and can_edit_watchman_data:
+            WatchmanShift.objects.filter(id=request.POST.get("shift_id")).delete()
+            messages.info(request, "Смена удалена из графика.")
+            return redirect("watchman_dashboard")
+
+    # Быстрый поиск студента по фамилии или комнате (для проверки пропуска без QR)
+    q_pass = request.GET.get("q_pass", "").strip()
+    found_students = []
+    if q_pass:
+        q_low = q_pass.lower()
+        qs = StudentProfile.objects.select_related("user", "room").filter(
+            approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
+        found_students = [
+            s for s in qs
+            if q_low in f"{s.user.full_name} {s.room.number if s.room else ''} {s.institute}".lower()
+        ][:10]
+
+    today_guests = (
+        GuestVisit.objects.select_related("host__user", "host__room")
+        .filter(visit_date=today, status=GuestVisit.Status.APPROVED)
+        .order_by("left_at", "time_from", "guest_name")
+    )
+    alarm_zones = FireAlarmZone.objects.all()
+    upcoming_shifts = WatchmanShift.objects.filter(date__gte=today).order_by("date", "shift_type")[:30]
+    watchmen_users = User.objects.filter(role=User.Role.WATCHMAN, is_active=True).order_by("last_name")
+
+    return render(
+        request,
+        "accounts/watchman_dashboard.html",
+        {
+            "today": today,
+            "q_pass": q_pass,
+            "found_students": found_students,
+            "today_guests": today_guests,
+            "alarm_zones": alarm_zones,
+            "upcoming_shifts": upcoming_shifts,
+            "watchmen_users": watchmen_users,
+            "shift_types": WatchmanShift.ShiftType.choices,
+            "can_edit": can_edit_watchman_data,
+        },
     )
