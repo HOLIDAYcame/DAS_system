@@ -8,7 +8,7 @@
     <div>
         <h4 class="fw-bold mb-0">Добро пожаловать, {{ user.first_name|default:user.username }}!</h4>
         <small class="text-body-secondary">
-            {{ user.get_role_display }}
+            {% if user.is_superuser %}Администратор{% else %}{{ user.get_role_display }}{% endif %}
             {% if profile and profile.room %} · Комната {{ profile.room.number }}{% endif %}
         </small>
     </div>

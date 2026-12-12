@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Гостевой пропуск — {{ visit.guest_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-info py-2 small">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="card shadow border-0 overflow-hidden">
+            <div class="p-3 text-white text-center {% if is_valid_today %}bg-success{% elif visit.status == 'pending' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                <div class="small text-uppercase opacity-75 fw-semibold">Временный гостевой пропуск</div>
+                <div class="fs-5 fw-bold mt-1">
+                    {% if is_valid_today %}
+                        <i class="bi bi-check-circle-fill me-1"></i>ПРОПУСК АКТИВЕН СЕГОДНЯ
+                    {% elif visit.left_at %}
+                        ВИЗИТ ЗАВЕРШЁН (УШЁЛ В {{ visit.left_at|time:"H:i" }})
+                    {% elif visit.status == 'approved' %}
+                        НА ДАТУ {{ visit.visit_date|date:"d.m.Y" }}
+                    {% else %}
+                        {{ visit.get_status_display|upper }}
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-1">{{ visit.guest_name }}</h5>
+                <div class="small text-body-secondary mb-3">Документ: <strong>{{ visit.guest_doc|default:"не указан" }}</strong></div>
+
+                <div class="p-3 rounded-3 bg-body-tertiary border small mb-3">
+                    <div><strong>Дата:</strong> {{ visit.visit_date|date:"d.m.Y" }}</div>
+                    <div><strong>Разрешённое время:</strong> {{ visit.time_from|time:"H:i"|default:"—" }} – {{ visit.time_to|time:"H:i"|default:"—" }}</div>
+                    <div><strong>К кому:</strong> {{ visit.host.user.full_name }} (комн. <strong>{{ visit.host.room.number|default:"—" }}</strong>)</div>
+                    {% if visit.purpose %}<div><strong>Цель:</strong> {{ visit.purpose }}</div>{% endif %}
+                    {% if visit.arrived_at %}<div class="text-success mt-1"><strong>Пришёл в:</strong> {{ visit.arrived_at|time:"H:i" }}</div>{% endif %}
+                </div>
+
+                {% if is_watchman_or_staff and visit.status == 'approved' %}
+                <form method="post" class="d-grid gap-2 mb-3">
+                    {% csrf_token %}
+                    {% if not visit.arrived_at %}
+                        <button type="submit" name="action" value="mark_arrived" class="btn btn-success btn-lg">
+                            <i class="bi bi-box-arrow-in-right me-1"></i>Отметить приход гостя
+                        </button>
+                    {% elif not visit.left_at %}
+                        <button type="submit" name="action" value="mark_left" class="btn btn-secondary btn-lg">
+                            <i class="bi bi-box-arrow-right me-1"></i>Отметить уход гостя
+                        </button>
+                    {% endif %}
+                </form>
+                {% endif %}
+
+                <div class="text-center">
+                    <div class="d-inline-block p-2 bg-white rounded-3 border shadow-sm">
+                        <div id="guestQrBox"></div>
+                    </div>
+                    <div class="small text-body-secondary mt-2">Покажите QR-код на вахте вместе с документом</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    new QRCode(document.getElementById("guestQrBox"), {
+        text: "{{ pass_url|escapejs }}",
+        width: 150,
+        height: 150,
+        correctLevel: QRCode.CorrectLevel.M
+    });
+</script>
+{% endblock %}

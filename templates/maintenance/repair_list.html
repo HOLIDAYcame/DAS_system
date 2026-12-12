@@ -78,18 +78,24 @@
                                 </td>
                                 <td>
                                     {% if can_manage %}
-                                    <form method="post" class="d-flex gap-1">
+                                    <form method="post" class="d-flex gap-1 m-0">
                                         {% csrf_token %}
                                         <input type="hidden" name="action" value="update_status">
                                         <input type="hidden" name="request_id" value="{{ item.id }}">
-                                        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                                        <select
+                                            name="status"
+                                            onchange="this.form.submit()"
+                                            class="form-select form-select-sm fw-semibold {% if item.status == 'new' %}border-primary text-primary bg-primary-subtle{% elif item.status == 'in_progress' %}border-warning text-warning-emphasis bg-warning-subtle{% elif item.status == 'done' %}border-success text-success bg-success-subtle{% elif item.status == 'rejected' %}border-danger text-danger bg-danger-subtle{% endif %}"
+                                        >
                                             {% for code, label in statuses %}
-                                                <option value="{{ code }}" {% if item.status == code %}selected{% endif %}>{{ label }}</option>
+                                                <option value="{{ code }}" class="bg-body text-body" {% if item.status == code %}selected{% endif %}>{{ label }}</option>
                                             {% endfor %}
                                         </select>
                                     </form>
                                     {% else %}
-                                        <span class="badge bg-info text-dark">{{ item.get_status_display }}</span>
+                                        <span class="badge {% if item.status == 'new' %}bg-primary{% elif item.status == 'in_progress' %}bg-warning text-dark{% elif item.status == 'done' %}bg-success{% elif item.status == 'rejected' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                            {{ item.get_status_display }}
+                                        </span>
                                     {% endif %}
                                 </td>
                             </tr>

@@ -468,7 +468,7 @@ def budget_detail(request, budget_id):
     )
 
 def _can_broadcast(user):
-    return user.role != "student" or user.is_superuser
+    return user.role not in {"student", "watchman"} or user.is_superuser
 
 
 @login_required

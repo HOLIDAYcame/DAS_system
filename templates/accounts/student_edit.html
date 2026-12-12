@@ -100,6 +100,14 @@
                         <input type="text" name="contract_number" value="{{ profile.contract_number }}" class="form-control form-control-sm">
                     </div>
                     <div class="col-md-4">
+                        <label class="form-label small mb-0">Пропуск действует до</label>
+                        <input type="date" id="passValidInput" name="pass_valid_until" value="{{ profile.pass_valid_until|date:'Y-m-d' }}" class="form-control form-control-sm">
+                        <div class="d-flex gap-1 mt-1">
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0" style="font-size: 0.7rem;" onclick="document.getElementById('passValidInput').value='2027-06-30'">До 30.06 (уч. год)</button>
+                            <button type="button" class="btn btn-outline-success btn-sm py-0" style="font-size: 0.7rem;" onclick="document.getElementById('passValidInput').value='2027-08-31'">Лето (31.08)</button>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label small mb-0">Паспорт</label>
                         <input type="text" name="passport_number" value="{{ profile.passport_number }}" class="form-control form-control-sm">
                     </div>

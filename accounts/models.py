@@ -1,6 +1,4 @@
-from django.db import models
-
-# Create your models here.
+from datetime import date
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.conf import settings
@@ -31,6 +29,7 @@ class User(AbstractUser):
         PROFORG = "proforg", "Профорг"
         SECRETARY = "secretary", "Секретарь"
         MANAGER = "manager", "Завхоз"
+        WATCHMAN = "watchman", "Вахтёр"
 
     patronymic = models.CharField("Отчество", max_length=150, blank=True)
     role = models.CharField(
@@ -45,6 +44,7 @@ class User(AbstractUser):
     )
     vk_id = models.BigIntegerField("VK ID", null=True, blank=True, unique=True)
     vk_link_code = models.CharField("Код привязки VK", max_length=16, blank=True)
+    
 
     class Meta:
         verbose_name = "Пользователь"
@@ -71,8 +71,8 @@ class User(AbstractUser):
 
     @property
     def can_view_activity_score(self):
-        """Закрытый рейтинг активности видят все, кроме обычных студентов."""
-        return self.role != self.Role.STUDENT
+        """Закрытый рейтинг активности видят все, кроме обычных студентов и вахтёров."""
+        return self.role not in {self.Role.STUDENT, self.Role.WATCHMAN}
     
     @property
     def can_manage_schedules(self):
@@ -160,6 +160,7 @@ class StudentProfile(models.Model):
     doc_fluorography = models.FileField("Флюорография", upload_to="student_docs/fluro/", blank=True, null=True)
     doc_snils = models.FileField("СНИЛС", upload_to="student_docs/snils/", blank=True, null=True)
     doc_dermatologist = models.FileField("Справка от дерматолога", upload_to="student_docs/derma/", blank=True, null=True)
+    pass_valid_until = models.DateField("Пропуск действует до", null=True, blank=True)
     
     approval_status = models.CharField(
         "Статус проверки",
@@ -258,6 +259,23 @@ class StudentProfile(models.Model):
         ):
             compress_uploaded_image(getattr(self, doc_attr, None), max_side=1200, quality=84)
         super().save(*args, **kwargs)
+
+    @property
+    def effective_pass_valid_until(self):
+        """Если дата не задана вручную — по умолчанию пропуск действует до 30 июня текущего учебного года."""
+        if self.pass_valid_until:
+            return self.pass_valid_until
+        today = date.today()
+        end_year = today.year + 1 if today.month >= 9 else today.year
+        return date(end_year, 6, 30)
+
+    @property
+    def is_pass_valid(self):
+        return (
+            not self.is_evicted
+            and self.approval_status == self.ApprovalStatus.APPROVED
+            and self.effective_pass_valid_until >= date.today()
+        )
 
 
 class ViolationAct(models.Model):
@@ -468,6 +486,13 @@ class GuestVisit(models.Model):
     arrived_at = models.DateTimeField("Время прихода", null=True, blank=True)
     left_at = models.DateTimeField("Время ухода", null=True, blank=True)
     created_at = models.DateTimeField("Создана", auto_now_add=True)
+    pass_token = models.CharField("Токен QR-пропуска", max_length=32, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self.pass_token:
+            import secrets
+            self.pass_token = secrets.token_hex(8)
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = "Визит гостя"
@@ -476,3 +501,56 @@ class GuestVisit(models.Model):
 
     def __str__(self):
         return f"{self.guest_name} к {self.host.user.full_name} ({self.visit_date:%d.%m.%Y})"
+
+
+class ProfileChangeRequest(models.Model):
+    """Заявка студента на смену фото 3×4 или обновление важного документа (с модерацией)."""
+    class FieldChoice(models.TextChoices):
+        PHOTO = "photo", "Фото 3×4"
+        FLUOROGRAPHY = "doc_fluorography", "Флюорография"
+        MED_086 = "doc_med_086", "Справка 086/у"
+        PAYMENT = "doc_payment_receipt", "Чек об оплате"
+        DERMA = "doc_dermatologist", "Справка от дерматолога"
+        PASSPORT = "doc_passport", "Паспорт"
+        SNILS = "doc_snils", "СНИЛС"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "На проверке"
+        APPROVED = "approved", "Одобрено"
+        REJECTED = "rejected", "Отклонено"
+
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="change_requests",
+        verbose_name="Студент",
+    )
+    field_name = models.CharField("Что меняется", max_length=30, choices=FieldChoice.choices)
+    new_file = models.FileField("Новый файл", upload_to="student_docs/pending_changes/")
+    new_date = models.DateField("Новая дата справки (если применимо)", null=True, blank=True)
+    comment = models.CharField("Комментарий студента", max_length=255, blank=True)
+    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
+    decision_comment = models.CharField("Причина отклонения / комментарий", max_length=255, blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_profile_changes",
+        verbose_name="Кто проверил",
+    )
+    created_at = models.DateTimeField("Отправлено", auto_now_add=True)
+    reviewed_at = models.DateTimeField("Проверено", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Заявка на смену фото/документа"
+        verbose_name_plural = "Модерация фото и документов"
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        from .utils import compress_uploaded_image
+        compress_uploaded_image(self.new_file, max_side=1200, quality=84)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.student.user.full_name} — {self.get_field_name_display()} ({self.get_status_display()})"

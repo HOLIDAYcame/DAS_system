@@ -44,11 +44,18 @@
                     <input type="hidden" name="action" value="start_eviction">
                     <div class="col-md-5">
                         <label class="form-label small mb-0">Студент из основной базы</label>
-                        <select name="profile_id" class="form-select form-select-sm" required>
+                        <input
+                            type="search"
+                            id="evictStudentSearch"
+                            class="form-control form-control-sm mb-1"
+                            placeholder="Быстрый поиск: введите комнату, фамилию или группу..."
+                            oninput="filterEvictStudents(this.value)"
+                        >
+                        <select name="profile_id" id="evictStudentSelect" class="form-select form-select-sm" required>
                             <option value="">— Выберите студента —</option>
                             {% for s in active_students %}
                                 <option value="{{ s.id }}">
-                                    {{ s.user.full_name }} (комн. {{ s.room.number|default:"—" }}, гр. {{ s.group_number|default:"—" }})
+                                    Комн. {{ s.room.number|default:"—" }} · {{ s.user.full_name }} (гр. {{ s.group_number|default:"—" }})
                                 </option>
                             {% endfor %}
                         </select>
@@ -252,4 +259,31 @@
         </div>
     </div>
 </div>
+<script>
+    const _evictSelect = document.getElementById("evictStudentSelect");
+    const _evictOptions = _evictSelect
+        ? Array.from(_evictSelect.options).slice(1).map(o => ({ value: o.value, text: o.text }))
+        : [];
+
+    function filterEvictStudents(query) {
+        if (!_evictSelect) return;
+        const q = (query || "").trim().toLowerCase();
+        const prev = _evictSelect.value;
+        _evictSelect.innerHTML = '<option value="">— Выберите студента —</option>';
+        let matched = 0;
+        for (const item of _evictOptions) {
+            if (!q || item.text.toLowerCase().includes(q)) {
+                const opt = document.createElement("option");
+                opt.value = item.value;
+                opt.textContent = item.text;
+                if (item.value === prev) opt.selected = true;
+                _evictSelect.appendChild(opt);
+                matched++;
+            }
+        }
+        if (matched === 1) {
+            _evictSelect.selectedIndex = 1;
+        }
+    }
+</script>
 {% endblock %}

@@ -1,7 +1,12 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Room, Sector, StudentProfile, User, ViolationAct, DormSettings, AuditLog, GuestVisit, RoomTransferRequest
+from .models import Room, Sector, StudentProfile, User, ViolationAct, DormSettings, AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest
 from django import forms
+
+@admin.register(ProfileChangeRequest)
+class ProfileChangeRequestAdmin(admin.ModelAdmin):
+    list_display = ("student", "field_name", "status", "created_at", "reviewed_by")
+    list_filter = ("status", "field_name", "created_at")
 
 @admin.register(RoomTransferRequest)
 class RoomTransferRequestAdmin(admin.ModelAdmin):

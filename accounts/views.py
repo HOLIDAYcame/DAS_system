@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from .models import DormSettings, Room, StudentProfile, User, ViolationAct
 from community.models import EventAttendance, MerchReward
 from django.core.paginator import Paginator
-from .models import AuditLog, GuestVisit, RoomTransferRequest
+from .models import AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest
 from .utils import log_audit
 
 def _can_view_students_db(user):
@@ -290,7 +290,7 @@ def export_students_excel(request):
 
 @login_required
 def acts_list(request):
-    if request.user.role == "student" and not request.user.is_superuser:
+    if request.user.role in {"student", "watchman"} and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
     can_delete = request.user.role in {"commandant", "chairman"} or request.user.is_superuser
@@ -781,7 +781,7 @@ def pending_registrations(request):
 @login_required
 def eviction_hub(request):
     """Управление выселением (обходной лист) и база выселившихся студентов."""
-    if request.user.role == "student" and not request.user.is_superuser:
+    if request.user.role in {"student", "watchman"} and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
     if request.method == "POST":
@@ -963,6 +963,11 @@ def student_document_view(request, profile_id, doc_field):
     profile = get_object_or_404(StudentProfile.objects.select_related("user"), id=profile_id)
     is_owner = profile.user_id == request.user.id
     is_allowed_staff = request.user.role in {"commandant", "chairman", "secretary"} or request.user.is_superuser
+    is_pass_photo_viewer = doc_field == "photo" and (request.user.role != "student" or request.user.is_superuser)
+
+    if not (is_owner or is_allowed_staff or is_pass_photo_viewer):
+        return HttpResponseForbidden("Доступ к персональным документам ограничен (152-ФЗ).")
+    
 
     if not (is_owner or is_allowed_staff):
         return HttpResponseForbidden("Доступ к персональным документам ограничен (152-ФЗ).")
@@ -993,10 +998,42 @@ def user_profile(request):
             request.user.phone = request.POST.get("phone", "").strip()
             request.user.email = request.POST.get("email", "").strip()
             request.user.save(update_fields=["phone", "email"])
+
             if profile and request.FILES.get("photo"):
-                profile.photo = request.FILES["photo"]
-                profile.save()
-            messages.success(request, "Профиль и фото обновлены.")
+                if request.user.role == "student" and not request.user.is_superuser:
+                    ProfileChangeRequest.objects.create(
+                        student=profile,
+                        field_name=ProfileChangeRequest.FieldChoice.PHOTO,
+                        new_file=request.FILES["photo"],
+                        comment="Обновление фото 3×4 для пропуска",
+                    )
+                    _notify_moderators_profile_change(request.user, "Фото 3×4")
+                    messages.info(request, "Контакты сохранены. Новое фото 3×4 отправлено на проверку администрации.")
+                else:
+                    profile.photo = request.FILES["photo"]
+                    profile.save()
+                    messages.success(request, "Профиль и фото обновлены.")
+            else:
+                messages.success(request, "Контактные данные обновлены.")
+            return redirect("user_profile")
+
+        elif action == "request_doc_change" and profile:
+            field_name = request.POST.get("field_name", "")
+            uploaded = request.FILES.get("new_file")
+            if field_name in dict(ProfileChangeRequest.FieldChoice.choices) and uploaded:
+                from django.utils.dateparse import parse_date
+                new_d = parse_date(request.POST.get("new_date") or "")
+                req_obj = ProfileChangeRequest.objects.create(
+                    student=profile,
+                    field_name=field_name,
+                    new_file=uploaded,
+                    new_date=new_d,
+                    comment=request.POST.get("comment", "").strip(),
+                )
+                _notify_moderators_profile_change(request.user, req_obj.get_field_name_display())
+                messages.success(request, f"Заявка на обновление «{req_obj.get_field_name_display()}» отправлена на проверку.")
+            else:
+                messages.error(request, "Выберите тип документа и прикрепите файл.")
             return redirect("user_profile")
 
         elif action == "change_password":
@@ -1097,6 +1134,7 @@ def user_profile(request):
         from schedules.models import StudentAbsence
         absences = StudentAbsence.objects.filter(student=profile)[:10]
 
+
     return render(
         request,
         "accounts/profile.html",
@@ -1110,6 +1148,8 @@ def user_profile(request):
             "vk_group_url": getattr(settings, "VK_GROUP_URL", "https://vk.com/das2_knrtu___holidaycame"),
             "qr_pass_url": request.build_absolute_uri(reverse("student_qr_pass", args=[profile.id])) if profile else "",
             "absences": absences,
+            "pending_changes": ProfileChangeRequest.objects.filter(student=profile)[:6] if profile else [],
+            "change_field_choices": ProfileChangeRequest.FieldChoice.choices,
         },
     )
 
@@ -1147,6 +1187,7 @@ def student_edit(request, profile_id):
         profile.fluorography_date = request.POST.get("fluorography_date") or None
         profile.has_dermatologist = request.POST.get("has_dermatologist") == "on"
         profile.in_folder = request.POST.get("in_folder") == "on"
+        profile.pass_valid_until = request.POST.get("pass_valid_until") or None
 
         try:
             profile.payment_amount = float(str(request.POST.get("payment_amount") or 0).replace(",", "."))
@@ -1410,7 +1451,7 @@ def import_students_wizard(request):
 @login_required
 def rooms_chessboard(request):
     """Интерактивная шахматка расселения по этажам и комнатам."""
-    if request.user.role == "student" and not request.user.is_superuser:
+    if request.user.role in {"student", "watchman"} and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
     from collections import defaultdict
@@ -1800,6 +1841,8 @@ def student_qr_pass(request, profile_id):
         {
             "profile": profile,
             "is_staff_role": is_staff_role,
+            "is_council_or_admin": request.user.role not in {"student", "watchman"} or request.user.is_superuser,
+            "qr_pass_url": request.build_absolute_uri(reverse("student_qr_pass", args=[profile.id])),
             "can_linen": can_linen,
             "can_edit_student": can_edit_student,
             "fluro_ok": fluro_ok,
@@ -1814,7 +1857,9 @@ def student_qr_pass(request, profile_id):
 def guest_log(request):
     """Электронный журнал гостей (заявки студентов + вахта на сегодня)."""
     profile = getattr(request.user, "student_profile", None)
-    can_manage = request.user.role in {"commandant", "chairman", "elder", "secretary", "manager"} or request.user.is_superuser
+    can_approve = request.user.role in {"commandant", "chairman", "elder", "secretary", "manager"} or request.user.is_superuser
+    can_watch = can_approve or request.user.role == "watchman"
+    can_manage = can_watch
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -1846,12 +1891,12 @@ def guest_log(request):
 
         elif can_manage:
             visit = get_object_or_404(GuestVisit.objects.select_related("host__user"), id=request.POST.get("visit_id"))
-            if action == "approve":
+            if action == "approve" and can_approve:
                 visit.status = GuestVisit.Status.APPROVED
                 visit.approved_by = request.user
                 visit.save(update_fields=["status", "approved_by"])
                 messages.success(request, f"Визит гостя «{visit.guest_name}» разрешён.")
-            elif action == "reject":
+            elif action == "reject" and can_approve:
                 visit.status = GuestVisit.Status.REJECTED
                 visit.approved_by = request.user
                 visit.save(update_fields=["status", "approved_by"])
@@ -1891,5 +1936,168 @@ def guest_log(request):
             "can_manage": can_manage,
             "profile": profile,
             "today": today,
+            "can_approve": can_approve,
         },
+    )
+
+def _notify_moderators_profile_change(student_user, doc_label):
+    """Уведомляет коменданта, председателя и секретаря о новой заявке на смену фото/документа."""
+    from community.gateway import send_external_notification
+    from community.models import Notification
+
+    moderators = User.objects.filter(
+        role__in=[User.Role.COMMANDANT, User.Role.CHAIRMAN, User.Role.SECRETARY],
+        is_active=True,
+    )
+    title = f"Заявка на смену документа: {doc_label}"
+    msg = f"Студент {student_user.full_name} загрузил новый файл ({doc_label}). Проверьте в разделе «Модерация фото и доков»."
+    for mod in moderators:
+        Notification.objects.create(recipient=mod, sender=student_user, category=Notification.Category.INFO, title=title, message=msg)
+        send_external_notification(mod, title, msg, category="info")
+
+
+@login_required
+def my_digital_pass(request):
+    """Быстрый переход в 1 клик к своему электронному пропуску."""
+    profile = getattr(request.user, "student_profile", None)
+    if not profile:
+        messages.info(request, "У вашего аккаунта нет карточки проживающего.")
+        return redirect("user_profile")
+    return redirect("student_qr_pass", profile_id=profile.id)
+
+
+@login_required
+def guest_qr_pass(request, visit_id, token):
+    """Временный QR-пропуск гостя с проверкой даты/времени и кнопками вахтёра."""
+    visit = get_object_or_404(
+        GuestVisit.objects.select_related("host__user", "host__room", "approved_by"),
+        id=visit_id,
+        pass_token=token,
+    )
+    is_host = getattr(request.user, "student_profile", None) and request.user.student_profile.id == visit.host_id
+    is_watchman_or_staff = request.user.role in {"watchman", "commandant", "chairman", "elder", "secretary", "manager"} or request.user.is_superuser
+
+    if not (is_host or is_watchman_or_staff):
+        return HttpResponseForbidden("Доступ к пропуску гостя ограничен.")
+
+    if request.method == "POST" and is_watchman_or_staff and visit.status == GuestVisit.Status.APPROVED:
+        action = request.POST.get("action")
+        if action == "mark_arrived" and not visit.arrived_at:
+            visit.arrived_at = timezone.now()
+            visit.save(update_fields=["arrived_at"])
+            messages.success(request, f"Приход гостя «{visit.guest_name}» зафиксирован.")
+        elif action == "mark_left" and visit.arrived_at and not visit.left_at:
+            visit.left_at = timezone.now()
+            visit.save(update_fields=["left_at"])
+            messages.info(request, f"Уход гостя «{visit.guest_name}» зафиксирован.")
+        return redirect("guest_qr_pass", visit_id=visit.id, token=visit.pass_token)
+
+    today = date.today()
+    is_valid_today = (
+        visit.status == GuestVisit.Status.APPROVED
+        and visit.visit_date == today
+        and not visit.left_at
+    )
+    pass_url = request.build_absolute_uri(reverse("guest_qr_pass", args=[visit.id, visit.pass_token]))
+
+    return render(
+        request,
+        "accounts/guest_qr_pass.html",
+        {
+            "visit": visit,
+            "is_valid_today": is_valid_today,
+            "is_watchman_or_staff": is_watchman_or_staff,
+            "pass_url": pass_url,
+            "today": today,
+        },
+    )
+
+
+@login_required
+def pending_change_file_view(request, req_id):
+    """Защищённая отдача файла из заявки на модерацию (152-ФЗ)."""
+    req_obj = get_object_or_404(ProfileChangeRequest.objects.select_related("student__user"), id=req_id)
+    is_owner = req_obj.student.user_id == request.user.id
+    is_mod = _can_view_students_db(request.user)
+    if not (is_owner or is_mod):
+        return HttpResponseForbidden("Доступ запрещён (152-ФЗ).")
+    if not req_obj.new_file:
+        raise Http404("Файл не найден.")
+    content_type, _ = mimetypes.guess_type(req_obj.new_file.name)
+    return FileResponse(req_obj.new_file.open("rb"), content_type=content_type or "application/octet-stream")
+
+
+@login_required
+def profile_changes_moderation(request):
+    """Модерация заявок студентов на смену фото 3×4 и важных документов."""
+    if not _can_view_students_db(request.user):
+        return HttpResponseForbidden("Доступ только для коменданта, председателя и секретаря.")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        req_obj = get_object_or_404(
+            ProfileChangeRequest.objects.select_related("student__user"),
+            id=request.POST.get("req_id"),
+            status=ProfileChangeRequest.Status.PENDING,
+        )
+        comment = request.POST.get("decision_comment", "").strip()
+        from community.gateway import send_external_notification
+        from community.models import Notification
+
+        if action == "approve":
+            profile = req_obj.student
+            setattr(profile, req_obj.field_name, req_obj.new_file)
+            if req_obj.new_date:
+                if req_obj.field_name == ProfileChangeRequest.FieldChoice.FLUOROGRAPHY:
+                    profile.fluorography_date = req_obj.new_date
+                elif req_obj.field_name == ProfileChangeRequest.FieldChoice.MED_086:
+                    profile.med_086_date = req_obj.new_date
+            if req_obj.field_name == ProfileChangeRequest.FieldChoice.DERMA:
+                profile.has_dermatologist = True
+            profile.save()
+
+            req_obj.status = ProfileChangeRequest.Status.APPROVED
+            req_obj.decision_comment = comment
+            req_obj.reviewed_by = request.user
+            req_obj.reviewed_at = timezone.now()
+            req_obj.save()
+
+            log_audit(
+                request,
+                AuditLog.Category.STUDENT,
+                f"Одобрена смена: {req_obj.get_field_name_display()}",
+                f"Студент: {profile.user.full_name}",
+            )
+            title = f"Обновление одобрено: {req_obj.get_field_name_display()}"
+            msg = f"Ваш новый файл ({req_obj.get_field_name_display()}) проверен и добавлен в карточку."
+            Notification.objects.create(recipient=profile.user, sender=request.user, title=title, message=msg)
+            send_external_notification(profile.user, title, msg, category="info")
+            messages.success(request, f"Одобрено: {profile.user.full_name} ({req_obj.get_field_name_display()}).")
+
+        elif action == "reject":
+            req_obj.status = ProfileChangeRequest.Status.REJECTED
+            req_obj.decision_comment = comment or "Файл не соответствует требованиям"
+            req_obj.reviewed_by = request.user
+            req_obj.reviewed_at = timezone.now()
+            req_obj.save()
+
+            title = f"Обновление отклонено: {req_obj.get_field_name_display()}"
+            msg = f"Заявка на обновление «{req_obj.get_field_name_display()}» отклонена. Причина: {req_obj.decision_comment}"
+            Notification.objects.create(recipient=req_obj.student.user, sender=request.user, category=Notification.Category.WARNING, title=title, message=msg)
+            send_external_notification(req_obj.student.user, title, msg, category="warning")
+            messages.info(request, f"Заявка отклонена: {req_obj.student.user.full_name}.")
+
+        return redirect("profile_changes_moderation")
+
+    pending = ProfileChangeRequest.objects.select_related("student__user", "student__room").filter(
+        status=ProfileChangeRequest.Status.PENDING
+    )
+    history = ProfileChangeRequest.objects.select_related("student__user", "reviewed_by").exclude(
+        status=ProfileChangeRequest.Status.PENDING
+    )[:25]
+
+    return render(
+        request,
+        "accounts/profile_changes.html",
+        {"pending": pending, "history": history},
     )

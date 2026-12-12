@@ -148,6 +148,7 @@ def sanitary_log(request):
 
     if request.method == "POST" and can_edit and selected_sector:
         rooms = Room.objects.filter(sector=selected_sector)
+        saved_cnt = 0
         for r in rooms:
             score_val = request.POST.get(f"score_{r.id}")
             comment_val = request.POST.get(f"comment_{r.id}", "").strip()
@@ -162,7 +163,77 @@ def sanitary_log(request):
                         "checked_by": request.user,
                     },
                 )
+                saved_cnt += 1
+        messages.success(request, f"Обход за {selected_date:%d.%m.%Y} сохранён (оценено комнат: {saved_cnt}).")
         return redirect(f"/schedules/sanitary/?sector={selected_sector.id}&date={selected_date.isoformat()}")
+
+    # Собираем матрицу: даты сверху (последние 10 обходов в хронологическом порядке), комнаты слева
+    matrix_dates = []
+    matrix_rows = []
+    room_rows = []
+
+    if selected_sector:
+        rooms = list(Room.objects.filter(sector=selected_sector).order_by("number"))
+
+        recent_dates_desc = list(
+            SanitaryCheck.objects.filter(room__sector=selected_sector)
+            .values_list("date", flat=True)
+            .distinct()
+            .order_by("-date")[:10]
+        )
+        matrix_dates = sorted(recent_dates_desc)
+
+        checks_qs = SanitaryCheck.objects.filter(
+            room__sector=selected_sector,
+            date__in=matrix_dates,
+        )
+        checks_map = {(c.room_id, c.date): c for c in checks_qs}
+
+        selected_existing = {
+            c.room_id: c
+            for c in SanitaryCheck.objects.filter(room__sector=selected_sector, date=selected_date)
+        }
+
+        for r in rooms:
+            cells = []
+            scores = []
+            for d in matrix_dates:
+                chk = checks_map.get((r.id, d))
+                if chk:
+                    scores.append(chk.score)
+                cells.append({
+                    "date": d,
+                    "score": chk.score if chk else None,
+                    "comment": chk.comment if chk else "",
+                })
+            avg_score = round(sum(scores) / len(scores), 1) if scores else None
+            matrix_rows.append({
+                "room": r,
+                "cells": cells,
+                "avg_score": avg_score,
+            })
+
+            sel_chk = selected_existing.get(r.id)
+            room_rows.append({
+                "room": r,
+                "score": sel_chk.score if sel_chk else None,
+                "comment": sel_chk.comment if sel_chk else "",
+            })
+
+    return render(
+        request,
+        "schedules/sanitary_log.html",
+        {
+            "sectors": sectors,
+            "selected_sector": selected_sector,
+            "selected_date": selected_date,
+            "matrix_dates": matrix_dates,
+            "matrix_rows": matrix_rows,
+            "room_rows": room_rows,
+            "can_edit": can_edit,
+            "score_choices": [5, 4, 3, 2, 1],
+        },
+    )
 
     room_rows = []
     if selected_sector:

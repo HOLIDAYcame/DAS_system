@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Модерация фото и документов{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-person-check-fill text-primary me-2"></i>Модерация фото 3×4 и документов</h4>
+        <small class="text-body-secondary">Проверка новых фотографий на пропуск и обновлённых справок от студентов</small>
+    </div>
+    <a href="{% url 'student_database' %}" class="btn btn-outline-secondary btn-sm">К базе проживающих</a>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+{% for req in pending %}
+<div class="card shadow-sm border-warning mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <span class="badge bg-warning text-dark mb-1">{{ req.get_field_name_display }}</span>
+                <h6 class="fw-bold mb-0">{{ req.student.user.full_name }} (комн. {{ req.student.room.number|default:"—" }})</h6>
+                <small class="text-body-secondary">Отправлено: {{ req.created_at|date:"d.m.Y H:i" }}{% if req.new_date %} · Новая дата справки: <strong>{{ req.new_date|date:"d.m.Y" }}</strong>{% endif %}</small>
+                {% if req.comment %}<div class="small mt-1">{{ req.comment }}</div>{% endif %}
+            </div>
+            <a href="{% url 'pending_change_file_view' req.id %}" target="_blank" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-eye me-1"></i>Открыть новый файл
+            </a>
+        </div>
+
+        {% if req.field_name == 'photo' %}
+        <div class="d-flex flex-wrap align-items-center gap-4 mb-3 p-2 rounded-3 bg-body-tertiary border">
+            <div class="text-center">
+                <div class="small text-body-secondary mb-1">Текущее фото</div>
+                {% if req.student.photo %}
+                    <img src="{% url 'student_document_view' req.student.id 'photo' %}" class="rounded border" style="width: 90px; height: 120px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded border d-flex align-items-center justify-content-center text-body-secondary" style="width: 90px; height: 120px;">Нет</div>
+                {% endif %}
+            </div>
+            <i class="bi bi-arrow-right fs-4 text-body-secondary"></i>
+            <div class="text-center">
+                <div class="small fw-semibold text-primary mb-1">Новое фото</div>
+                <img src="{% url 'pending_change_file_view' req.id %}" class="rounded border border-primary" style="width: 90px; height: 120px; object-fit: cover;">
+            </div>
+        </div>
+        {% endif %}
+
+        <form method="post" class="d-flex flex-wrap gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="req_id" value="{{ req.id }}">
+            <input type="text" name="decision_comment" class="form-control form-control-sm flex-grow-1" placeholder="Комментарий (обязателен при отклонении, напр. «Загрузите фото как на документы»)">
+            <button type="submit" name="action" value="approve" class="btn btn-success btn-sm px-3">Одобрить и заменить</button>
+            <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">Отклонить</button>
+        </form>
+    </div>
+</div>
+{% empty %}
+<div class="card shadow-sm mb-4">
+    <div class="card-body text-center text-body-secondary small py-4">Новых заявок на проверку фото и документов нет.</div>
+</div>
+{% endfor %}
+
+{% if history %}
+<div class="card shadow-sm mt-4">
+    <div class="card-header py-2 fw-bold small">История проверок</div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+            <thead class="table-light">
+                <tr><th>Студент</th><th>Документ</th><th>Статус</th><th>Проверил</th><th>Дата</th></tr>
+            </thead>
+            <tbody>
+                {% for h in history %}
+                <tr>
+                    <td>{{ h.student.user.full_name }}</td>
+                    <td>{{ h.get_field_name_display }}</td>
+                    <td><span class="badge {% if h.status == 'approved' %}bg-success{% else %}bg-danger{% endif %}">{{ h.get_status_display }}</span></td>
+                    <td>{{ h.reviewed_by.full_name|default:"—" }}</td>
+                    <td class="text-body-secondary">{{ h.reviewed_at|date:"d.m.Y H:i"|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

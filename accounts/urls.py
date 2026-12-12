@@ -50,4 +50,8 @@ urlpatterns = [
     path("transfers/", views.transfer_list, name="transfer_list"),
     path("students/<int:profile_id>/pass/", views.student_qr_pass, name="student_qr_pass"),
     path("guests/", views.guest_log, name="guest_log"),
+    path("my-pass/", views.my_digital_pass, name="my_digital_pass"),
+    path("guests/<int:visit_id>/pass/<str:token>/", views.guest_qr_pass, name="guest_qr_pass"),
+    path("profile-changes/", views.profile_changes_moderation, name="profile_changes_moderation"),
+    path("profile-changes/<int:req_id>/file/", views.pending_change_file_view, name="pending_change_file_view"),
 ]

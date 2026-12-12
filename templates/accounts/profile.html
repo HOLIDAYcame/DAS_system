@@ -91,6 +91,48 @@
                 </div>
                 {% endif %}
             </div>
+            {% if profile %}
+            <div class="card shadow-sm mb-4">
+                <div class="card-header py-2 fw-bold small"><i class="bi bi-file-earmark-arrow-up text-primary me-1"></i>Обновить документ / справку (через проверку)</div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="request_doc_change">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-0">Документ</label>
+                            <select name="field_name" class="form-select form-select-sm">
+                                {% for code, label in change_field_choices %}
+                                    <option value="{{ code }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-0">Новый файл (JPG / PNG / PDF)</label>
+                            <input type="file" name="new_file" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-0">Дата справки (для флюры/086)</label>
+                            <input type="date" name="new_date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-12 d-flex gap-2">
+                            <input type="text" name="comment" class="form-control form-control-sm" placeholder="Комментарий (необязательно)">
+                            <button type="submit" class="btn btn-primary btn-sm text-nowrap">Отправить на проверку</button>
+                        </div>
+                    </form>
+
+                    {% if pending_changes %}
+                    <div class="mt-3 pt-2 border-top small">
+                        {% for ch in pending_changes %}
+                        <div class="d-flex justify-content-between align-items-center py-1">
+                            <span>{{ ch.get_field_name_display }} <span class="text-body-secondary">({{ ch.created_at|date:"d.m.Y" }})</span></span>
+                            <span class="badge {% if ch.status == 'approved' %}bg-success{% elif ch.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ ch.get_status_display }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
         </div>
 
         {% if qr_pass_url %}
@@ -203,7 +245,7 @@
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <h6 class="fw-bold mb-3"><i class="bi bi-telephone text-primary me-1"></i>Контактные данные</h6>
-                <form method="post">
+                <form method="post" enctype="multipart/form-data">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="update_contact">
                     <div class="mb-2">
