@@ -230,6 +230,7 @@
                     <ul class="dropdown-menu">
                         {% if user.can_view_activity_score or user.is_superuser %}
                         <li><a class="dropdown-item" href="{% url 'rating_view' %}"><i class="bi bi-bar-chart me-2"></i>Аттестация</a></li>
+                        <li><a class="dropdown-item" href="{% url 'charts_dashboard' %}"><i class="bi bi-graph-up-arrow me-2"></i>Графики и напоминания</a></li>
                         <li><a class="dropdown-item" href="{% url 'acts_list' %}"><i class="bi bi-exclamation-triangle me-2"></i>Акты</a></li>
                         {% endif %}
                         <li>
@@ -272,6 +273,7 @@
                         {% if user.role == 'commandant' or user.is_superuser %}
                         <li><a class="dropdown-item" href="{% url 'student_database' %}"><i class="bi bi-people me-2"></i>База проживающих</a></li>
                         {% endif %}
+                        <li><a class="dropdown-item" href="{% url 'rooms_chessboard' %}"><i class="bi bi-grid-3x3-gap me-2"></i>Шахматка расселения</a></li>
                         <li><a class="dropdown-item" href="{% url 'linen_list' %}"><i class="bi bi-layers me-2"></i>Журнал белья</a></li>
                         {% if user.role == 'commandant' or user.is_superuser %}
                         <li><hr class="dropdown-divider"></li>

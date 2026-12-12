@@ -124,6 +124,25 @@
                         <option value="{{ r.id }}" {% if p.room_id == r.id %}selected{% endif %}>{{ r.number }}</option>
                     {% endfor %}
                 </select>
+                {% if p.recommended_rooms %}
+                <div class="mb-2 p-2 rounded-3 bg-body-tertiary border small">
+                    <div class="fw-semibold text-primary mb-1">
+                        <i class="bi bi-magic me-1"></i>Умный подбор комнаты (нажмите, чтобы выбрать):
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% for rec in p.recommended_rooms %}
+                        <button
+                            type="button"
+                            class="btn btn-outline-success btn-sm py-0"
+                            onclick="const sel = this.closest('form').querySelector('select[name=room_id]'); if (sel) sel.value = '{{ rec.room.id }}';"
+                            title="{{ rec.reasons }}"
+                        >
+                            Комн. <strong>{{ rec.room.number }}</strong> ({{ rec.occupied }}/{{ rec.room.capacity }}) · {{ rec.reasons }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
             </div>
             <div class="col-md-2">
                 <label class="form-label small mb-0">Группа</label>

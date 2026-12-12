@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Шахматка расселения{% endblock %}
+
+{% block content %}
+<style>
+    .room-tile {
+        cursor: pointer;
+        border-radius: 0.75rem;
+        padding: 0.65rem 0.5rem;
+        text-align: center;
+        border: 2px solid transparent;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .room-tile:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    .room-tile.status-free {
+        border-color: #198754;
+        background-color: rgba(25, 135, 84, 0.12);
+    }
+    .room-tile.status-full {
+        border-color: var(--bs-border-color);
+        background-color: var(--bs-tertiary-bg);
+    }
+    .room-tile.status-issue {
+        border-color: #dc3545;
+        background-color: rgba(220, 53, 69, 0.14);
+    }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-success py-2 small">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+    <div>
+        <h4 class="mb-0"><i class="bi bi-grid-3x3-gap-fill text-primary me-2"></i>Шахматка расселения</h4>
+        <small class="text-body-secondary">Нажмите на любую комнату, чтобы посмотреть жильцов и статус документов</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if can_edit_students %}
+        <form method="post" class="m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="sync_capacities">
+            <button type="submit" class="btn btn-outline-primary btn-sm" title="Подтянуть вместимость комнат, где живёт больше 3 человек">
+                <i class="bi bi-arrow-repeat me-1"></i>Синхронизировать места
+            </button>
+        </form>
+        {% endif %}
+        <a href="{% url 'student_database' %}" class="btn btn-outline-secondary btn-sm">К таблице базы</a>
+    </div>
+    <a href="{% url 'student_database' %}" class="btn btn-outline-secondary btn-sm">К таблице базы</a>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+<!-- Сводные карточки -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center py-2">
+            <div class="small text-body-secondary">Всего комнат</div>
+            <div class="fs-4 fw-bold">{{ stats.total_rooms }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center py-2">
+            <div class="small text-body-secondary">Заселено / Мест</div>
+            <div class="fs-4 fw-bold text-primary">{{ stats.total_occupied }} / {{ stats.total_capacity }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center py-2">
+            <div class="small text-body-secondary">Свободных мест</div>
+            <div class="fs-4 fw-bold text-success">{{ stats.total_free }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm text-center py-2">
+            <div class="small text-body-secondary">Комнат с просрочками</div>
+            <div class="fs-4 fw-bold text-danger">{{ stats.issue_rooms }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Фильтры и легенда -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2 m-0">
+            <select name="sector" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                <option value="">Все участки</option>
+                {% for sec in sectors %}
+                    <option value="{{ sec.id }}" {% if selected_sector == sec.id|stringformat:'s' %}selected{% endif %}>{{ sec.name }}</option>
+                {% endfor %}
+            </select>
+            <div class="btn-group btn-group-sm">
+                <a href="?sector={{ selected_sector }}&status=all" class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Все</a>
+                <a href="?sector={{ selected_sector }}&status=free" class="btn {% if status_filter == 'free' %}btn-success{% else %}btn-outline-success{% endif %}">Есть места</a>
+                <a href="?sector={{ selected_sector }}&status=full" class="btn {% if status_filter == 'full' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">Заполнены</a>
+                <a href="?sector={{ selected_sector }}&status=issue" class="btn {% if status_filter == 'issue' %}btn-danger{% else %}btn-outline-danger{% endif %}">Проблемы</a>
+            </div>
+        </form>
+
+        <div class="d-flex flex-wrap gap-3 small text-body-secondary">
+            <span><i class="bi bi-square-fill text-success me-1"></i>Есть места</span>
+            <span><i class="bi bi-square-fill text-secondary me-1"></i>Заполнена</span>
+            <span><i class="bi bi-square-fill text-danger me-1"></i>Долг / справки</span>
+        </div>
+    </div>
+</div>
+
+<!-- Сетка комнат по этажам -->
+{% for floor_num, floor_rooms in floors %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-bold">{{ floor_num }} этаж</span>
+        <span class="badge bg-secondary">Комнат: {{ floor_rooms|length }}</span>
+    </div>
+    <div class="card-body">
+        <div class="row row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-lg-8 g-2">
+            {% for item in floor_rooms %}
+            <div class="col">
+                <div class="room-tile status-{{ item.status_code }}" onclick="openRoomModal('{{ item.room.id }}')">
+                    <div class="fw-bold fs-6">{{ item.room.number }}</div>
+                    <div class="small {% if item.free_beds > 0 %}text-success fw-semibold{% else %}text-body-secondary{% endif %}">
+                        {{ item.occupied }} / {{ item.room.capacity }}
+                    </div>
+                    {% if item.has_issue %}
+                        <span class="badge bg-danger mt-1" style="font-size: 0.65rem;">!</span>
+                    {% elif item.free_beds > 0 %}
+                        <span class="badge bg-success mt-1" style="font-size: 0.65rem;">+{{ item.free_beds }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% empty %}
+<div class="card shadow-sm">
+    <div class="card-body text-center text-body-secondary py-4">Комнат по выбранному фильтру не найдено.</div>
+</div>
+{% endfor %}
+
+<!-- Модальное окно просмотра комнаты -->
+<div class="modal fade" id="roomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="rmTitle">Комната</h5>
+                    <small class="text-body-secondary" id="rmMeta"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body" id="rmBody"></div>
+            {% if can_edit_students %}
+            <div class="modal-footer py-2 justify-content-between">
+                <form method="post" class="d-flex align-items-center gap-2 m-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update_capacity">
+                    <input type="hidden" name="room_id" id="rmCapacityRoomId" value="">
+                    <label class="small mb-0 fw-semibold">Макс. мест в комнате:</label>
+                    <input type="number" name="capacity" id="rmCapacityInput" min="1" max="12" value="3" class="form-control form-control-sm" style="width: 75px;">
+                    <button type="submit" class="btn btn-primary btn-sm">Сохранить</button>
+                </form>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{{ rooms_json|json_script:"rooms-chessboard-data" }}
+<script>
+    const roomsData = JSON.parse(document.getElementById("rooms-chessboard-data").textContent || "{}");
+    const canEdit = {{ can_edit_students|yesno:"true,false" }};
+
+    function openRoomModal(roomId) {
+        const r = roomsData[roomId];
+        if (!r) return;
+
+        document.getElementById("rmTitle").textContent = `Комната ${r.number}`;
+        document.getElementById("rmMeta").textContent =
+            `${r.floor} этаж · ${r.sector} · Заселено ${r.occupied} из ${r.capacity} (свободно: ${r.free_beds})`;
+
+        const body = document.getElementById("rmBody");
+        if (r.residents.length === 0) {
+            body.innerHTML = '<div class="text-center text-body-secondary py-3 small">Комната полностью свободна.</div>';
+        } else {
+            body.innerHTML = '<div class="list-group list-group-flush">' + r.residents.map(s => `
+                <div class="list-group-item px-0 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-bold small">${s.name}</div>
+                        <div class="small text-body-secondary">${s.institute} · гр. ${s.group} (${s.course} к.) · ${s.phone}</div>
+                        ${s.has_issue ? `<span class="badge bg-danger mt-1">${s.issues}</span>` : '<span class="badge bg-success mt-1">Документы и оплата в норме</span>'}
+                    </div>
+                    ${canEdit ? `<a href="/students/${s.id}/edit/" class="btn btn-outline-primary btn-sm">Карточка</a>` : ''}
+                </div>
+            `).join("") + '</div>';
+        }
+        
+        const capRoomInput = document.getElementById("rmCapacityRoomId");
+        const capValInput = document.getElementById("rmCapacityInput");
+        if (capRoomInput && capValInput) {
+            capRoomInput.value = roomId;
+            capValInput.value = r.capacity;
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("roomModal")).show();
+    }
+</script>
+{% endblock %}

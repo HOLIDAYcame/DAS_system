@@ -11,6 +11,7 @@
     <a href="{% url 'export_rating_excel' %}{% if selected_sector_id %}?sector={{ selected_sector_id }}{% endif %}" class="btn btn-success btn-sm">
         <i class="bi bi-file-earmark-excel me-1"></i>Скачать в Excel (.xlsx)
     </a>
+    <a href="{% url 'charts_dashboard' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-graph-up-arrow me-1"></i>Графики</a>
 </div>
 
 <!-- Фильтр по участку -->

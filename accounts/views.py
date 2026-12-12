@@ -1336,6 +1336,28 @@ def rooms_chessboard(request):
     from .services import get_active_residents_by_room
 
     can_edit_students = _can_view_students_db(request.user)
+    if request.method == "POST" and can_edit_students:
+        action = request.POST.get("action")
+        if action == "update_capacity":
+            room = get_object_or_404(Room, id=request.POST.get("room_id"))
+            try:
+                new_cap = max(1, min(12, int(request.POST.get("capacity") or 3)))
+                room.capacity = new_cap
+                room.save(update_fields=["capacity"])
+                messages.success(request, f"Вместимость комнаты {room.number} изменена на {new_cap} мест.")
+            except ValueError:
+                pass
+        elif action == "sync_capacities":
+            res_map = get_active_residents_by_room()
+            updated = 0
+            for r in Room.objects.all():
+                occ = len(res_map.get(r.id, []))
+                if occ > r.capacity:
+                    r.capacity = occ
+                    r.save(update_fields=["capacity"])
+                    updated += 1
+            messages.success(request, f"Синхронизация завершена: обновлена вместимость у {updated} комнат.")
+        return redirect(request.get_full_path())
     selected_sector = request.GET.get("sector", "")
     status_filter = request.GET.get("status", "all")
 

@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Аналитика и графики{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Аналитика ДАС и центр напоминаний</h4>
+        <small class="text-body-secondary">Визуализация активности, заполненности этажей и заявок на ремонт</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if can_run_reminders %}
+        <form method="post" class="m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="run_reminders">
+            <button type="submit" class="btn btn-warning btn-sm fw-semibold">
+                <i class="bi bi-bell-fill me-1"></i>Запустить автонапоминания
+            </button>
+        </form>
+        {% endif %}
+        <a href="{% url 'rating_view' %}" class="btn btn-outline-primary btn-sm">Таблица аттестации</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <!-- График 1: Активность и нарушения по участкам -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header py-2 fw-bold small">Активность (%) и количество актов по участкам</div>
+            <div class="card-body">
+                <canvas id="sectorChart" height="220"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- График 2: Заполненность комнат по этажам -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header py-2 fw-bold small">Заполненность комнат по этажам (заселено / свободно)</div>
+            <div class="card-body">
+                <canvas id="floorsChart" height="220"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- График 3: Посещаемость мероприятий по месяцам -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header py-2 fw-bold small">Динамика посещений мероприятий по месяцам</div>
+            <div class="card-body">
+                <canvas id="monthsChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- График 4: Заявки на ремонт по статусам -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small">Заявки на ремонт по статусам</span>
+                <span class="badge bg-secondary">Всего: {{ repairs_total }}</span>
+            </div>
+            <div class="card-body d-flex justify-content-center align-items-center">
+                <div style="max-width: 280px; width: 100%;">
+                    <canvas id="repairsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ charts_data|json_script:"analytics-charts-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+    const d = JSON.parse(document.getElementById("analytics-charts-data").textContent || "{}");
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--das-primary").trim() || "#0d6efd";
+
+    function getThemeColors() {
+        const isDark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+        return {
+            text: isDark ? "#dee2e6" : "#495057",
+            grid: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)",
+        };
+    }
+
+    const initColors = getThemeColors();
+    Chart.defaults.color = initColors.text;
+    Chart.defaults.borderColor = initColors.grid;
+
+    const allCharts = [
+        // 1. Участки
+        new Chart(document.getElementById("sectorChart"), {
+            type: "bar",
+            data: {
+                labels: d.sector_labels,
+                datasets: [
+                    { label: "Активность (%)", data: d.sector_activity, backgroundColor: accent, borderRadius: 4 },
+                    { label: "Актов (шт.)", data: d.sector_acts, backgroundColor: "#dc3545", borderRadius: 4 }
+                ]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true } } }
+        }),
+
+        // 2. Этажи
+        new Chart(document.getElementById("floorsChart"), {
+            type: "bar",
+            data: {
+                labels: d.floor_labels,
+                datasets: [
+                    { label: "Заселено", data: d.floor_occ_values, backgroundColor: accent, borderRadius: 4 },
+                    { label: "Свободно мест", data: d.floor_free_values, backgroundColor: "#198754", borderRadius: 4 }
+                ]
+            },
+            options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+        }),
+
+        // 3. Посещаемость по месяцам
+        new Chart(document.getElementById("monthsChart"), {
+            type: "line",
+            data: {
+                labels: d.month_labels,
+                datasets: [{
+                    label: "Отметок на мероприятиях",
+                    data: d.month_values,
+                    borderColor: accent,
+                    backgroundColor: accent + "33",
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true } } }
+        }),
+
+        // 4. Заявки на ремонт
+        new Chart(document.getElementById("repairsChart"), {
+            type: "doughnut",
+            data: {
+                labels: d.repair_status_labels,
+                datasets: [{
+                    data: d.repair_status_values,
+                    backgroundColor: ["#6c757d", "#ffc107", "#198754", "#dc3545"]
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        })
+    ];
+
+    // Автоматически перекрашиваем графики при клике на переключатель темы
+    function applyChartTheme() {
+        const c = getThemeColors();
+        Chart.defaults.color = c.text;
+        Chart.defaults.borderColor = c.grid;
+
+        allCharts.forEach(chart => {
+            chart.options.color = c.text;
+            if (chart.options.plugins && chart.options.plugins.legend) {
+                chart.options.plugins.legend.labels = chart.options.plugins.legend.labels || {};
+                chart.options.plugins.legend.labels.color = c.text;
+            }
+            if (chart.options.scales) {
+                Object.values(chart.options.scales).forEach(scale => {
+                    scale.ticks = scale.ticks || {};
+                    scale.ticks.color = c.text;
+                    scale.grid = scale.grid || {};
+                    scale.grid.color = c.grid;
+                });
+            }
+            chart.update("none");
+        });
+    }
+
+    new MutationObserver(applyChartTheme).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-bs-theme"]
+    });
+</script>
+{% endblock %}
