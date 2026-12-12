@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from accounts.models import Room, Sector
+from accounts.models import Room, Sector, StudentProfile
 
 
 class DutyEntry(models.Model):
@@ -63,3 +63,24 @@ class SanitaryCheck(models.Model):
 
     def __str__(self):
         return f"{self.date} — комн. {self.room.number}: {self.score}/5"
+
+class StudentAbsence(models.Model):
+    """Запись об отъезде студента (учитывается алгоритмом генерации дежурств)."""
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="absences",
+        verbose_name="Студент",
+    )
+    start_date = models.DateField("Дата отъезда")
+    end_date = models.DateField("Дата возвращения")
+    reason = models.CharField("Причина", max_length=150, blank=True, default="Отъезд домой")
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Отъезд студента"
+        verbose_name_plural = "Отъезды студентов"
+        ordering = ["-start_date"]
+
+    def __str__(self):
+        return f"{self.student.user.full_name}: {self.start_date:%d.%m.%Y} – {self.end_date:%d.%m.%Y}"

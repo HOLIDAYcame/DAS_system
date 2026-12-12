@@ -1038,6 +1038,31 @@ def user_profile(request):
             messages.info(request, "ВКонтакте отвязан от вашего профиля.")
             return redirect("user_profile")
 
+        elif action == "add_absence" and profile:
+            from schedules.models import StudentAbsence
+            from django.utils.dateparse import parse_date
+
+            s_date = parse_date(request.POST.get("start_date") or "")
+            e_date = parse_date(request.POST.get("end_date") or "")
+            reason = request.POST.get("reason", "").strip() or "Отъезд домой"
+            if not s_date or not e_date or e_date < s_date:
+                messages.error(request, "Проверьте даты отъезда: дата возвращения не может быть раньше даты отъезда.")
+            else:
+                StudentAbsence.objects.create(
+                    student=profile,
+                    start_date=s_date,
+                    end_date=e_date,
+                    reason=reason,
+                )
+                messages.success(request, f"Отъезд с {s_date:%d.%m.%Y} по {e_date:%d.%m.%Y} сохранён и будет учтён в графике дежурств.")
+            return redirect("user_profile")
+
+        elif action == "delete_absence" and profile:
+            from schedules.models import StudentAbsence
+            StudentAbsence.objects.filter(id=request.POST.get("absence_id"), student=profile).delete()
+            messages.info(request, "Запись об отъезде удалена.")
+            return redirect("user_profile")
+
     # Статус флюорографии
     fluro_status = "missing"
     fluro_days_left = None
@@ -1067,6 +1092,11 @@ def user_profile(request):
             .order_by("-event__date", "-marked_at")
         )
 
+    absences = []
+    if profile:
+        from schedules.models import StudentAbsence
+        absences = StudentAbsence.objects.filter(student=profile)[:10]
+
     return render(
         request,
         "accounts/profile.html",
@@ -1079,6 +1109,7 @@ def user_profile(request):
             "attendances": attendances,
             "vk_group_url": getattr(settings, "VK_GROUP_URL", "https://vk.com/das2_knrtu___holidaycame"),
             "qr_pass_url": request.build_absolute_uri(reverse("student_qr_pass", args=[profile.id])) if profile else "",
+            "absences": absences,
         },
     )
 

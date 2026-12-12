@@ -4,10 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from accounts.models import Room, Sector
 from .models import DutyEntry
-from .services import generate_monthly_schedule
+from .services import generate_monthly_schedule, get_room_away_days_map
 from datetime import date, datetime
 from .models import DutyEntry, SanitaryCheck
-
+from django.contrib import messages
 
 def _can_edit_schedule(user, sector=None):
     if user.is_superuser or user.role in {"commandant", "chairman"}:
@@ -40,7 +40,11 @@ def schedule_list(request):
         action = request.POST.get("action")
 
         if action == "generate":
-            generate_monthly_schedule(selected_sector, year, month, user=request.user)
+            res = generate_monthly_schedule(selected_sector, year, month, user=request.user)
+            msg = f"График на {month:02d}.{year} сгенерирован ({res['created']} дн.)."
+            if res["skipped_away"]:
+                msg += f" Алгоритм учёл и обошёл {res['skipped_away']} комн.-дн. отъезда."
+            messages.success(request, msg)
 
         elif action == "toggle_cell":
             room_id = int(request.POST.get("room_id"))
@@ -76,7 +80,10 @@ def schedule_list(request):
         )
         entries_by_day = {e.date.day: e for e in entries}
 
+        away_days_map = get_room_away_days_map(selected_sector, year, month)
+
         for idx, room in enumerate(sector_rooms, start=1):
+            room_away = away_days_map.get(room.id, set())
             cells = []
             for d in days:
                 entry = entries_by_day.get(d)
@@ -85,6 +92,7 @@ def schedule_list(request):
                     "day": d,
                     "is_duty": is_duty,
                     "is_completed": entry.is_completed if is_duty else False,
+                    "is_away": d in room_away,
                 })
             matrix_rows.append({"index": idx, "room": room, "cells": cells})
 

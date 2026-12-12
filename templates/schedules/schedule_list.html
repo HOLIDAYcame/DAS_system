@@ -3,6 +3,11 @@
 
 {% block content %}
 <style>
+    .duty-cell-away {
+        background-color: rgba(108, 117, 125, 0.22) !important;
+        color: #6c757d;
+        font-size: 0.7rem;
+    }
     .duty-table {
         border-collapse: collapse;
         width: 100%;
@@ -69,6 +74,12 @@
         {% endif %}
     </div>
 </div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small no-print">{{ message }}</div>
+    {% endfor %}
+{% endif %}
 
 <!-- Фильтры (скрываются при печати) -->
 <form method="get" class="row g-2 mb-3 no-print">
@@ -139,10 +150,11 @@
                     <td class="fw-bold">{{ row.room.number }}</td>
                     {% for cell in row.cells %}
                         <td
-                            class="{% if cell.is_completed %}duty-cell-done{% elif cell.is_duty %}duty-cell-active{% endif %} {% if can_edit %}duty-clickable{% endif %}"
+                            class="{% if cell.is_completed %}duty-cell-done{% elif cell.is_duty %}duty-cell-active{% elif cell.is_away %}duty-cell-away{% endif %} {% if can_edit %}duty-clickable{% endif %}"
+                            {% if cell.is_away and not cell.is_duty %}title="Все жильцы комнаты в отъезде"{% endif %}
                             {% if can_edit %}onclick="toggleDutyCell({{ row.room.id }}, {{ cell.day }})"{% endif %}
                         >
-                            {% if cell.is_duty %}✓{% endif %}
+                            {% if cell.is_duty %}✓{% elif cell.is_away %}<span class="no-print">отъезд</span>{% endif %}
                         </td>
                     {% endfor %}
                 </tr>
