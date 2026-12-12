@@ -282,6 +282,23 @@
                         Вызовы в студсовет, напоминания о дежурствах, флюорографии и анонсы мероприятий дублируются в личные сообщения ВК.
                     </p>
                     <div class="d-flex gap-2">
+                        <form method="post" class="mb-3 p-2 rounded-3 bg-body-tertiary border small">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="vk_prefs">
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" name="notify_vk_enabled" id="swVkAll" {% if user.notify_vk_enabled %}checked{% endif %} onchange="this.form.submit()">
+                                <label class="form-check-label" for="swVkAll">Получать рассылки и напоминания в ВК</label>
+                            </div>
+                            <div class="text-body-secondary mb-2" style="font-size: 0.72rem;">
+                                Экстренные вызовы в студсовет приходят всегда.
+                            </div>
+                            {% if user.role == 'chairman' or user.role == 'commandant' or user.is_superuser %}
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="notify_audit_alerts" id="swVkAudit" {% if user.notify_audit_alerts %}checked{% endif %} onchange="this.form.submit()">
+                                <label class="form-check-label" for="swVkAudit"><strong>Аудит-алерты</strong> (акты, роли, выселение)</label>
+                            </div>
+                            {% endif %}
+                        </form>
                         <form method="post" class="flex-fill m-0">
                             {% csrf_token %}
                             <input type="hidden" name="action" value="vk_test">

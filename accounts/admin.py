@@ -49,7 +49,7 @@ class CustomUserAdmin(UserAdmin):
     list_filter = ("role", "is_active")
     search_fields = ("username", "first_name", "last_name", "patronymic", "phone")
     fieldsets = UserAdmin.fieldsets + (
-        ("Дополнительно", {"fields": ("patronymic", "role", "phone", "telegram_id", "vk_id")}),
+        ("Дополнительно", {"fields": ("patronymic", "role", "phone", "telegram_id", "vk_id", "notify_vk_enabled", "notify_audit_alerts")}),
     )
 
 

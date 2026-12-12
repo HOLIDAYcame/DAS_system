@@ -1075,6 +1075,14 @@ def user_profile(request):
             messages.info(request, "ВКонтакте отвязан от вашего профиля.")
             return redirect("user_profile")
 
+        elif action == "vk_prefs":
+            request.user.notify_vk_enabled = request.POST.get("notify_vk_enabled") == "on"
+            if request.user.role in {"chairman", "commandant"} or request.user.is_superuser:
+                request.user.notify_audit_alerts = request.POST.get("notify_audit_alerts") == "on"
+            request.user.save(update_fields=["notify_vk_enabled", "notify_audit_alerts"])
+            messages.success(request, "Настройки уведомлений ВКонтакте сохранены.")
+            return redirect("user_profile")
+
         elif action == "add_absence" and profile:
             from schedules.models import StudentAbsence
             from django.utils.dateparse import parse_date

@@ -44,6 +44,8 @@ class User(AbstractUser):
     )
     vk_id = models.BigIntegerField("VK ID", null=True, blank=True, unique=True)
     vk_link_code = models.CharField("Код привязки VK", max_length=16, blank=True)
+    notify_vk_enabled = models.BooleanField("Уведомления в ВК включены", default=True)
+    notify_audit_alerts = models.BooleanField("Аудит-алерты в ВК (для руководства)", default=True)
     
 
     class Meta:

@@ -40,20 +40,21 @@ def send_vk_message(vk_user_id, text):
         return False
 
 
-def send_external_notification(user, title, message, category="info"):
+def send_external_notification(user, title, message, category="info", force=False):
     """
-    Единая точка отправки внешних уведомлений.
-    Сейчас работает канал VK; позже сюда же подключатся MAX и Telegram.
+    Единая точка отправки внешних уведомлений (VK; в будущем MAX / Telegram).
+    Вызов в студсовет (summon) и force=True приходят всегда; остальные — по настройке пользователя.
     """
+    is_critical = force or category == "summon"
+    if not is_critical and not getattr(user, "notify_vk_enabled", True):
+        return False
+
     prefix = CATEGORY_PREFIX.get(category, "ℹ️ [ДАС СИСТЕМА]")
     full_text = f"{prefix}\n{title}\n\n{message}"
 
     sent_any = False
-
-    # Канал 1: ВКонтакте
     if getattr(user, "vk_id", None):
         if send_vk_message(user.vk_id, full_text):
             sent_any = True
 
-    # Канал 2 (резерв): MAX / Telegram — подключаются здесь без правок остального кода
     return sent_any

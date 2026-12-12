@@ -41,8 +41,8 @@ def compress_uploaded_image(field_file, max_side=1280, quality=82):
         return
 
 def log_audit(request, category, action, details=""):
-    """Записывает критичное действие в журнал аудита."""
-    from .models import AuditLog
+    """Записывает критичное действие в журнал аудита и шлёт алерт руководству в ВК."""
+    from .models import AuditLog, User
 
     actor = getattr(request, "user", None)
     if actor and not actor.is_authenticated:
@@ -60,3 +60,26 @@ def log_audit(request, category, action, details=""):
         details=details,
         ip_address=ip,
     )
+
+    # Дублируем критичные события в ВК руководству (председатель, комендант, суперпользователи)
+    critical_cats = {AuditLog.Category.ACT, AuditLog.Category.ROLE, AuditLog.Category.EVICTION}
+    if category in critical_cats:
+        from community.gateway import send_external_notification
+
+        who = actor.full_name if actor else "Система"
+        leaders = User.objects.filter(
+            is_active=True,
+            notify_audit_alerts=True,
+            vk_id__isnull=False,
+        ).filter(
+            role__in=[User.Role.CHAIRMAN, User.Role.COMMANDANT]
+        ) | User.objects.filter(is_active=True, is_superuser=True, notify_audit_alerts=True, vk_id__isnull=False)
+
+        for leader in leaders.distinct():
+            send_external_notification(
+                leader,
+                f"Аудит: {action}",
+                f"Выполнил: {who}\nПодробности: {details or '—'}",
+                category="warning",
+                force=True,
+            )
