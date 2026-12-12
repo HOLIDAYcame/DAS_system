@@ -739,3 +739,101 @@ class DashboardPollVote(models.Model):
 
     class Meta:
         unique_together = ("poll", "user")
+
+class Initiative(models.Model):
+    """Предложка инициатив ДАС и анонимные обращения к руководству."""
+    class Status(models.TextChoices):
+        NEW = "new", "На рассмотрении"
+        IN_PROGRESS = "in_progress", "В работе"
+        DONE = "done", "Реализовано"
+        REJECTED = "rejected", "Отклонено"
+
+    title = models.CharField("Заголовок идеи / обращения", max_length=200)
+    description = models.TextField("Подробное описание")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="initiatives",
+        verbose_name="Автор (пусто при анонимном обращении)",
+    )
+    is_anonymous_appeal = models.BooleanField(
+        "Анонимное обращение (видно только председателю и коменданту)",
+        default=False,
+    )
+    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.NEW)
+    staff_reply = models.TextField("Ответ студсовета / коменданта", blank=True)
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Инициатива / Обращение"
+        verbose_name_plural = "Предложка и обращения"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        prefix = "[Анонимно] " if self.is_anonymous_appeal else ""
+        return f"{prefix}{self.title}"
+
+
+class InitiativeVote(models.Model):
+    """Голос (лайк) студента за инициативу."""
+    initiative = models.ForeignKey(
+        Initiative,
+        on_delete=models.CASCADE,
+        related_name="votes",
+        verbose_name="Инициатива",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="initiative_votes",
+        verbose_name="Пользователь",
+    )
+    created_at = models.DateTimeField("Дата", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Голос за инициативу"
+        verbose_name_plural = "Голоса за инициативы"
+        unique_together = ("initiative", "user")
+
+
+class BoardPost(models.Model):
+    """Бюро находок и Барахолка ДАС."""
+    class Category(models.TextChoices):
+        LOST = "lost", "Потерял"
+        FOUND = "found", "Нашёл"
+        GIVEAWAY = "giveaway", "Отдам даром"
+        SELL = "sell", "Продам"
+
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="board_posts",
+        verbose_name="Автор",
+    )
+    category = models.CharField(
+        "Категория",
+        max_length=20,
+        choices=Category.choices,
+        default=Category.LOST,
+    )
+    title = models.CharField("Заголовок", max_length=200)
+    description = models.TextField("Описание")
+    price = models.CharField("Цена (если продажа)", max_length=50, blank=True)
+    image = models.ImageField("Фотография", upload_to="board_images/", blank=True, null=True)
+    is_closed = models.BooleanField("Закрыто / неактуально", default=False)
+    created_at = models.DateTimeField("Опубликовано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Объявление (Бюро / Барахолка)"
+        verbose_name_plural = "Бюро находок и Барахолка"
+        ordering = ["is_closed", "-created_at"]
+
+    def save(self, *args, **kwargs):
+        from accounts.utils import compress_uploaded_image
+        compress_uploaded_image(self.image, max_side=1280, quality=82)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"[{self.get_category_display()}] {self.title}"

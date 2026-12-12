@@ -20,6 +20,8 @@ from .models import (
     QuizQuestion,
     DashboardPoll,
     DashboardPollOption,
+    BoardPost,
+    Initiative,
 )
 
 class WorkPlanItemInline(admin.TabularInline):
@@ -136,3 +138,14 @@ class DashboardPollAdmin(admin.ModelAdmin):
     list_display = ("title", "is_active", "created_by", "created_at")
     list_filter = ("is_active",)
     inlines = [DashboardPollOptionInline]
+
+@admin.register(Initiative)
+class InitiativeAdmin(admin.ModelAdmin):
+    list_display = ("title", "is_anonymous_appeal", "status", "author", "created_at")
+    list_filter = ("is_anonymous_appeal", "status", "created_at")
+
+
+@admin.register(BoardPost)
+class BoardPostAdmin(admin.ModelAdmin):
+    list_display = ("title", "category", "author", "price", "is_closed", "created_at")
+    list_filter = ("category", "is_closed", "created_at")

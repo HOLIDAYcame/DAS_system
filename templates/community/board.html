@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Бюро находок и Барахолка{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-bag-heart-fill text-primary me-2"></i>Бюро находок и Барахолка ДАС</h4>
+        <small class="text-body-secondary">Потерянные вещи, конспекты, техника и обмен внутри общежития</small>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    <!-- Форма добавления объявления -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3">Разместить объявление</h6>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create">
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Категория *</label>
+                        <select name="category" id="boardCatSelect" class="form-select form-select-sm" onchange="document.getElementById('priceBox').classList.toggle('d-none', this.value !== 'sell')">
+                            {% for code, label in categories %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Заголовок *</label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Напр. Найдены ключи на 3 этаже" required>
+                    </div>
+                    <div class="mb-2 d-none" id="priceBox">
+                        <label class="form-label small mb-0">Цена</label>
+                        <input type="text" name="price" class="form-control form-control-sm" placeholder="Напр. 1500 ₽">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Описание *</label>
+                        <textarea name="description" rows="3" class="form-control form-control-sm" placeholder="Подробности, этаж, как забрать..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Фото (необязательно)</label>
+                        <input type="file" name="image" accept="image/*" class="form-control form-control-sm">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Опубликовать</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Список объявлений -->
+    <div class="col-lg-8">
+        <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+            <div class="btn-group btn-group-sm">
+                <a href="?category=all&q={{ q|urlencode }}" class="btn {% if selected_category == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Все</a>
+                {% for code, label in categories %}
+                    <a href="?category={{ code }}&q={{ q|urlencode }}" class="btn {% if selected_category == code %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ label }}</a>
+                {% endfor %}
+            </div>
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm flex-grow-1" style="max-width: 240px;" placeholder="Поиск объявлений...">
+            <input type="hidden" name="category" value="{{ selected_category }}">
+            <button type="submit" class="btn btn-outline-primary btn-sm">Найти</button>
+        </form>
+
+        <div class="row g-3">
+            {% for p in posts %}
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100 {% if p.is_closed %}opacity-75{% endif %}">
+                    {% if p.image %}
+                        <a href="{{ p.image.url }}" data-lightbox="true" data-caption="{{ p.title }}">
+                            <img src="{{ p.image.url }}" alt="{{ p.title }}" class="card-img-top" style="height: 170px; object-fit: cover;">
+                        </a>
+                    {% endif %}
+                    <div class="card-body d-flex flex-column p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge {% if p.category == 'lost' %}bg-danger{% elif p.category == 'found' %}bg-success{% elif p.category == 'giveaway' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                                {{ p.get_category_display }}
+                            </span>
+                            {% if p.is_closed %}
+                                <span class="badge bg-secondary">Закрыто</span>
+                            {% elif p.price %}
+                                <strong class="text-primary small">{{ p.price }}</strong>
+                            {% endif %}
+                        </div>
+                        <h6 class="fw-bold mb-1">{{ p.title }}</h6>
+                        <p class="small text-body-secondary mb-2">{{ p.description|linebreaksbr }}</p>
+
+                        <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                            <div class="text-body-secondary">
+                                {{ p.author.full_name }}{% if p.author.student_profile and p.author.student_profile.room %} (к. {{ p.author.student_profile.room.number }}){% endif %}
+                            </div>
+                            <div class="d-flex gap-1">
+                                {% if p.author_id != user.id and not p.is_closed %}
+                                    <a href="{% url 'direct_messages_chat' p.author.id %}" class="btn btn-outline-primary btn-sm py-0">Написать в ЛС</a>
+                                {% endif %}
+                                {% if p.author_id == user.id or can_moderate %}
+                                    <form method="post" class="d-flex gap-1 m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="post_id" value="{{ p.id }}">
+                                        <button type="submit" name="action" value="toggle_closed" class="btn btn-outline-secondary btn-sm py-0">
+                                            {% if p.is_closed %}Открыть{% else %}Закрыть{% endif %}
+                                        </button>
+                                        <button type="submit" name="action" value="delete" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Удалить объявление?')">×</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-body text-center text-body-secondary small py-4">Объявлений пока нет.</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% include "includes/pagination.html" %}
+    </div>
+</div>
+{% endblock %}

@@ -41,6 +41,9 @@ from .models import (
     NormativeDocument,
     QuizAnswer,
     QuizQuestion,
+    BoardPost,
+    Initiative,
+    InitiativeVote,
 )
 
 MERCH_PRESETS = [
@@ -2289,3 +2292,207 @@ def event_edit(request, event_id):
         "community/event_edit.html",
         {"event": event, "categories": Event.Category.choices},
     )
+
+@login_required
+def initiatives_hub(request):
+    """Предложка инициатив ДАС (с лайками) + анонимные обращения к руководству."""
+    can_manage = request.user.role in {"chairman", "commandant"} or request.user.is_superuser
+    can_moderate = request.user.role != "student" or request.user.is_superuser
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_idea":
+            title = request.POST.get("title", "").strip()
+            description = request.POST.get("description", "").strip()
+            is_anon = request.POST.get("is_anonymous_appeal") == "on"
+            if title and description:
+                Initiative.objects.create(
+                    title=title,
+                    description=description,
+                    author=None if is_anon else request.user,
+                    is_anonymous_appeal=is_anon,
+                )
+                if is_anon:
+                    messages.success(request, "Анонимное обращение отправлено председателю и коменданту.")
+                else:
+                    messages.success(request, "Инициатива опубликована в Предложке!")
+            return redirect("initiatives_hub")
+
+        elif action == "toggle_vote":
+            idea = get_object_or_404(Initiative, id=request.POST.get("idea_id"), is_anonymous_appeal=False)
+            vote, created = InitiativeVote.objects.get_or_create(initiative=idea, user=request.user)
+            if not created:
+                vote.delete()
+            return redirect("initiatives_hub")
+
+        elif action == "update_status" and can_moderate:
+            idea = get_object_or_404(Initiative, id=request.POST.get("idea_id"))
+            if idea.is_anonymous_appeal and not can_manage:
+                return HttpResponseForbidden("Анонимные обращения могут обрабатывать только председатель и комендант.")
+            new_status = request.POST.get("status", idea.status)
+            if new_status in dict(Initiative.Status.choices):
+                idea.status = new_status
+            idea.staff_reply = request.POST.get("staff_reply", "").strip()
+            idea.save(update_fields=["status", "staff_reply"])
+            messages.success(request, "Статус и ответ обновлены.")
+            return redirect("initiatives_hub")
+
+        elif action == "delete_idea" and can_manage:
+            Initiative.objects.filter(id=request.POST.get("idea_id")).delete()
+            messages.info(request, "Запись удалена.")
+            return redirect("initiatives_hub")
+
+    status_filter = request.GET.get("status", "all")
+    ideas_qs = (
+        Initiative.objects.filter(is_anonymous_appeal=False)
+        .select_related("author")
+        .annotate(votes_count=Count("votes"))
+        .order_by("-votes_count", "-created_at")
+    )
+    if status_filter in dict(Initiative.Status.choices):
+        ideas_qs = ideas_qs.filter(status=status_filter)
+
+    user_voted_ids = set(
+        InitiativeVote.objects.filter(user=request.user).values_list("initiative_id", flat=True)
+    )
+    anon_appeals = (
+        Initiative.objects.filter(is_anonymous_appeal=True).order_by("-created_at")
+        if can_manage
+        else []
+    )
+
+    return render(
+        request,
+        "community/initiatives.html",
+        {
+            "ideas": ideas_qs,
+            "user_voted_ids": user_voted_ids,
+            "anon_appeals": anon_appeals,
+            "statuses": Initiative.Status.choices,
+            "status_filter": status_filter,
+            "can_manage": can_manage,
+            "can_moderate": can_moderate,
+        },
+    )
+
+
+@login_required
+def board_list(request):
+    """Бюро находок и Барахолка ДАС."""
+    can_moderate = request.user.role in {"chairman", "commandant", "media"} or request.user.is_superuser
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create":
+            category = request.POST.get("category", BoardPost.Category.LOST)
+            title = request.POST.get("title", "").strip()
+            description = request.POST.get("description", "").strip()
+            price = request.POST.get("price", "").strip()
+            if title and description and category in dict(BoardPost.Category.choices):
+                BoardPost.objects.create(
+                    author=request.user,
+                    category=category,
+                    title=title,
+                    description=description,
+                    price=price if category == BoardPost.Category.SELL else "",
+                    image=request.FILES.get("image"),
+                )
+                messages.success(request, "Объявление опубликовано!")
+            return redirect("board_list")
+
+        elif action == "toggle_closed":
+            post = get_object_or_404(BoardPost, id=request.POST.get("post_id"))
+            if post.author_id == request.user.id or can_moderate:
+                post.is_closed = not post.is_closed
+                post.save(update_fields=["is_closed"])
+            return redirect("board_list")
+
+        elif action == "delete":
+            post = get_object_or_404(BoardPost, id=request.POST.get("post_id"))
+            if post.author_id == request.user.id or can_moderate:
+                post.delete()
+                messages.info(request, "Объявление удалено.")
+            return redirect("board_list")
+
+    cat = request.GET.get("category", "all")
+    q = request.GET.get("q", "").strip()
+
+    posts_qs = BoardPost.objects.select_related("author__student_profile__room").all()
+    if cat in dict(BoardPost.Category.choices):
+        posts_qs = posts_qs.filter(category=cat)
+
+    if q:
+        q_low = q.lower()
+        posts = [
+            p for p in posts_qs
+            if q_low in f"{p.title} {p.description} {p.author.full_name}".lower()
+        ]
+    else:
+        posts = list(posts_qs)
+
+    from django.core.paginator import Paginator
+    paginator = Paginator(posts, 12)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "community/board.html",
+        {
+            "posts": page_obj.object_list,
+            "page_obj": page_obj,
+            "categories": BoardPost.Category.choices,
+            "selected_category": cat,
+            "q": q,
+            "can_moderate": can_moderate,
+        },
+    )
+
+
+def pwa_manifest(request):
+    """Динамический PWA manifest.json с брендингом из DormSettings."""
+    from accounts.models import DormSettings
+
+    cfg = DormSettings.get_solo()
+    dorm_name = cfg.dorm_name if cfg else "ДАС № 2"
+    primary = cfg.primary_color if cfg else "#dc3545"
+    navbar = cfg.navbar_color if cfg else "#212529"
+    icon_src = cfg.logo_url if (cfg and cfg.logo_url) else "/static/img/logo.jpg"
+
+    data = {
+        "name": f"{dorm_name} — Система общежития",
+        "short_name": dorm_name,
+        "description": f"Личный кабинет и сервисы общежития {dorm_name}",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": navbar,
+        "theme_color": primary,
+        "lang": "ru",
+        "icons": [
+            {"src": icon_src, "sizes": "192x192", "type": "image/jpeg", "purpose": "any"},
+            {"src": icon_src, "sizes": "512x512", "type": "image/jpeg", "purpose": "any"},
+        ],
+    }
+    return JsonResponse(data, content_type="application/manifest+json; charset=utf-8")
+
+
+def pwa_service_worker(request):
+    """Минимальный Service Worker для поддержки установки PWA на смартфон."""
+    js_code = """
+        const CACHE_NAME = 'das-pwa-v1';
+        self.addEventListener('install', (event) => {
+            self.skipWaiting();
+        });
+        self.addEventListener('activate', (event) => {
+            event.waitUntil(clients.claim());
+        });
+        self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+                fetch(event.request).catch(() => caches.match(event.request))
+            );
+        });
+        """.strip()
+    return HttpResponse(js_code, content_type="application/javascript; charset=utf-8")

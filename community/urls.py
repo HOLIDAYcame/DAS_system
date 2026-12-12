@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from community import views as community_views
 
 urlpatterns = [
     path("", views.community_home, name="community_home"),
@@ -34,4 +35,8 @@ urlpatterns = [
     path("council/attendance-sheet/docx/", views.council_attendance_sheet_docx, name="council_attendance_sheet_docx"),
     path("media/<int:post_id>/edit/", views.media_edit, name="media_edit"),
     path("event/<int:event_id>/edit/", views.event_edit, name="event_edit"),
+    path("manifest.json", community_views.pwa_manifest, name="pwa_manifest"),
+    path("sw.js", community_views.pwa_service_worker, name="pwa_service_worker"),
+    path("initiatives/", views.initiatives_hub, name="initiatives_hub"),
+    path("board/", views.board_list, name="board_list"),
 ]

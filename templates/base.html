@@ -9,6 +9,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="{{ dorm_settings.primary_color|default:'#dc3545' }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="{{ dorm_settings.dorm_name|default:'ДАС № 2' }}">
     <script>
         (function() {
             const savedTheme = localStorage.getItem('das_theme') || 'light';
@@ -16,6 +20,10 @@
         })();
     </script>
     <style>
+        .navbar {
+            position: relative;
+            z-index: 1050;
+        }
         .navbar { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); }
         .card { border-radius: 0.75rem; }
         [data-bs-theme="dark"] .bg-white {
@@ -199,6 +207,8 @@
                     <ul class="dropdown-menu">
                         <li><a class="dropdown-item" href="{% url 'media_list' %}"><i class="bi bi-newspaper me-2"></i>Медиа и новости</a></li>
                         <li><a class="dropdown-item" href="{% url 'events_list' %}"><i class="bi bi-calendar-event me-2"></i>Мероприятия</a></li>
+                        <li><a class="dropdown-item" href="{% url 'initiatives_hub' %}"><i class="bi bi-lightbulb me-2"></i>Предложка ДАС</a></li>
+                        <li><a class="dropdown-item" href="{% url 'board_list' %}"><i class="bi bi-bag-heart me-2"></i>Бюро находок / Барахолка</a></li>
                         <li><a class="dropdown-item" href="{% url 'info_page' %}"><i class="bi bi-info-circle me-2"></i>Инфо / FAQ</a></li>
                     </ul>
                 </li>
@@ -366,6 +376,13 @@
         }
         bootstrap.Modal.getOrCreateInstance(document.getElementById("lightboxModal")).show();
     });
+</script>
+<script>
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("/sw.js").catch(() => {});
+        });
+    }
 </script>
 </body>
 </html>

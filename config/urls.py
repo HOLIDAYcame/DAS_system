@@ -18,8 +18,11 @@ from django.contrib import admin
 from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
+from community import views as community_views
 
 urlpatterns = [
+    path("manifest.json", community_views.pwa_manifest, name="pwa_manifest"),
+    path("sw.js", community_views.pwa_service_worker, name="pwa_service_worker"),
     path('admin/', admin.site.urls),
     path("maintenance/", include("maintenance.urls")),
     path("schedules/", include("schedules.urls")),
