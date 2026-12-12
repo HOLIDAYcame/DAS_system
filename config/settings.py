@@ -172,3 +172,8 @@ EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in ("1", "true",
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "DAS-2 Система <noreply@das2.local>")
+
+# Настройки бота ВКонтакте (и будущих каналов MAX / Telegram)
+VK_BOT_TOKEN = os.environ.get("VK_BOT_TOKEN", "")
+VK_GROUP_ID = os.environ.get("VK_GROUP_ID", "")
+VK_GROUP_URL = os.environ.get("VK_GROUP_URL", "https://vk.com/das2_knrtu___holidaycame")

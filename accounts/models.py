@@ -43,6 +43,8 @@ class User(AbstractUser):
     telegram_id = models.BigIntegerField(
         "Telegram ID", null=True, blank=True, unique=True
     )
+    vk_id = models.BigIntegerField("VK ID", null=True, blank=True, unique=True)
+    vk_link_code = models.CharField("Код привязки VK", max_length=16, blank=True)
 
     class Meta:
         verbose_name = "Пользователь"
@@ -373,3 +375,104 @@ class AuditLog(models.Model):
     def __str__(self):
         who = self.actor.full_name if self.actor else "Система"
         return f"[{self.created_at:%d.%m.%Y %H:%M}] {who}: {self.action}"
+
+
+class RoomTransferRequest(models.Model):
+    """Заявка на переселение или обмен комнатой (с историей переездов)."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "На рассмотрении"
+        APPROVED = "approved", "Одобрено (переселён)"
+        REJECTED = "rejected", "Отклонено"
+
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="transfer_requests",
+        verbose_name="Студент",
+    )
+    from_room = models.ForeignKey(
+        Room,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transfers_from",
+        verbose_name="Текущая комната",
+    )
+    desired_room = models.ForeignKey(
+        Room,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transfers_desired",
+        verbose_name="Желаемая комната",
+    )
+    assigned_room = models.ForeignKey(
+        Room,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transfers_assigned",
+        verbose_name="Назначенная комната",
+    )
+    reason = models.TextField("Причина переселения / пожелания по соседям")
+    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
+    decision_comment = models.CharField("Комментарий администрации", max_length=255, blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_transfers",
+        verbose_name="Кто рассмотрел",
+    )
+    created_at = models.DateTimeField("Подана", auto_now_add=True)
+    reviewed_at = models.DateTimeField("Рассмотрена", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Заявка на переселение"
+        verbose_name_plural = "Заявки на переселение"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.user.full_name} ({self.get_status_display()})"
+
+
+class GuestVisit(models.Model):
+    """Электронный журнал гостей (для вахты)."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ожидает одобрения"
+        APPROVED = "approved", "Разрешён"
+        REJECTED = "rejected", "Отклонён"
+
+    host = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="guest_visits",
+        verbose_name="Принимающий студент",
+    )
+    guest_name = models.CharField("ФИО гостя", max_length=150)
+    guest_doc = models.CharField("Документ (серия/номер или студбилет)", max_length=100, blank=True)
+    visit_date = models.DateField("Дата визита")
+    time_from = models.TimeField("С какого времени", null=True, blank=True)
+    time_to = models.TimeField("До какого времени", null=True, blank=True)
+    purpose = models.CharField("Цель визита", max_length=200, blank=True)
+    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_guests",
+        verbose_name="Кто согласовал",
+    )
+    arrived_at = models.DateTimeField("Время прихода", null=True, blank=True)
+    left_at = models.DateTimeField("Время ухода", null=True, blank=True)
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Визит гостя"
+        verbose_name_plural = "Журнал гостей"
+        ordering = ["-visit_date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.guest_name} к {self.host.user.full_name} ({self.visit_date:%d.%m.%Y})"

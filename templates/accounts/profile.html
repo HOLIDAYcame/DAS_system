@@ -93,6 +93,32 @@
             </div>
         </div>
 
+        {% if qr_pass_url %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div>
+                    <h6 class="fw-bold mb-1"><i class="bi bi-qr-code text-primary me-1"></i>Мой персональный QR-пропуск</h6>
+                    <p class="small text-body-secondary mb-2">
+                        Покажите этот код старосте, завхозу или организатору мероприятия для мгновенной отметки явки или выдачи белья.
+                    </p>
+                    <a href="{% url 'student_qr_pass' profile.id %}" class="btn btn-outline-primary btn-sm">Открыть карточку пропуска</a>
+                </div>
+                <div class="p-2 bg-white rounded-3 border shadow-sm">
+                    <div id="studentPersonalQr"></div>
+                </div>
+            </div>
+        </div>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+        <script>
+            new QRCode(document.getElementById("studentPersonalQr"), {
+                text: "{{ qr_pass_url|escapejs }}",
+                width: 118,
+                height: 118,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        </script>
+        {% endif %}
+
         <!-- История посещённых мероприятий -->
         <div class="card shadow-sm">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
@@ -146,6 +172,53 @@
                     {% endif %}
                     <button type="submit" class="btn btn-primary btn-sm w-100">Сохранить контакты</button>
                 </form>
+            </div>
+        </div>
+
+        <!-- Уведомления ВКонтакте -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h6 class="fw-bold mb-2">
+                    <i class="bi bi-chat-dots-fill text-primary me-1"></i>Уведомления ВКонтакте
+                </h6>
+
+                {% if user.vk_id %}
+                    <div class="alert alert-success py-2 small mb-2">
+                        <i class="bi bi-check-circle-fill me-1"></i>ВКонтакте привязан (ID: <strong>{{ user.vk_id }}</strong>)
+                    </div>
+                    <p class="small text-body-secondary mb-3">
+                        Вызовы в студсовет, напоминания о дежурствах, флюорографии и анонсы мероприятий дублируются в личные сообщения ВК.
+                    </p>
+                    <div class="d-flex gap-2">
+                        <form method="post" class="flex-fill m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="vk_test">
+                            <button type="submit" class="btn btn-outline-primary btn-sm w-100">Тест в ВК</button>
+                        </form>
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="vk_unlink">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Отвязать ВКонтакте?')">Отвязать</button>
+                        </form>
+                    </div>
+                {% else %}
+                    <p class="small text-body-secondary mb-2">
+                        Привяжите свой ВК, чтобы получать важные уведомления и проверять график дежурств прямо в чате сообщества.
+                    </p>
+                    {% if user.vk_link_code %}
+                        <div class="p-2 rounded-3 bg-body-tertiary border text-center mb-2">
+                            <div class="small text-body-secondary">Отправьте в сообщения <a href="{{ vk_group_url }}" target="_blank">сообщества ВК</a> команду:</div>
+                            <code class="fs-5 fw-bold user-select-all">привязать {{ user.vk_link_code }}</code>
+                        </div>
+                    {% endif %}
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="vk_generate_code">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            {% if user.vk_link_code %}Сгенерировать новый код{% else %}Получить код привязки ВК{% endif %}
+                        </button>
+                    </form>
+                {% endif %}
             </div>
         </div>
 

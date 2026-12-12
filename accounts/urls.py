@@ -47,4 +47,7 @@ urlpatterns = [
     path("rooms/", views.rooms_chessboard, name="rooms_chessboard"),
     path("audit-log/", views.audit_log_view, name="audit_log"),
     path("backup/download/", views.download_db_backup, name="download_db_backup"),
+    path("transfers/", views.transfer_list, name="transfer_list"),
+    path("students/<int:profile_id>/pass/", views.student_qr_pass, name="student_qr_pass"),
+    path("guests/", views.guest_log, name="guest_log"),
 ]

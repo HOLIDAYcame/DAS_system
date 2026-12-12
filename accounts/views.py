@@ -2,6 +2,8 @@ import openpyxl
 import mimetypes
 import os
 import uuid
+from django.urls import reverse
+from django.utils import timezone
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import update_session_auth_hash
@@ -14,7 +16,7 @@ from datetime import date, datetime, timedelta
 from .models import DormSettings, Room, StudentProfile, User, ViolationAct
 from community.models import EventAttendance, MerchReward
 from django.core.paginator import Paginator
-from .models import AuditLog
+from .models import AuditLog, GuestVisit, RoomTransferRequest
 from .utils import log_audit
 
 def _can_view_students_db(user):
@@ -1007,6 +1009,35 @@ def user_profile(request):
             else:
                 messages.error(request, "Не удалось сменить пароль. Проверьте поля ниже.")
 
+        elif action == "vk_generate_code":
+            import secrets
+            code = f"DAS-{secrets.token_hex(3).upper()}"
+            request.user.vk_link_code = code
+            request.user.save(update_fields=["vk_link_code"])
+            messages.info(request, f"Код привязки создан: {code}. Отправьте его боту сообщества ВКонтакте.")
+            return redirect("user_profile")
+
+        elif action == "vk_test":
+            from community.gateway import send_external_notification
+            ok = send_external_notification(
+                request.user,
+                "Тестовое уведомление",
+                "Привязка ВКонтакте работает! Сюда будут приходить вызовы в студсовет, напоминания о дежурствах и анонсы.",
+                category="info",
+            )
+            if ok:
+                messages.success(request, "Тестовое сообщение отправлено вам ВКонтакте!")
+            else:
+                messages.error(request, "Не удалось отправить сообщение. Проверьте VK_BOT_TOKEN в .env и разрешите сообщения от сообщества.")
+            return redirect("user_profile")
+
+        elif action == "vk_unlink":
+            request.user.vk_id = None
+            request.user.vk_link_code = ""
+            request.user.save(update_fields=["vk_id", "vk_link_code"])
+            messages.info(request, "ВКонтакте отвязан от вашего профиля.")
+            return redirect("user_profile")
+
     # Статус флюорографии
     fluro_status = "missing"
     fluro_days_left = None
@@ -1046,6 +1077,8 @@ def user_profile(request):
             "fluro_days_left": fluro_days_left,
             "user_docs": user_docs,
             "attendances": attendances,
+            "vk_group_url": getattr(settings, "VK_GROUP_URL", "https://vk.com/das2_knrtu___holidaycame"),
+            "qr_pass_url": request.build_absolute_uri(reverse("student_qr_pass", args=[profile.id])) if profile else "",
         },
     )
 
@@ -1560,3 +1593,272 @@ def download_db_backup(request):
     response = HttpResponse(buf.getvalue(), content_type="application/json; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="das_backup_{stamp}.json"'
     return response
+
+@login_required
+def transfer_list(request):
+    """Заявки на переселение и обмен комнатами."""
+    profile = getattr(request.user, "student_profile", None)
+    can_manage = request.user.role in {"commandant", "chairman"} or request.user.is_superuser
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create" and profile:
+            reason = request.POST.get("reason", "").strip()
+            desired_id = request.POST.get("desired_room_id") or None
+            desired_room = Room.objects.filter(id=desired_id).first() if desired_id else None
+            if not reason:
+                messages.error(request, "Укажите причину переселения.")
+            elif RoomTransferRequest.objects.filter(
+                student=profile, status=RoomTransferRequest.Status.PENDING
+            ).exists():
+                messages.warning(request, "У вас уже есть активная заявка на рассмотрении.")
+            else:
+                RoomTransferRequest.objects.create(
+                    student=profile,
+                    from_room=profile.room,
+                    desired_room=desired_room,
+                    reason=reason,
+                )
+                messages.success(request, "Заявка на переселение отправлена администрации.")
+            return redirect("transfer_list")
+
+        elif action in {"approve", "reject"} and can_manage:
+            tr = get_object_or_404(
+                RoomTransferRequest.objects.select_related("student__user", "from_room", "desired_room"),
+                id=request.POST.get("transfer_id"),
+            )
+            comment = request.POST.get("decision_comment", "").strip()
+
+            from community.models import Notification
+            from community.gateway import send_external_notification
+
+            if action == "approve":
+                target_id = request.POST.get("assigned_room_id") or (tr.desired_room_id or "")
+                target_room = Room.objects.filter(id=target_id).first() if target_id else None
+                if not target_room:
+                    messages.error(request, "Выберите комнату для переселения.")
+                    return redirect("transfer_list")
+
+                old_num = tr.student.room.number if tr.student.room else "—"
+                tr.from_room = tr.student.room
+                tr.assigned_room = target_room
+                tr.status = RoomTransferRequest.Status.APPROVED
+                tr.decision_comment = comment
+                tr.reviewed_by = request.user
+                tr.reviewed_at = timezone.now()
+                tr.save()
+
+                tr.student.room = target_room
+                tr.student.save(update_fields=["room"])
+
+                log_audit(
+                    request,
+                    AuditLog.Category.STUDENT,
+                    "Одобрено переселение",
+                    f"{tr.student.user.full_name}: комн. {old_num} → комн. {target_room.number}",
+                )
+                title = f"Переселение одобрено (комн. {target_room.number})"
+                msg = f"Ваша заявка одобрена! Новая комната: {target_room.number}." + (f" Комментарий: {comment}" if comment else "")
+                Notification.objects.create(recipient=tr.student.user, sender=request.user, title=title, message=msg)
+                send_external_notification(tr.student.user, title, msg, category="info")
+                messages.success(request, f"{tr.student.user.full_name} переведён(а) в комнату {target_room.number}.")
+
+            elif action == "reject":
+                tr.status = RoomTransferRequest.Status.REJECTED
+                tr.decision_comment = comment
+                tr.reviewed_by = request.user
+                tr.reviewed_at = timezone.now()
+                tr.save()
+
+                title = "Заявка на переселение отклонена"
+                msg = "Администрация отклонила заявку на переселение." + (f" Причина: {comment}" if comment else "")
+                Notification.objects.create(recipient=tr.student.user, sender=request.user, title=title, message=msg)
+                send_external_notification(tr.student.user, title, msg, category="info")
+                messages.info(request, f"Заявка студента {tr.student.user.full_name} отклонена.")
+
+            return redirect("transfer_list")
+
+    from .services import get_active_residents_by_room
+    residents_map = get_active_residents_by_room()
+    rooms_info = []
+    for r in Room.objects.select_related("sector").order_by("floor", "number"):
+        occ = len(residents_map.get(r.id, []))
+        rooms_info.append({"room": r, "occupied": occ, "free": max(0, r.capacity - occ)})
+
+    if can_manage:
+        transfers = RoomTransferRequest.objects.select_related(
+            "student__user", "from_room", "desired_room", "assigned_room", "reviewed_by"
+        ).all()
+    elif profile:
+        transfers = RoomTransferRequest.objects.select_related(
+            "from_room", "desired_room", "assigned_room", "reviewed_by"
+        ).filter(student=profile)
+    else:
+        transfers = []
+
+    return render(
+        request,
+        "accounts/transfer_list.html",
+        {
+            "transfers": transfers,
+            "rooms_info": rooms_info,
+            "can_manage": can_manage,
+            "profile": profile,
+        },
+    )
+
+
+@login_required
+def student_qr_pass(request, profile_id):
+    """Персональный QR-пропуск студента с быстрыми действиями для актива и администрации."""
+    profile = get_object_or_404(StudentProfile.objects.select_related("user", "room__sector"), id=profile_id)
+    is_owner = profile.user_id == request.user.id
+    is_staff_role = request.user.role != "student" or request.user.is_superuser
+
+    if not (is_owner or is_staff_role):
+        return HttpResponseForbidden("Просматривать чужой QR-пропуск могут только студсовет и администрация.")
+
+    from community.models import Event, EventAttendance
+    from maintenance.models import LinenRecord
+
+    can_linen = request.user.role in {"commandant", "manager"} or request.user.is_superuser
+    can_edit_student = _can_view_students_db(request.user)
+
+    if request.method == "POST" and is_staff_role:
+        action = request.POST.get("action")
+
+        if action == "quick_event":
+            ev = Event.objects.filter(id=request.POST.get("event_id")).first()
+            if ev:
+                _, created = EventAttendance.objects.get_or_create(
+                    event=ev,
+                    student=profile,
+                    defaults={"points_awarded": ev.points, "marked_by": request.user, "via_qr": True},
+                )
+                if created:
+                    from community.views import _check_merch_milestone
+                    _check_merch_milestone(profile, actor=request.user)
+                    messages.success(request, f"Явка отмечена: {ev.title} (+{ev.points} б.).")
+                else:
+                    messages.info(request, f"Студент уже отмечен на мероприятии «{ev.title}».")
+
+        elif action == "quick_linen" and can_linen:
+            sets = max(1, int(request.POST.get("sets_count") or 1))
+            LinenRecord.objects.create(student=profile, sets_count=sets, issued_by=request.user)
+            messages.success(request, f"Выдано комплектов белья: {sets} шт.")
+
+        elif action == "quick_act":
+            reason = request.POST.get("reason", "").strip()
+            if reason:
+                ViolationAct.objects.create(student=profile, reason=reason, issued_by=request.user)
+                log_audit(request, AuditLog.Category.ACT, "Оформлен акт по QR-пропуску", f"{profile.user.full_name}: {reason}")
+                messages.warning(request, f"Оформлен акт о нарушении: {reason} (−10 баллов).")
+
+        return redirect("student_qr_pass", profile_id=profile.id)
+
+    today = date.today()
+    fluro_ok = bool(profile.fluorography_until and profile.fluorography_until >= today)
+    recent_events = Event.objects.all().order_by("-date")[:10]
+    active_linen = LinenRecord.objects.filter(student=profile, is_returned=False).count()
+    acts_count = ViolationAct.objects.filter(student=profile).count()
+
+    return render(
+        request,
+        "accounts/student_qr_pass.html",
+        {
+            "profile": profile,
+            "is_staff_role": is_staff_role,
+            "can_linen": can_linen,
+            "can_edit_student": can_edit_student,
+            "fluro_ok": fluro_ok,
+            "recent_events": recent_events,
+            "active_linen": active_linen,
+            "acts_count": acts_count,
+        },
+    )
+
+
+@login_required
+def guest_log(request):
+    """Электронный журнал гостей (заявки студентов + вахта на сегодня)."""
+    profile = getattr(request.user, "student_profile", None)
+    can_manage = request.user.role in {"commandant", "chairman", "elder", "secretary", "manager"} or request.user.is_superuser
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create" and profile:
+            guest_name = request.POST.get("guest_name", "").strip()
+            visit_date = request.POST.get("visit_date") or None
+            if guest_name and visit_date:
+                GuestVisit.objects.create(
+                    host=profile,
+                    guest_name=guest_name,
+                    guest_doc=request.POST.get("guest_doc", "").strip(),
+                    visit_date=visit_date,
+                    time_from=request.POST.get("time_from") or None,
+                    time_to=request.POST.get("time_to") or None,
+                    purpose=request.POST.get("purpose", "").strip(),
+                )
+                messages.success(request, f"Заявка на гостя «{guest_name}» отправлена на согласование.")
+            return redirect("guest_log")
+
+        elif action == "cancel" and profile:
+            GuestVisit.objects.filter(
+                id=request.POST.get("visit_id"),
+                host=profile,
+                status=GuestVisit.Status.PENDING,
+            ).delete()
+            messages.info(request, "Заявка на визит отменена.")
+            return redirect("guest_log")
+
+        elif can_manage:
+            visit = get_object_or_404(GuestVisit.objects.select_related("host__user"), id=request.POST.get("visit_id"))
+            if action == "approve":
+                visit.status = GuestVisit.Status.APPROVED
+                visit.approved_by = request.user
+                visit.save(update_fields=["status", "approved_by"])
+                messages.success(request, f"Визит гостя «{visit.guest_name}» разрешён.")
+            elif action == "reject":
+                visit.status = GuestVisit.Status.REJECTED
+                visit.approved_by = request.user
+                visit.save(update_fields=["status", "approved_by"])
+                messages.warning(request, f"Визит гостя «{visit.guest_name}» отклонён.")
+            elif action == "mark_arrived":
+                visit.arrived_at = timezone.now()
+                visit.save(update_fields=["arrived_at"])
+                messages.info(request, f"Отмечен приход гостя: {visit.guest_name}.")
+            elif action == "mark_left":
+                visit.left_at = timezone.now()
+                visit.save(update_fields=["left_at"])
+                messages.info(request, f"Отмечен уход гостя: {visit.guest_name}.")
+            return redirect("guest_log")
+
+    today = date.today()
+    today_approved = (
+        GuestVisit.objects.select_related("host__user", "host__room")
+        .filter(visit_date=today, status=GuestVisit.Status.APPROVED)
+        .order_by("time_from", "guest_name")
+        if can_manage
+        else []
+    )
+
+    if can_manage:
+        visits = GuestVisit.objects.select_related("host__user", "host__room", "approved_by").all()[:100]
+    elif profile:
+        visits = GuestVisit.objects.select_related("approved_by").filter(host=profile)[:50]
+    else:
+        visits = []
+
+    return render(
+        request,
+        "accounts/guest_log.html",
+        {
+            "visits": visits,
+            "today_approved": today_approved,
+            "can_manage": can_manage,
+            "profile": profile,
+            "today": today,
+        },
+    )

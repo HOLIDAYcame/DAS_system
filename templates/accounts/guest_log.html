@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Журнал гостей{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-person-vcard text-primary me-2"></i>Электронный журнал гостей</h4>
+        <small class="text-body-secondary">Оформление пропусков для гостей и контроль прихода/ухода на вахте</small>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+{% if can_manage %}
+<!-- Блок для вахты: Разрешённые гости на сегодня -->
+<div class="card shadow-sm border-primary mb-4">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-bold small"><i class="bi bi-door-open text-primary me-1"></i>Вахта на сегодня ({{ today|date:"d.m.Y" }})</span>
+        <span class="badge bg-primary">Одобрено: {{ today_approved|length }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Гость</th>
+                    <th>К кому (комн.)</th>
+                    <th>Время</th>
+                    <th>Статус визита</th>
+                    <th class="text-end">Отметка вахты</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in today_approved %}
+                <tr>
+                    <td>
+                        <strong>{{ g.guest_name }}</strong>
+                        {% if g.guest_doc %}<div class="text-body-secondary" style="font-size: 0.72rem;">Док: {{ g.guest_doc }}</div>{% endif %}
+                    </td>
+                    <td>{{ g.host.user.full_name }} (комн. {{ g.host.room.number|default:"—" }})</td>
+                    <td>{{ g.time_from|time:"H:i"|default:"—" }} – {{ g.time_to|time:"H:i"|default:"—" }}</td>
+                    <td>
+                        {% if g.left_at %}
+                            <span class="badge bg-secondary">Ушёл в {{ g.left_at|time:"H:i" }}</span>
+                        {% elif g.arrived_at %}
+                            <span class="badge bg-success">В общежитии с {{ g.arrived_at|time:"H:i" }}</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">Ожидается</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="visit_id" value="{{ g.id }}">
+                            {% if not g.arrived_at %}
+                                <button type="submit" name="action" value="mark_arrived" class="btn btn-success btn-sm py-0">Пришёл</button>
+                            {% elif not g.left_at %}
+                                <button type="submit" name="action" value="mark_left" class="btn btn-outline-secondary btn-sm py-0">Ушёл</button>
+                            {% else %}
+                                <span class="text-body-secondary">Завершён</span>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-body-secondary py-3">На сегодня одобренных визитов нет.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    {% if profile %}
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold mb-3">Оформить заявку на гостя</h6>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create">
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">ФИО гостя *</label>
+                        <input type="text" name="guest_name" class="form-control form-control-sm" required placeholder="Петров Пётр Петрович">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Паспорт / студбилет</label>
+                        <input type="text" name="guest_doc" class="form-control form-control-sm" placeholder="Серия и номер">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Дата визита *</label>
+                        <input type="date" name="visit_date" value="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small mb-0">Время с</label>
+                            <input type="time" name="time_from" value="15:00" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small mb-0">До (макс. 22:00)</label>
+                            <input type="time" name="time_to" value="21:00" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Цель визита</label>
+                        <input type="text" name="purpose" class="form-control form-control-sm" placeholder="Совместная подготовка к экзамену">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Отправить на согласование</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{% if profile %}col-lg-8{% else %}col-12{% endif %}">
+        <div class="card shadow-sm">
+            <div class="card-header py-2 fw-bold small">{% if can_manage %}Все заявки на гостей{% else %}Мои заявки{% endif %}</div>
+            <div class="list-group list-group-flush">
+                {% for v in visits %}
+                <div class="list-group-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                    <div>
+                        <strong>{{ v.guest_name }}</strong>
+                        <span class="badge {% if v.status == 'approved' %}bg-success{% elif v.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %} ms-1">{{ v.get_status_display }}</span>
+                        <div class="text-body-secondary">
+                            {{ v.visit_date|date:"d.m.Y" }} ({{ v.time_from|time:"H:i"|default:"—" }}–{{ v.time_to|time:"H:i"|default:"—" }})
+                            {% if can_manage %} · к {{ v.host.user.full_name }} (комн. {{ v.host.room.number|default:"—" }}){% endif %}
+                            {% if v.purpose %} · {{ v.purpose }}{% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex gap-1">
+                        {% if can_manage and v.status == 'pending' %}
+                        <form method="post" class="d-flex gap-1 m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="visit_id" value="{{ v.id }}">
+                            <button type="submit" name="action" value="approve" class="btn btn-success btn-sm py-0">Разрешить</button>
+                            <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm py-0">Отклонить</button>
+                        </form>
+                        {% elif profile and v.host_id == profile.id and v.status == 'pending' %}
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="visit_id" value="{{ v.id }}">
+                            <button type="submit" name="action" value="cancel" class="btn btn-outline-secondary btn-sm py-0">Отменить</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary py-4 small">Заявок на гостей пока нет.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

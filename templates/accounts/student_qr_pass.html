@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}QR-пропуск — {{ profile.user.full_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-info py-2 small">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    {% if profile.photo %}
+                        <img src="{% url 'student_document_view' profile.id 'photo' %}" alt="Фото" class="rounded-3 border" style="width: 84px; height: 112px; object-fit: cover;">
+                    {% else %}
+                        <div class="rounded-3 border bg-body-tertiary d-flex align-items-center justify-content-center text-body-secondary" style="width: 84px; height: 112px;">
+                            <i class="bi bi-person fs-1"></i>
+                        </div>
+                    {% endif %}
+                    <div>
+                        <span class="badge {% if profile.is_evicted %}bg-danger{% else %}bg-success{% endif %} mb-1">
+                            {% if profile.is_evicted %}Выселен{% else %}Проживает в {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endif %}
+                        </span>
+                        <h5 class="fw-bold mb-0">{{ profile.user.full_name }}</h5>
+                        <div class="small text-body-secondary">
+                            Комната: <strong>{{ profile.room.number|default:"—" }}</strong>
+                            {% if profile.room and profile.room.sector %} · {{ profile.room.sector.name }}{% endif %}
+                        </div>
+                        <div class="small text-body-secondary">{{ profile.institute|default:"—" }} · гр. {{ profile.group_number|default:"—" }} ({{ profile.course }} к.)</div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 small">
+                    <span class="badge {% if fluro_ok %}bg-success-subtle text-success border{% else %}bg-danger-subtle text-danger border{% endif %}">
+                        Флюорография: {% if fluro_ok %}до {{ profile.fluorography_until|date:"d.m.Y" }}{% else %}просрочена / нет{% endif %}
+                    </span>
+                    <span class="badge bg-body-secondary text-body border">Бельё на руках: {{ active_linen }}</span>
+                    <span class="badge {% if acts_count %}bg-danger{% else %}bg-secondary{% endif %}">Актов: {{ acts_count }}</span>
+                </div>
+
+                {% if can_edit_student %}
+                <div class="mt-3 pt-2 border-top">
+                    <a href="{% url 'student_edit' profile.id %}" class="btn btn-outline-primary btn-sm">Открыть полную карточку</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if is_staff_role and not profile.is_evicted %}
+        <div class="card shadow-sm">
+            <div class="card-header py-2 fw-bold small"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Быстрые действия по QR-пропуску</div>
+            <div class="card-body">
+                <!-- 1. Отметить на мероприятии -->
+                <form method="post" class="d-flex gap-2 mb-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="quick_event">
+                    <select name="event_id" class="form-select form-select-sm" required>
+                        <option value="">— Отметить явку на мероприятие —</option>
+                        {% for ev in recent_events %}
+                            <option value="{{ ev.id }}">{{ ev.date|date:"d.m.Y" }} · {{ ev.title }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-success btn-sm text-nowrap">Отметить</button>
+                </form>
+
+                <!-- 2. Выдать бельё (завхоз / комендант) -->
+                {% if can_linen %}
+                <form method="post" class="d-flex gap-2 mb-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="quick_linen">
+                    <input type="number" name="sets_count" value="1" min="1" max="5" class="form-control form-control-sm" style="max-width: 90px;">
+                    <button type="submit" class="btn btn-outline-primary btn-sm flex-fill">Выдать комплект(ов) белья</button>
+                </form>
+                {% endif %}
+
+                <!-- 3. Быстрый акт о нарушении -->
+                <form method="post" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="quick_act">
+                    <input type="text" name="reason" class="form-control form-control-sm" placeholder="Причина акта (напр. шум после 22:00)..." required>
+                    <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap" onclick="return confirm('Оформить акт (−10 баллов)?')">Оформить акт</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

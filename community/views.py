@@ -79,6 +79,13 @@ def _check_merch_milestone(student, actor=None):
                     "Подойдите к профоргу или культоргу студсовета, чтобы забрать фирменную раздатку."
                 ),
             )
+            from .gateway import send_external_notification
+            send_external_notification(
+                student.user,
+                f"Вы заработали подарок! ({milestone} мероприятий)",
+                f"Поздравляем! Вы собрали {milestone} отметок за посещение мероприятий. Подойдите в студсовет за раздаткой.",
+                category=Notification.Category.EVENT,
+            )
 
 def _can_create_event(user):
     return user.role in {"cultural", "sport", "sanitary", "chairman", "commandant"} or user.is_superuser
@@ -510,7 +517,13 @@ def messages_hub(request):
                     for u in recipients
                 ]
                 Notification.objects.bulk_create(notifs)
-                messages.success(request, f"Рассылка отправлена ({len(notifs)} чел.).")
+                from .gateway import send_external_notification
+                vk_sent = 0
+                for u in recipients:
+                    if u.vk_id and send_external_notification(u, title, text, category=category):
+                        vk_sent += 1
+                extra = f", продублировано в ВК: {vk_sent}" if vk_sent else ""
+                messages.success(request, f"Рассылка отправлена ({len(notifs)} чел.{extra}).")
             return redirect("messages_hub")
 
     notifications = Notification.objects.select_related("sender").filter(recipient=request.user)[:50]

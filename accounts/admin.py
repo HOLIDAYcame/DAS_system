@@ -1,8 +1,18 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Room, Sector, StudentProfile, User, ViolationAct
+from .models import Room, Sector, StudentProfile, User, ViolationAct, DormSettings, AuditLog, GuestVisit, RoomTransferRequest
 from django import forms
-from .models import DormSettings, AuditLog
+
+@admin.register(RoomTransferRequest)
+class RoomTransferRequestAdmin(admin.ModelAdmin):
+    list_display = ("student", "from_room", "desired_room", "assigned_room", "status", "created_at")
+    list_filter = ("status", "created_at")
+
+
+@admin.register(GuestVisit)
+class GuestVisitAdmin(admin.ModelAdmin):
+    list_display = ("visit_date", "guest_name", "host", "status", "arrived_at", "left_at")
+    list_filter = ("status", "visit_date")
 
 @admin.register(AuditLog)
 class AuditLogAdmin(admin.ModelAdmin):
@@ -30,11 +40,11 @@ class ViolationActInline(admin.TabularInline):
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    list_display = ("username", "full_name", "role", "phone", "telegram_id")
+    list_display = ("username", "full_name", "role", "phone", "telegram_id", "vk_id")
     list_filter = ("role", "is_active")
     search_fields = ("username", "first_name", "last_name", "patronymic", "phone")
     fieldsets = UserAdmin.fieldsets + (
-        ("Дополнительно", {"fields": ("patronymic", "role", "phone", "telegram_id")}),
+        ("Дополнительно", {"fields": ("patronymic", "role", "phone", "telegram_id", "vk_id")}),
     )
 
 

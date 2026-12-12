@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Переселение и обмен комнатами{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-arrow-left-right text-primary me-2"></i>Переселение и обмен комнатами</h4>
+        <small class="text-body-secondary">Подача заявок на смену комнаты и история переводов</small>
+    </div>
+    {% if can_manage %}
+        <a href="{% url 'rooms_chessboard' %}" class="btn btn-outline-primary btn-sm">Открыть шахматку</a>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-info py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="row g-4">
+    {% if profile %}
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold mb-2">Подать заявку на переселение</h6>
+                <div class="small text-body-secondary mb-3">
+                    Ваша текущая комната: <strong>{{ profile.room.number|default:"не назначена" }}</strong>
+                </div>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create">
+                    <div class="mb-2">
+                        <label class="form-label small mb-0">Желаемая комната (необязательно)</label>
+                        <select name="desired_room_id" class="form-select form-select-sm">
+                            <option value="">— Любая свободная —</option>
+                            {% for item in rooms_info %}
+                                <option value="{{ item.room.id }}">
+                                    Комн. {{ item.room.number }} ({{ item.occupied }}/{{ item.room.capacity }}{% if item.free %}, мест: {{ item.free }}{% else %}, занята{% endif %})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small mb-0">Причина и пожелания *</label>
+                        <textarea name="reason" rows="3" class="form-control form-control-sm" placeholder="Например: хочу переселиться к одногруппнику в комн. 312..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Отправить заявку</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="{% if profile %}col-lg-8{% else %}col-12{% endif %}">
+        {% for t in transfers %}
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <strong>{{ t.student.user.full_name }}</strong>
+                        <span class="small text-body-secondary ms-1">· {{ t.created_at|date:"d.m.Y H:i" }}</span>
+                        <div class="small mt-1">
+                            Из комн. <strong>{{ t.from_room.number|default:"—" }}</strong>
+                            → Желаемая: <strong>{{ t.desired_room.number|default:"любая" }}</strong>
+                            {% if t.assigned_room %} → <span class="text-success fw-bold">Назначена: {{ t.assigned_room.number }}</span>{% endif %}
+                        </div>
+                    </div>
+                    <span class="badge {% if t.status == 'approved' %}bg-success{% elif t.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                        {{ t.get_status_display }}
+                    </span>
+                </div>
+
+                <p class="small mb-2">{{ t.reason }}</p>
+                {% if t.decision_comment %}
+                    <div class="small text-body-secondary mb-2"><strong>Комментарий:</strong> {{ t.decision_comment }}</div>
+                {% endif %}
+
+                {% if can_manage and t.status == 'pending' %}
+                <form method="post" class="row g-2 align-items-end pt-2 border-top">
+                    {% csrf_token %}
+                    <input type="hidden" name="transfer_id" value="{{ t.id }}">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Переселить в комнату</label>
+                        <select name="assigned_room_id" class="form-select form-select-sm">
+                            <option value="">— Выберите комнату —</option>
+                            {% for item in rooms_info %}
+                                <option value="{{ item.room.id }}" {% if t.desired_room_id == item.room.id %}selected{% endif %}>
+                                    Комн. {{ item.room.number }} ({{ item.occupied }}/{{ item.room.capacity }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0">Комментарий</label>
+                        <input type="text" name="decision_comment" class="form-control form-control-sm" placeholder="Необязательно">
+                    </div>
+                    <div class="col-md-4 d-flex gap-1">
+                        <button type="submit" name="action" value="approve" class="btn btn-success btn-sm flex-fill">Одобрить</button>
+                        <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">Отклонить</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="card shadow-sm">
+            <div class="card-body text-center text-body-secondary small py-4">Заявок на переселение пока нет.</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

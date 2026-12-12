@@ -34,6 +34,8 @@ def run_automated_reminders(actor=None):
             title=title,
             message=message,
         )
+        from .gateway import send_external_notification
+        send_external_notification(user, title, message, category=category)
         recent_sent.add(key)
         return True
 
