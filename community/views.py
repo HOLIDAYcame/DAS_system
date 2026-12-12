@@ -13,6 +13,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.models import Sector, StudentProfile, User
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from accounts.models import AuditLog
+from accounts.utils import log_audit
+from django.core.paginator import Paginator
 from .models import (
     Budget,
     BudgetItem,
@@ -2021,6 +2024,7 @@ def council_manage(request):
                     order=order,
                 )
                 messages.success(request, f"{target_user.full_name} назначен(а) на должность ({target_user.get_role_display()}).")
+                log_audit(request, AuditLog.Category.ROLE, "Назначение в студсовет", f"{target_user.full_name} → {target_user.get_role_display()}")
             return redirect("council_manage")
 
         elif action == "update_card":
@@ -2053,6 +2057,7 @@ def council_manage(request):
                 card.user.save(update_fields=["role"])
             card.delete()
             messages.info(request, f"{name} снят(а) с должности, роль возвращена в «Студент».")
+            log_audit(request, AuditLog.Category.ROLE, "Снятие с должности СС", name)  # или u.full_name
             return redirect("council_manage")
 
         elif action == "demote_user":
@@ -2062,6 +2067,7 @@ def council_manage(request):
             u.role = User.Role.STUDENT
             u.save(update_fields=["role"])
             messages.info(request, f"Полномочия пользователя {u.full_name} сняты.")
+            log_audit(request, AuditLog.Category.ROLE, "Снятие с должности СС", name)  # или u.full_name
             return redirect("council_manage")
 
     cards = CouncilMember.objects.select_related("user__student_profile__room").all()
@@ -2234,7 +2240,10 @@ def media_edit(request, post_id):
         messages.success(request, "Пост обновлён.")
         return redirect("media_list")
 
-    return render(request, "community/media_edit.html", {"post": post})
+    paginator = Paginator(posts, 10)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(request, "community/media_edit.html", {"posts": page_obj.object_list, "page_obj": page_obj})
 
 
 @login_required

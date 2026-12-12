@@ -275,6 +275,9 @@
                         {% endif %}
                         <li><a class="dropdown-item" href="{% url 'rooms_chessboard' %}"><i class="bi bi-grid-3x3-gap me-2"></i>Шахматка расселения</a></li>
                         <li><a class="dropdown-item" href="{% url 'linen_list' %}"><i class="bi bi-layers me-2"></i>Журнал белья</a></li>
+                        {% if user.role == 'commandant' or user.role == 'chairman' or user.is_superuser %}
+                            <li><a class="dropdown-item" href="{% url 'audit_log' %}"><i class="bi bi-shield-check me-2"></i>Журнал аудита и бэкап</a></li>
+                        {% endif %}
                         {% if user.role == 'commandant' or user.is_superuser %}
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear me-2"></i>Админка</a></li>

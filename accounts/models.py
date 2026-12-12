@@ -336,3 +336,40 @@ class DormSettings(models.Model):
         if obj is None:
             obj = cls.objects.create()
         return obj
+
+class AuditLog(models.Model):
+    """Журнал аудита критичных действий (безопасность и контроль 11 ролей)."""
+    class Category(models.TextChoices):
+        ROLE = "role", "Роли и студсовет"
+        EVICTION = "eviction", "Заселение / выселение"
+        ACT = "act", "Акты и штрафы"
+        STUDENT = "student", "База студентов"
+        SYSTEM = "system", "Система и бэкапы"
+
+    actor = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="audit_logs",
+        verbose_name="Кто выполнил",
+    )
+    category = models.CharField(
+        "Раздел",
+        max_length=20,
+        choices=Category.choices,
+        default=Category.SYSTEM,
+    )
+    action = models.CharField("Действие", max_length=200)
+    details = models.TextField("Подробности", blank=True)
+    ip_address = models.GenericIPAddressField("IP-адрес", null=True, blank=True)
+    created_at = models.DateTimeField("Время", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Запись аудита"
+        verbose_name_plural = "Журнал аудита"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        who = self.actor.full_name if self.actor else "Система"
+        return f"[{self.created_at:%d.%m.%Y %H:%M}] {who}: {self.action}"

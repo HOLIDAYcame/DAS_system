@@ -7,6 +7,7 @@ from datetime import date
 from django.http import HttpResponseForbidden
 from accounts.models import Room, StudentProfile
 from .models import LinenRecord, RepairRequest
+from django.core.paginator import Paginator
 
 
 def _can_manage_repairs(user):
@@ -115,11 +116,15 @@ def linen_list(request):
         .order_by("room__number", "user__last_name")
     )
 
+    paginator = Paginator(records, 30)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
     return render(
         request,
         "maintenance/linen_list.html",
         {
-            "records": records,
+            "records": page_obj.object_list,
+            "page_obj": page_obj,
             "students": students,
             "q": q,
             "status_filter": status_filter,

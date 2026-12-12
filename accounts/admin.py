@@ -2,7 +2,17 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import Room, Sector, StudentProfile, User, ViolationAct
 from django import forms
-from .models import DormSettings
+from .models import DormSettings, AuditLog
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "actor", "category", "action", "ip_address")
+    list_filter = ("category", "created_at")
+    search_fields = ("action", "details", "actor__last_name", "actor__username")
+    readonly_fields = ("actor", "category", "action", "details", "ip_address", "created_at")
+
+    def has_add_permission(self, request):
+        return False
 
 class DormSettingsForm(forms.ModelForm):
     class Meta:

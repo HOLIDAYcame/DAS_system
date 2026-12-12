@@ -13,7 +13,9 @@ from django.db.models import Q
 from datetime import date, datetime, timedelta
 from .models import DormSettings, Room, StudentProfile, User, ViolationAct
 from community.models import EventAttendance, MerchReward
-
+from django.core.paginator import Paginator
+from .models import AuditLog
+from .utils import log_audit
 
 def _can_view_students_db(user):
     return user.role in {"commandant", "chairman", "secretary"} or user.is_superuser
@@ -217,11 +219,16 @@ def student_database(request):
     }
     students.sort(key=sort_keys.get(sort_by, _room_key), reverse=reverse)
 
+    paginator = Paginator(students, 50)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    
     return render(
         request,
         "accounts/student_database.html",
         {
-            "students": students,
+            "students": page_obj.object_list,
+            "page_obj": page_obj,
+            "total_students": paginator.count,
             "q": q,
             "sort_by": sort_by,
             "direction": direction,
@@ -291,6 +298,10 @@ def acts_list(request):
 
         if action == "delete" and can_delete:
             act_id = request.POST.get("act_id")
+            act_obj = ViolationAct.objects.select_related("student__user").filter(id=act_id).first()
+            if act_obj:
+                log_audit(request, AuditLog.Category.ACT, "Удалён акт о нарушении", f"{act_obj.student.user.full_name}: {act_obj.reason}")
+                act_obj.delete()
             ViolationAct.objects.filter(id=act_id).delete()
             messages.info(request, "Акт удалён.")
             return redirect("acts_list")
@@ -330,11 +341,15 @@ def acts_list(request):
         .order_by("room__number", "user__last_name")
     )
 
+    paginator = Paginator(acts, 25)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
     return render(
         request,
         "accounts/acts_list.html",
         {
-            "acts": acts,
+            "acts": page_obj.object_list,
+            "page_obj": page_obj,
             "students": students,
             "q": q,
             "can_delete": can_delete,
@@ -826,6 +841,7 @@ def eviction_hub(request):
                     request,
                     f"Студент {profile.user.full_name} выселен, удалён из основной базы и перенесён в архив.",
                 )
+                log_audit(request, AuditLog.Category.EVICTION, "Завершено выселение", f"{profile.user.full_name} (бывш. комн. {profile.evicted_from_room})")
 
         elif action == "restore_student":
             profile.is_evicted = False
@@ -839,6 +855,7 @@ def eviction_hub(request):
             profile.user.is_active = True
             profile.user.save()
             messages.success(request, f"Студент {profile.user.full_name} восстановлен в основную базу.")
+            log_audit(request, AuditLog.Category.EVICTION, "Студент восстановлен из архива", profile.user.full_name)
 
         return redirect("eviction_hub")
 
@@ -1076,6 +1093,7 @@ def student_edit(request, profile_id):
             profile.photo = request.FILES["photo"]
 
         profile.save()
+        log_audit(request, AuditLog.Category.STUDENT, "Отредактирована карточка студента", f"{u.full_name} (ID #{profile.id})")
         messages.success(request, f"Карточка студента {u.full_name} сохранена.")
         return redirect("student_database")
 
@@ -1471,3 +1489,74 @@ def rooms_chessboard(request):
             },
         },
     )
+
+@login_required
+def audit_log_view(request):
+    """Журнал аудита критичных действий + кнопка резервного копирования БД."""
+    if request.user.role not in {"commandant", "chairman"} and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ к журналу аудита только для коменданта, председателя и администратора.")
+
+    q = request.GET.get("q", "").strip()
+    cat = request.GET.get("category", "").strip()
+
+    logs_qs = AuditLog.objects.select_related("actor").all()
+    if cat in dict(AuditLog.Category.choices):
+        logs_qs = logs_qs.filter(category=cat)
+
+    if q:
+        q_low = q.lower()
+        logs_list = [
+            item for item in logs_qs
+            if q_low in f"{item.action} {item.details} {item.actor.full_name if item.actor else ''}".lower()
+        ]
+    else:
+        logs_list = list(logs_qs)
+
+    paginator = Paginator(logs_list, 30)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "accounts/audit_log.html",
+        {
+            "page_obj": page_obj,
+            "logs": page_obj.object_list,
+            "categories": AuditLog.Category.choices,
+            "selected_category": cat,
+            "q": q,
+            "can_backup": request.user.role == "commandant" or request.user.is_superuser,
+        },
+    )
+
+
+@login_required
+def download_db_backup(request):
+    """Скачивание резервной копии базы данных (только комендант и суперпользователь)."""
+    if request.user.role != "commandant" and not request.user.is_superuser:
+        return HttpResponseForbidden("Скачивать бэкап могут только комендант и администратор.")
+
+    import os
+    from io import StringIO
+    from django.conf import settings
+    from django.core.management import call_command
+
+    stamp = date.today().strftime("%Y-%m-%d")
+    db_cfg = settings.DATABASES["default"]
+
+    log_audit(request, AuditLog.Category.SYSTEM, "Скачивание резервной копии БД", f"Движок: {db_cfg['ENGINE']}")
+
+    if "sqlite3" in db_cfg["ENGINE"]:
+        db_path = str(db_cfg["NAME"])
+        if os.path.exists(db_path):
+            return FileResponse(
+                open(db_path, "rb"),
+                as_attachment=True,
+                filename=f"das_backup_{stamp}.sqlite3",
+            )
+
+    # Универсальный JSON-бэкап (если используется PostgreSQL)
+    buf = StringIO()
+    call_command("dumpdata", exclude=["contenttypes", "auth.permission"], indent=2, stdout=buf)
+    response = HttpResponse(buf.getvalue(), content_type="application/json; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="das_backup_{stamp}.json"'
+    return response

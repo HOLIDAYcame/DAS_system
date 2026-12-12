@@ -39,3 +39,24 @@ def compress_uploaded_image(field_file, max_side=1280, quality=82):
     except Exception:
         # Если файл повреждён или нестандартный — сохраняем как есть
         return
+
+def log_audit(request, category, action, details=""):
+    """Записывает критичное действие в журнал аудита."""
+    from .models import AuditLog
+
+    actor = getattr(request, "user", None)
+    if actor and not actor.is_authenticated:
+        actor = None
+
+    ip = None
+    if request:
+        xff = request.META.get("HTTP_X_FORWARDED_FOR")
+        ip = xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR")
+
+    AuditLog.objects.create(
+        actor=actor,
+        category=category,
+        action=action[:200],
+        details=details,
+        ip_address=ip,
+    )

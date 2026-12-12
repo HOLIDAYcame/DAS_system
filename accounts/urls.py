@@ -45,4 +45,6 @@ urlpatterns = [
     path("students/import-wizard/", views.import_students_wizard, name="import_students_wizard"),
     path("students/import-template/", views.download_import_template, name="download_import_template"),
     path("rooms/", views.rooms_chessboard, name="rooms_chessboard"),
+    path("audit-log/", views.audit_log_view, name="audit_log"),
+    path("backup/download/", views.download_db_backup, name="download_db_backup"),
 ]
