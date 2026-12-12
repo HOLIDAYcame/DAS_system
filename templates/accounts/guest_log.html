@@ -124,21 +124,23 @@
                 <div class="list-group-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
                     <div>
                         <strong>{{ v.guest_name }}</strong>
-                        <span class="badge {% if v.status == 'approved' %}bg-success{% elif v.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %} ms-1">{{ v.get_status_display }}</span>
+                        <span class="badge {% if v.status == 'approved' %}bg-success{% elif v.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %} ms-1">
+                            {{ v.get_status_display }}
+                        </span>
                         {% if v.status == 'approved' and v.pass_token %}
                             <a href="{% url 'guest_qr_pass' v.id v.pass_token %}" class="btn btn-outline-success btn-sm py-0 ms-1">
                                 <i class="bi bi-qr-code me-1"></i>QR-пропуск
                             </a>
                         {% endif %}
                         <div class="text-body-secondary">
-                        <div class="text-body-secondary">
                             {{ v.visit_date|date:"d.m.Y" }} ({{ v.time_from|time:"H:i"|default:"—" }}–{{ v.time_to|time:"H:i"|default:"—" }})
                             {% if can_manage %} · к {{ v.host.user.full_name }} (комн. {{ v.host.room.number|default:"—" }}){% endif %}
                             {% if v.purpose %} · {{ v.purpose }}{% endif %}
                         </div>
                     </div>
+
                     <div class="d-flex gap-1">
-                        {% if can_manage and v.status == 'pending' %}
+                        {% if can_approve and v.status == 'pending' %}
                         <form method="post" class="d-flex gap-1 m-0">
                             {% csrf_token %}
                             <input type="hidden" name="visit_id" value="{{ v.id }}">
