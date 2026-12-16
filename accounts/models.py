@@ -1,8 +1,9 @@
 from datetime import date
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-from django.conf import settings
 from django.utils.dateparse import parse_date
+
 
 def _shift_years(d, years):
     if not d:

@@ -1,0 +1,445 @@
+/* ==========================================================================
+   DAS System — Пользовательские темы оформления (data-ui-style)
+   ========================================================================== */
+
+/* Снег для зимней темы скрыт во всех остальных стилях */
+.winter-snow {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1040;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   1. СКАНДИ (Пастельная светлая)
+   ========================================================================== */
+[data-ui-style="scandi"] {
+  --das-primary: #3b6e5c;
+  --das-navbar: #eef3f0;
+  --das-primary-soft: rgba(59, 110, 92, 0.16);
+}
+[data-ui-style="scandi"] body {
+  background-color: #f4f6f4 !important;
+  color: #24332d;
+}
+[data-ui-style="scandi"] .navbar-custom {
+  background-color: #e8efe9 !important;
+  border-bottom: 1px solid #d5e0d8;
+  box-shadow: none;
+}
+[data-ui-style="scandi"] .navbar-custom .navbar-brand,
+[data-ui-style="scandi"] .navbar-custom .nav-link,
+[data-ui-style="scandi"] .navbar-custom .text-white,
+[data-ui-style="scandi"] .navbar-custom .btn-outline-light,
+[data-ui-style="scandi"] .navbar-custom .btn-outline-secondary {
+  color: #24332d !important;
+  border-color: #b7c9be !important;
+}
+[data-ui-style="scandi"] .navbar-custom .nav-link.text-warning {
+  color: #8c5a18 !important;
+}
+[data-ui-style="scandi"] .navbar-custom .nav-link.text-info {
+  color: #2c6e7a !important;
+}
+[data-ui-style="scandi"] .navbar-custom .navbar-toggler-icon {
+  filter: invert(1);
+}
+[data-ui-style="scandi"] .card {
+  background-color: #fbfcfa;
+  border: 1px solid #dce5de !important;
+  border-left: 4px solid #7ca392 !important;
+  border-radius: 1rem;
+  box-shadow: 0 4px 14px rgba(36, 51, 45, 0.04) !important;
+}
+[data-ui-style="scandi"] .card-header {
+  background-color: #f1f5f2;
+  border-bottom-color: #dce5de;
+}
+[data-ui-style="scandi"] .btn {
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   2. ГРАФИТ (OLED Монохром)
+   ========================================================================== */
+[data-ui-style="graphite"] {
+  --das-primary: #a1a1aa;
+  --das-navbar: #09090b;
+  --das-primary-soft: rgba(161, 161, 170, 0.2);
+}
+[data-ui-style="graphite"] body {
+  background-color: #09090b !important;
+  color: #e4e4e7;
+}
+[data-ui-style="graphite"] .navbar-custom {
+  background-color: #09090b !important;
+  border-bottom: 1px solid #27272a;
+}
+[data-ui-style="graphite"] .card,
+[data-ui-style="graphite"] .dropdown-menu {
+  background-color: #141417 !important;
+  border: 1px solid #27272a !important;
+  box-shadow: none !important;
+}
+[data-ui-style="graphite"] .card-header,
+[data-ui-style="graphite"] .card-footer {
+  background-color: #18181b !important;
+  border-color: #27272a !important;
+}
+[data-ui-style="graphite"] .btn-primary {
+  background-color: #27272a !important;
+  border-color: #52525b !important;
+  color: #fafafa !important;
+}
+[data-ui-style="graphite"] .btn-primary:hover {
+  background-color: #3f3f46 !important;
+}
+
+/* ==========================================================================
+   3. КИБЕР (ИУАИТ / Sci-Fi HUD)
+   ========================================================================== */
+[data-ui-style="cyber"] {
+  --das-primary: #06b6d4;
+  --das-navbar: #06101c;
+  --das-primary-soft: rgba(6, 182, 212, 0.25);
+}
+[data-ui-style="cyber"] body {
+  background-color: #07121f !important;
+  background-image:
+    linear-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+  color: #d8f3ff;
+}
+[data-ui-style="cyber"] .navbar-custom {
+  background-color: rgba(6, 16, 28, 0.92) !important;
+  border-bottom: 1px solid rgba(6, 182, 212, 0.4);
+  box-shadow: 0 0 18px rgba(6, 182, 212, 0.14);
+}
+[data-ui-style="cyber"] .card,
+[data-ui-style="cyber"] .dropdown-menu {
+  background-color: rgba(11, 24, 41, 0.88) !important;
+  border: 1px solid rgba(6, 182, 212, 0.35) !important;
+  border-left: 3px solid #06b6d4 !important;
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.08) !important;
+  backdrop-filter: blur(8px);
+}
+[data-ui-style="cyber"] .card-header {
+  background-color: rgba(6, 182, 212, 0.08) !important;
+  border-bottom-color: rgba(6, 182, 212, 0.25) !important;
+}
+[data-ui-style="cyber"] .btn-primary {
+  background-color: #0891b2 !important;
+  border-color: #22d3ee !important;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.28);
+}
+[data-ui-style="cyber"] h1,
+[data-ui-style="cyber"] h2,
+[data-ui-style="cyber"] h3,
+[data-ui-style="cyber"] h4,
+[data-ui-style="cyber"] .navbar-brand {
+  font-family: "JetBrains Mono", "Inter", monospace;
+  letter-spacing: -0.02em;
+}
+
+/* ==========================================================================
+   4. ТАТАРСТАН (Изумруд и Золото КНИТУ)
+   ========================================================================== */
+[data-ui-style="tatarstan"] {
+  --das-primary: #c89b3c;
+  --das-navbar: #0b3b24;
+  --das-primary-soft: rgba(200, 155, 60, 0.25);
+}
+[data-ui-style="tatarstan"] body {
+  background-color: #092b1b !important;
+  background-image:
+    radial-gradient(
+      circle at 20% 20%,
+      rgba(200, 155, 60, 0.08),
+      transparent 45%
+    ),
+    radial-gradient(circle at 80% 0%, rgba(16, 120, 70, 0.22), transparent 50%);
+  color: #eef5f0;
+}
+[data-ui-style="tatarstan"] .navbar-custom {
+  background-color: #0a3520 !important;
+  border-bottom: 2px solid #c89b3c;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+[data-ui-style="tatarstan"] .card,
+[data-ui-style="tatarstan"] .dropdown-menu {
+  background-color: #0f3d27 !important;
+  border: 1px solid rgba(200, 155, 60, 0.45) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22) !important;
+}
+[data-ui-style="tatarstan"] .card-header {
+  background: linear-gradient(
+    90deg,
+    rgba(200, 155, 60, 0.14),
+    rgba(200, 155, 60, 0.03)
+  ) !important;
+  border-bottom: 1px dashed rgba(200, 155, 60, 0.45) !important;
+}
+[data-ui-style="tatarstan"] .btn-primary {
+  background-color: #b8892c !important;
+  border-color: #e2bd6b !important;
+  color: #ffffff !important;
+}
+[data-ui-style="tatarstan"] .text-primary {
+  color: #e6c26b !important;
+}
+
+/* ==========================================================================
+   5. САКУРА (Тёмная роза и розовое золото)
+   ========================================================================== */
+[data-ui-style="sakura"] {
+  --das-primary: #e0829d;
+  --das-navbar: #24131e;
+  --das-primary-soft: rgba(224, 130, 157, 0.25);
+}
+[data-ui-style="sakura"] body {
+  background-color: #1c0f18 !important;
+  background-image:
+    radial-gradient(
+      circle at 85% 15%,
+      rgba(224, 130, 157, 0.14),
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 15% 85%,
+      rgba(212, 165, 116, 0.08),
+      transparent 45%
+    );
+  color: #f7e9ef;
+}
+[data-ui-style="sakura"] .navbar-custom {
+  background-color: #261420 !important;
+  border-bottom: 1px solid rgba(224, 130, 157, 0.35);
+}
+[data-ui-style="sakura"] .card,
+[data-ui-style="sakura"] .dropdown-menu {
+  background-color: rgba(44, 24, 37, 0.88) !important;
+  border: 1px solid rgba(224, 130, 157, 0.32) !important;
+  border-radius: 1rem;
+}
+[data-ui-style="sakura"] .card-header {
+  background-color: rgba(224, 130, 157, 0.09) !important;
+  border-bottom-color: rgba(224, 130, 157, 0.22) !important;
+}
+[data-ui-style="sakura"] h1,
+[data-ui-style="sakura"] h2,
+[data-ui-style="sakura"] h3,
+[data-ui-style="sakura"] h4,
+[data-ui-style="sakura"] h5 {
+  font-family: "Playfair Display", Georgia, serif;
+  color: #fce8ef;
+}
+[data-ui-style="sakura"] .btn-primary {
+  background: linear-gradient(135deg, #d97592, #c46384) !important;
+  border-color: #f2a7be !important;
+}
+
+/* ==========================================================================
+   6. РЕТРО 2010 (Aero / старый ВК)
+   ========================================================================== */
+[data-ui-style="retro"] {
+  --das-primary: #4a76a8;
+  --das-navbar: #4a76a8;
+  --das-primary-soft: rgba(74, 118, 168, 0.22);
+}
+[data-ui-style="retro"] body {
+  background: linear-gradient(180deg, #dce6f0 0%, #edf2f7 100%) !important;
+  color: #1f2d3d;
+}
+[data-ui-style="retro"] .navbar-custom {
+  background: linear-gradient(
+    180deg,
+    #6b96c4 0%,
+    #4a76a8 52%,
+    #3d6491 100%
+  ) !important;
+  border-bottom: 1px solid #2b4c73;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+}
+[data-ui-style="retro"] .card {
+  background-color: #ffffff;
+  border: 1px solid #b8c9dc !important;
+  border-radius: 0.5rem;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 2px 5px rgba(45, 76, 115, 0.1) !important;
+}
+[data-ui-style="retro"] .card-header {
+  background: linear-gradient(180deg, #f7fafd 0%, #e4edf6 100%);
+  border-bottom: 1px solid #c3d3e4;
+  color: #2b4c73;
+}
+[data-ui-style="retro"] .btn-primary {
+  background: linear-gradient(180deg, #6f9ecf 0%, #4a76a8 100%) !important;
+  border: 1px solid #355982 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+[data-ui-style="retro"] .btn-outline-secondary,
+[data-ui-style="retro"] .btn-outline-primary {
+  background: linear-gradient(180deg, #ffffff 0%, #e9f0f7 100%);
+}
+
+/* ==========================================================================
+   7. ПИКСЕЛЬ (8-bit / Ретро-игра)
+   ========================================================================== */
+[data-ui-style="pixel"] {
+  --das-primary: #38bdf8;
+  --das-navbar: #152536;
+  --das-primary-soft: rgba(56, 189, 248, 0.25);
+}
+[data-ui-style="pixel"] body {
+  background-color: #162433 !important;
+  color: #e6f1ff;
+}
+[data-ui-style="pixel"] .navbar-custom {
+  background-color: #101c29 !important;
+  border-bottom: 3px solid #3c5d7d;
+}
+[data-ui-style="pixel"] .card,
+[data-ui-style="pixel"] .btn,
+[data-ui-style="pixel"] .form-control,
+[data-ui-style="pixel"] .form-select,
+[data-ui-style="pixel"] .badge,
+[data-ui-style="pixel"] .dropdown-menu,
+[data-ui-style="pixel"] .alert {
+  border-radius: 0 !important;
+}
+[data-ui-style="pixel"] .card {
+  background-color: #1e3145 !important;
+  border: 2px solid #486b8f !important;
+  box-shadow: 4px 4px 0 #0b131c !important;
+}
+[data-ui-style="pixel"] .btn {
+  border-width: 2px !important;
+  box-shadow: 2px 2px 0 #0b131c;
+}
+[data-ui-style="pixel"] h1,
+[data-ui-style="pixel"] h2,
+[data-ui-style="pixel"] h3,
+[data-ui-style="pixel"] h4,
+[data-ui-style="pixel"] .navbar-brand {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   8. ЗИМНЯЯ (Новогодний ДАС + лёгкий снег)
+   ========================================================================== */
+[data-ui-style="winter"] {
+  --das-primary: #eab308;
+  --das-navbar: #0d2230;
+  --das-primary-soft: rgba(234, 179, 8, 0.24);
+}
+[data-ui-style="winter"] body {
+  background: linear-gradient(
+    160deg,
+    #0d2333 0%,
+    #102a2e 50%,
+    #0b1b29 100%
+  ) !important;
+  background-attachment: fixed;
+  color: #ecf7ff;
+}
+[data-ui-style="winter"] .navbar-custom {
+  background-color: rgba(11, 30, 44, 0.9) !important;
+  border-bottom: 1px solid rgba(186, 230, 253, 0.25);
+}
+[data-ui-style="winter"] .card,
+[data-ui-style="winter"] .dropdown-menu {
+  background-color: rgba(18, 43, 58, 0.82) !important;
+  border: 1px solid rgba(186, 230, 253, 0.24) !important;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+}
+[data-ui-style="winter"] .card-header {
+  background-color: rgba(186, 230, 253, 0.07) !important;
+  border-bottom-color: rgba(186, 230, 253, 0.18) !important;
+}
+[data-ui-style="winter"] h1,
+[data-ui-style="winter"] h2,
+[data-ui-style="winter"] h3,
+[data-ui-style="winter"] h4 {
+  color: #fde68a;
+}
+[data-ui-style="winter"] .btn-primary {
+  background-color: #ca8a04 !important;
+  border-color: #facc15 !important;
+  color: #0b1b29 !important;
+  font-weight: 600;
+}
+[data-ui-style="winter"] .winter-snow {
+  display: block;
+}
+[data-ui-style="winter"] .winter-snow::before,
+[data-ui-style="winter"] .winter-snow::after {
+  content: "";
+  position: absolute;
+  inset: -200px 0 0 0;
+  background-image:
+    radial-gradient(
+      2.5px 2.5px at 10% 20%,
+      rgba(255, 255, 255, 0.75) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      2px 2px at 30% 60%,
+      rgba(255, 255, 255, 0.55) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      3px 3px at 55% 30%,
+      rgba(255, 255, 255, 0.65) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      2px 2px at 75% 80%,
+      rgba(255, 255, 255, 0.5) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      2.5px 2.5px at 90% 45%,
+      rgba(255, 255, 255, 0.7) 50%,
+      transparent 100%
+    );
+  background-size: 360px 360px;
+  animation: dasSnowFall 14s linear infinite;
+}
+[data-ui-style="winter"] .winter-snow::after {
+  background-size: 240px 240px;
+  opacity: 0.55;
+  animation-duration: 22s;
+}
+@keyframes dasSnowFall {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(360px);
+  }
+}
+
+/* ==========================================================================
+   ПЕЧАТЬ: всегда чистая Ч/Б страница без скинов и снега
+   ========================================================================== */
+@media print {
+  .winter-snow {
+    display: none !important;
+  }
+  [data-ui-style] body,
+  [data-ui-style] .card {
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    font-family: "Times New Roman", serif !important;
+  }
+}

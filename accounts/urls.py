@@ -55,4 +55,6 @@ urlpatterns = [
     path("profile-changes/", views.profile_changes_moderation, name="profile_changes_moderation"),
     path("profile-changes/<int:req_id>/file/", views.pending_change_file_view, name="pending_change_file_view"),
     path("watchman/", views.watchman_dashboard, name="watchman_dashboard"),
+    path("register/check-username/", views.check_username_available, name="check_username_available"),
+    path("manager/", views.manager_dashboard, name="manager_dashboard"),
 ]

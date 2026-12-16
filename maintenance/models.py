@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.db import models
-from accounts.models import Room
 from accounts.models import Room, StudentProfile
 
 

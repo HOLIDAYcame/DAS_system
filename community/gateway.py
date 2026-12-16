@@ -4,7 +4,6 @@ import urllib.parse
 import urllib.request
 from django.conf import settings
 
-
 CATEGORY_PREFIX = {
     "summon": "🚨 [ВЫЗОВ В СТУДСОВЕТ]",
     "warning": "⚠️ [ВАЖНО]",

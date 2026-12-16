@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Хозчасть (Завхоз) — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0"><i class="bi bi-tools text-primary me-2"></i>Панель завхоза</h4>
+        <small class="text-body-secondary">Заявки на ремонт, выдача белья и инвентаря, приёмка при выселении</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'repair_list' %}" class="btn btn-primary btn-sm"><i class="bi bi-wrench me-1"></i>Все ремонты</a>
+        <a href="{% url 'linen_list' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-seam me-1"></i>Журнал белья</a>
+        <a href="{% url 'eviction_hub' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-door-open me-1"></i>Выселение</a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<!-- KPI 2×2 на телефоне, 4 в ряд на ПК -->
+<div class="row g-2 g-md-3 mb-4">
+    <div class="col-6 col-md-3">
+        <a href="{% url 'repair_list' %}" class="text-decoration-none">
+            <div class="card shadow-sm h-100 border-start border-4 border-primary">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-body-secondary">Новые ремонты</div>
+                    <div class="fs-3 fw-bold text-primary">{{ stats.new_repairs }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'repair_list' %}" class="text-decoration-none">
+            <div class="card shadow-sm h-100 border-start border-4 border-warning">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-body-secondary">В работе</div>
+                    <div class="fs-3 fw-bold text-warning">{{ stats.in_progress_repairs }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'linen_list' %}" class="text-decoration-none">
+            <div class="card shadow-sm h-100 border-start border-4 border-info">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-body-secondary">Бельё на руках</div>
+                    <div class="fs-3 fw-bold text-info">{{ stats.active_linen }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'eviction_hub' %}" class="text-decoration-none">
+            <div class="card shadow-sm h-100 border-start border-4 border-danger">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-body-secondary">Выселяются</div>
+                    <div class="fs-3 fw-bold text-danger">{{ stats.evictions }}</div>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Активные заявки на ремонт -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small"><i class="bi bi-wrench-adjustable text-primary me-1"></i>Активные заявки на ремонт</span>
+                <a href="{% url 'repair_list' %}" class="small text-decoration-none">Все заявки →</a>
+            </div>
+            <div class="list-group list-group-flush small">
+                {% for item in active_repairs %}
+                <div class="list-group-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <span class="badge bg-secondary me-1">{{ item.get_category_display }}</span>
+                        <strong>Комн. {{ item.room.number|default:"—" }}</strong>
+                        <span class="text-body-secondary">· {{ item.created_at|date:"d.m H:i" }}</span>
+                        <div class="mt-1">{{ item.description }}</div>
+                    </div>
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_repair_status">
+                        <input type="hidden" name="request_id" value="{{ item.id }}">
+                        <select name="status" onchange="this.form.submit()" class="form-select form-select-sm fw-semibold {% if item.status == 'new' %}border-primary text-primary{% else %}border-warning text-warning-emphasis{% endif %}">
+                            {% for code, label in repair_statuses %}
+                                <option value="{{ code }}" {% if item.status == code %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary py-4">Активных заявок на ремонт нет.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Выселяющиеся (приёмка белья и матрасов) -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-warning">
+            <div class="card-header py-2 fw-bold small">
+                <i class="bi bi-clipboard-check text-warning me-1"></i>Ждут приёмки при выселении
+            </div>
+            <div class="list-group list-group-flush small">
+                {% for s in active_evictions %}
+                <div class="list-group-item py-2 d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <strong>{{ s.user.full_name }}</strong>
+                        <div class="text-body-secondary">Комн. {{ s.room.number|default:"—" }}</div>
+                    </div>
+                    <a href="{% url 'eviction_hub' %}" class="btn btn-outline-warning btn-sm py-0">Принять</a>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary py-4">Сейчас никто не выселяется.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

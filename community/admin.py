@@ -1,28 +1,29 @@
 from django.contrib import admin
 from .models import (
+    BoardPost,
     Budget,
     BudgetItem,
     CouncilMember,
+    DashboardPoll,
+    DashboardPollOption,
     DirectMessage,
-    Event,
-    EventAttendance,
-    InfoArticle,
-    NewsPost,
-    Notification,
-    EventRaffleWinner,
-    MerchReward,
-    WorkPlan,
-    WorkPlanItem,
     ElectionCandidate,
     ElectionConference,
     ElectionPoll,
-    NormativeDocument,
-    QuizQuestion,
-    DashboardPoll,
-    DashboardPollOption,
-    BoardPost,
+    Event,
+    EventAttendance,
+    EventRaffleWinner,
+    InfoArticle,
     Initiative,
+    MerchReward,
+    NewsPost,
+    NormativeDocument,
+    Notification,
+    QuizQuestion,
+    WorkPlan,
+    WorkPlanItem,
 )
+
 
 class WorkPlanItemInline(admin.TabularInline):
     model = WorkPlanItem

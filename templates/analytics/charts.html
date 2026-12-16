@@ -78,105 +78,119 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
     const d = JSON.parse(document.getElementById("analytics-charts-data").textContent || "{}");
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--das-primary").trim() || "#0d6efd";
+    let allCharts = [];
+    let lastThemeKey = null;
 
     function getThemeColors() {
         const isDark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+        const accent = getComputedStyle(document.documentElement).getPropertyValue("--das-primary").trim() || "#4f46e5";
         return {
-            text: isDark ? "#dee2e6" : "#495057",
-            grid: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)",
+            key: `${isDark}_${accent}`,
+            text: isDark ? "#e2e8f0" : "#334155",
+            grid: isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)",
+            accent: accent,
         };
     }
 
-    const initColors = getThemeColors();
-    Chart.defaults.color = initColors.text;
-    Chart.defaults.borderColor = initColors.grid;
+    function renderAllCharts(force = false) {
+        const c = getThemeColors();
+        if (!force && c.key === lastThemeKey) return;
+        lastThemeKey = c.key;
 
-    const allCharts = [
+        allCharts.forEach(ch => ch.destroy());
+        allCharts = [];
+
+        const commonScales = {
+            x: { ticks: { color: c.text }, grid: { color: c.grid } },
+            y: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } },
+        };
+        const commonLegend = { labels: { color: c.text } };
+
         // 1. Участки
-        new Chart(document.getElementById("sectorChart"), {
+        allCharts.push(new Chart(document.getElementById("sectorChart"), {
             type: "bar",
             data: {
-                labels: d.sector_labels,
+                labels: d.sector_labels || [],
                 datasets: [
-                    { label: "Активность (%)", data: d.sector_activity, backgroundColor: accent, borderRadius: 4 },
-                    { label: "Актов (шт.)", data: d.sector_acts, backgroundColor: "#dc3545", borderRadius: 4 }
+                    { label: "Активность (%)", data: d.sector_activity || [], backgroundColor: c.accent, borderRadius: 4 },
+                    { label: "Актов (шт.)", data: d.sector_acts || [], backgroundColor: "#dc3545", borderRadius: 4 }
                 ]
             },
-            options: { responsive: true, scales: { y: { beginAtZero: true } } }
-        }),
+            options: {
+                responsive: true,
+                animation: false,
+                plugins: { legend: commonLegend },
+                scales: commonScales
+            }
+        }));
 
         // 2. Этажи
-        new Chart(document.getElementById("floorsChart"), {
+        allCharts.push(new Chart(document.getElementById("floorsChart"), {
             type: "bar",
             data: {
-                labels: d.floor_labels,
+                labels: d.floor_labels || [],
                 datasets: [
-                    { label: "Заселено", data: d.floor_occ_values, backgroundColor: accent, borderRadius: 4 },
-                    { label: "Свободно мест", data: d.floor_free_values, backgroundColor: "#198754", borderRadius: 4 }
+                    { label: "Заселено", data: d.floor_occ_values || [], backgroundColor: c.accent, borderRadius: 4 },
+                    { label: "Свободно мест", data: d.floor_free_values || [], backgroundColor: "#198754", borderRadius: 4 }
                 ]
             },
-            options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
-        }),
+            options: {
+                responsive: true,
+                animation: false,
+                plugins: { legend: commonLegend },
+                scales: {
+                    x: { stacked: true, ticks: { color: c.text }, grid: { color: c.grid } },
+                    y: { stacked: true, beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }
+                }
+            }
+        }));
 
         // 3. Посещаемость по месяцам
-        new Chart(document.getElementById("monthsChart"), {
+        allCharts.push(new Chart(document.getElementById("monthsChart"), {
             type: "line",
             data: {
-                labels: d.month_labels,
+                labels: d.month_labels || [],
                 datasets: [{
                     label: "Отметок на мероприятиях",
-                    data: d.month_values,
-                    borderColor: accent,
-                    backgroundColor: accent + "33",
+                    data: d.month_values || [],
+                    borderColor: c.accent,
+                    backgroundColor: c.accent + "33",
                     fill: true,
                     tension: 0.3
                 }]
             },
-            options: { responsive: true, scales: { y: { beginAtZero: true } } }
-        }),
+            options: {
+                responsive: true,
+                animation: false,
+                plugins: { legend: commonLegend },
+                scales: commonScales
+            }
+        }));
 
         // 4. Заявки на ремонт
-        new Chart(document.getElementById("repairsChart"), {
+        allCharts.push(new Chart(document.getElementById("repairsChart"), {
             type: "doughnut",
             data: {
-                labels: d.repair_status_labels,
+                labels: d.repair_status_labels || [],
                 datasets: [{
-                    data: d.repair_status_values,
+                    data: d.repair_status_values || [],
                     backgroundColor: ["#6c757d", "#ffc107", "#198754", "#dc3545"]
                 }]
             },
-            options: { responsive: true, plugins: { legend: { position: "bottom" } } }
-        })
-    ];
-
-    // Автоматически перекрашиваем графики при клике на переключатель темы
-    function applyChartTheme() {
-        const c = getThemeColors();
-        Chart.defaults.color = c.text;
-        Chart.defaults.borderColor = c.grid;
-
-        allCharts.forEach(chart => {
-            chart.options.color = c.text;
-            if (chart.options.plugins && chart.options.plugins.legend) {
-                chart.options.plugins.legend.labels = chart.options.plugins.legend.labels || {};
-                chart.options.plugins.legend.labels.color = c.text;
+            options: {
+                responsive: true,
+                animation: false,
+                plugins: { legend: { position: "bottom", labels: { color: c.text } } }
             }
-            if (chart.options.scales) {
-                Object.values(chart.options.scales).forEach(scale => {
-                    scale.ticks = scale.ticks || {};
-                    scale.ticks.color = c.text;
-                    scale.grid = scale.grid || {};
-                    scale.grid.color = c.grid;
-                });
-            }
-            chart.update("none");
-        });
+        }));
     }
 
-    new MutationObserver(applyChartTheme).observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ["data-bs-theme"]
+    document.addEventListener("DOMContentLoaded", () => {
+        renderAllCharts(true);
+        new MutationObserver(() => setTimeout(() => renderAllCharts(false), 30)).observe(
+            document.documentElement,
+            { attributes: true, attributeFilter: ["data-bs-theme", "data-ui-style"] }
+        );
     });
 </script>
 {% endblock %}

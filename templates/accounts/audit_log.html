@@ -14,6 +14,46 @@
     {% endif %}
 </div>
 
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-success py-2 small">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+{% if deleted_acts %}
+<div class="card shadow-sm border-danger mb-3">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-bold small text-danger">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Удалённые акты (доступны для восстановления)
+        </span>
+        <span class="badge bg-danger">{{ deleted_acts|length }}</span>
+    </div>
+    <div class="list-group list-group-flush small">
+        {% for act in deleted_acts %}
+        <div class="list-group-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>{{ act.student.user.full_name }}</strong>
+                (комн. {{ act.student.room.number|default:"—" }}) —
+                <span class="badge bg-danger-subtle text-danger border">{{ act.reason }}</span>
+                <div class="text-body-secondary" style="font-size: 0.75rem;">
+                    Удалил: {{ act.deleted_by.full_name|default:"—" }}
+                    {% if act.deleted_at %} · {{ act.deleted_at|date:"d.m.Y H:i" }}{% endif %}
+                </div>
+            </div>
+            <form method="post" class="m-0">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="restore_act">
+                <input type="hidden" name="act_id" value="{{ act.id }}">
+                <button type="submit" class="btn btn-outline-success btn-sm py-0" onclick="return confirm('Восстановить этот акт? Штраф снова учтётся в аттестации.')">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Восстановить
+                </button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 <form method="get" class="row g-2 mb-3">
     <div class="col-md-5">
         <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по действию, ФИО или подробностям...">
@@ -78,4 +118,28 @@
 </div>
 
 {% include "includes/pagination.html" %}
+
+{% if user.is_superuser %}
+<div class="card shadow-sm mt-4 border-secondary">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-bold small">
+            <i class="bi bi-bug text-danger me-1"></i>Системный лог ошибок (logs/errors.log)
+        </span>
+        {% if error_log_tail %}
+        <form method="post" class="m-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="clear_error_log">
+            <button type="submit" class="btn btn-outline-secondary btn-sm py-0" onclick="return confirm('Очистить файл лога ошибок?')">Очистить</button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="card-body p-2">
+        {% if error_log_tail %}
+            <pre class="mb-0 small p-2 rounded bg-body-tertiary" style="max-height: 320px; overflow: auto; white-space: pre-wrap;">{{ error_log_tail }}</pre>
+        {% else %}
+            <div class="text-body-secondary small text-center py-2">Ошибок сервера не зафиксировано.</div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 {% endblock %}

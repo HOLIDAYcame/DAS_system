@@ -1,7 +1,21 @@
+from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import Room, Sector, StudentProfile, User, ViolationAct, DormSettings, AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest, FireAlarmZone, WatchmanShift
-from django import forms
+from .models import (
+    AuditLog,
+    DormSettings,
+    FireAlarmZone,
+    GuestVisit,
+    ProfileChangeRequest,
+    Room,
+    RoomTransferRequest,
+    Sector,
+    StudentProfile,
+    User,
+    ViolationAct,
+    WatchmanShift,
+)
+
 
 @admin.register(ProfileChangeRequest)
 class ProfileChangeRequestAdmin(admin.ModelAdmin):

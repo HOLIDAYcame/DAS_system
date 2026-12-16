@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
-from community.models import NormativeDocument, QuizQuestion
 
+from community.models import NormativeDocument, QuizQuestion
 
 DOCS = [
     (

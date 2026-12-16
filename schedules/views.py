@@ -1,14 +1,13 @@
 import calendar
-from datetime import date
+from datetime import date, datetime
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Avg, Count
 from django.shortcuts import redirect, render
 from accounts.models import Room, Sector
-from .models import DutyEntry
-from .services import generate_monthly_schedule, get_room_away_days_map
-from datetime import date, datetime
 from .models import DutyEntry, SanitaryCheck
-from django.contrib import messages
-from django.db.models import Avg, Count
+from .services import generate_monthly_schedule, get_room_away_days_map
+
 
 def _can_edit_schedule(user, sector=None):
     if user.is_superuser or user.role in {"commandant", "chairman"}:

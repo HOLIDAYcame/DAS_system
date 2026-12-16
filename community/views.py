@@ -1,49 +1,48 @@
 import random
 import secrets
-from io import BytesIO
 from collections import defaultdict
-from django.utils import timezone
-from django.urls import reverse
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q, Sum
-from django.db import transaction
-from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
-from accounts.models import Sector, StudentProfile, User
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from accounts.models import AuditLog
-from accounts.utils import log_audit
+from io import BytesIO
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, Q, Sum
+from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from accounts.models import AuditLog, Sector, StudentProfile, User
+from accounts.utils import log_audit
 from .models import (
+    BoardPost,
     Budget,
     BudgetItem,
     CouncilMember,
+    DashboardPoll,
+    DashboardPollOption,
+    DashboardPollVote,
     DirectMessage,
-    Event,
-    EventAttendance,
-    InfoArticle,
-    NewsPost,
-    Notification,
-    EventRaffleWinner,
-    MerchReward,
-    WorkPlan,
-    WorkPlanItem,
     ElectionBallot,
     ElectionCandidate,
     ElectionConference,
     ElectionPoll,
     ElectionVoter,
-    DashboardPoll,
-    DashboardPollOption,
-    DashboardPollVote,
-    NormativeDocument,
-    QuizAnswer,
-    QuizQuestion,
-    BoardPost,
+    Event,
+    EventAttendance,
+    EventRaffleWinner,
+    InfoArticle,
     Initiative,
     InitiativeVote,
+    MerchReward,
+    NewsPost,
+    NormativeDocument,
+    Notification,
+    QuizAnswer,
+    QuizQuestion,
+    WorkPlan,
+    WorkPlanItem,
 )
 
 MERCH_PRESETS = [
@@ -1088,6 +1087,7 @@ def work_plan_export_docx(request, plan_id):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Cm, Pt
+
     from accounts.models import DormSettings
 
     plan = get_object_or_404(WorkPlan, id=plan_id)
@@ -1502,6 +1502,7 @@ def ovk_protocol_docx(request, conf_id):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Cm, Pt
+
     from accounts.models import DormSettings
 
     conference = get_object_or_404(ElectionConference, id=conf_id)
@@ -2150,6 +2151,7 @@ def council_attendance_sheet_docx(request):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Cm, Pt
+
     from accounts.models import DormSettings
 
     meeting_date_raw = request.GET.get("date") or date.today().isoformat()
@@ -2356,11 +2358,19 @@ def initiatives_hub(request):
     user_voted_ids = set(
         InitiativeVote.objects.filter(user=request.user).values_list("initiative_id", flat=True)
     )
-    anon_appeals = (
-        Initiative.objects.filter(is_anonymous_appeal=True).order_by("-created_at")
-        if can_manage
-        else []
-    )
+    anon_tab = request.GET.get("anon", "active")
+    anon_appeals = []
+    anon_active_count = 0
+    anon_archive_count = 0
+    if can_manage:
+        base_anon = Initiative.objects.filter(is_anonymous_appeal=True).order_by("-created_at")
+        active_statuses = [Initiative.Status.NEW, Initiative.Status.IN_PROGRESS]
+        anon_active_count = base_anon.filter(status__in=active_statuses).count()
+        anon_archive_count = base_anon.exclude(status__in=active_statuses).count()
+        if anon_tab == "archive":
+            anon_appeals = base_anon.exclude(status__in=active_statuses)
+        else:
+            anon_appeals = base_anon.filter(status__in=active_statuses)
 
     return render(
         request,
@@ -2369,6 +2379,9 @@ def initiatives_hub(request):
             "ideas": ideas_qs,
             "user_voted_ids": user_voted_ids,
             "anon_appeals": anon_appeals,
+            "anon_tab": anon_tab,
+            "anon_active_count": anon_active_count,
+            "anon_archive_count": anon_archive_count,
             "statuses": Initiative.Status.choices,
             "status_filter": status_filter,
             "can_manage": can_manage,

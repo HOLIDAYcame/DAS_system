@@ -118,10 +118,20 @@
         </div>
         {% endfor %}
 
-        {% if can_manage and anon_appeals %}
+        {% if can_manage %}
         <div class="card shadow-sm border-warning mt-4">
-            <div class="card-header py-2 fw-bold small">
-                <i class="bi bi-incognito text-warning me-1"></i>Анонимные обращения к руководству ({{ anon_appeals|length }})
+            <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold small">
+                    <i class="bi bi-incognito text-warning me-1"></i>Анонимные обращения к руководству
+                </span>
+                <div class="btn-group btn-group-sm">
+                    <a href="?status={{ status_filter }}&anon=active" class="btn {% if anon_tab != 'archive' %}btn-warning text-dark fw-semibold{% else %}btn-outline-secondary{% endif %}">
+                        Активные ({{ anon_active_count }})
+                    </a>
+                    <a href="?status={{ status_filter }}&anon=archive" class="btn {% if anon_tab == 'archive' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">
+                        Решённые / Архив ({{ anon_archive_count }})
+                    </a>
+                </div>
             </div>
             <div class="list-group list-group-flush">
                 {% for ap in anon_appeals %}
@@ -144,6 +154,10 @@
                         <button type="submit" class="btn btn-outline-success btn-sm">Ок</button>
                         <button type="submit" name="action" value="delete_idea" class="btn btn-outline-danger btn-sm" onclick="return confirm('Удалить обращение?')">×</button>
                     </form>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary small py-3">
+                    {% if anon_tab == 'archive' %}Решённых обращений пока нет.{% else %}Новых анонимных обращений нет.{% endif %}
                 </div>
                 {% endfor %}
             </div>

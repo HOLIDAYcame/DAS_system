@@ -1,0 +1,125 @@
+{% load static %}
+<div class="modal fade" id="paymentGuideModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-qr-code-scan text-primary me-2"></i>Инструкция по оплате проживания
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body small">
+                <!-- Блок 1: QR-код и ключевые правила -->
+                <div class="row g-3 align-items-center mb-3">
+                    <div class="col-md-4 text-center">
+                        <div class="p-2 bg-white rounded-3 border d-inline-block shadow-sm">
+                            <img
+                                src="{% static 'img/payment/qr.png' %}"
+                                alt="QR-код для оплаты"
+                                class="img-fluid rounded"
+                                style="max-width: 170px;"
+                                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');"
+                            >
+                            <div class="d-none text-muted p-3" style="width: 150px;">
+                                <i class="bi bi-qr-code fs-1 d-block mb-1"></i>
+                                Положите файл<br><code>static/img/payment/qr.png</code>
+                            </div>
+                        </div>
+                        <div class="text-body-secondary mt-1">Отсканируйте в приложении банка</div>
+                    </div>
+
+                    <div class="col-md-8">
+                        <h6 class="fw-bold mb-2">Что важно указать при оплате:</h6>
+                        <ul class="mb-2 ps-3">
+                            <li class="mb-1"><strong>Номер договора:</strong> вписывайте <u>номер вашей учебной группы</u> (например, <code id="payGroupPreview">261-021</code>).</li>
+                            <li class="mb-1"><strong>ФИО плательщика:</strong> кто фактически оплачивает (вы или родитель).</li>
+                            <li class="mb-1"><strong>ФИО обучающегося:</strong> полностью ФИО студента, который заселяется.</li>
+                            <li class="mb-1"><strong>Сумма оплаты:</strong> вносится сразу <u>за весь учебный год</u> (уточняйте актуальный тариф при заселении).</li>
+                        </ul>
+
+                        <!-- Автоматически сформированное назначение платежа -->
+                        <div class="p-2 rounded-3 bg-body-tertiary border">
+                            <div class="text-body-secondary mb-1"><strong>Назначение платежа</strong> (можно скопировать):</div>
+                            <div class="d-flex gap-2 align-items-center">
+                                <input type="text" id="payPurposeText" class="form-control form-control-sm fw-semibold" value="За проживание в ДАС № 2, 1 курс" readonly>
+                                <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" onclick="copyPayPurpose(this)">
+                                    <i class="bi bi-clipboard me-1"></i>Копировать
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Блок 2: Частый вопрос про возврат при выселении -->
+                <div class="alert alert-info py-2 px-3 mb-3">
+                    <div class="fw-bold mb-1"><i class="bi bi-question-circle-fill me-1"></i>А если я выселюсь раньше окончания года?</div>
+                    <div>
+                        Переживать не нужно: при досрочном выселении неиспользованная часть суммы <strong>возвращается</strong> по заявлению в бухгалтерию в течение <strong>10–30 рабочих дней</strong> (точный срок зависит от графика выплат бухгалтерии).
+                    </div>
+                </div>
+
+                <!-- Блок 3: Пошаговые скриншоты из банка -->
+                <h6 class="fw-bold mb-2">Примеры заполнения в приложении банка</h6>
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <div class="card h-100">
+                            <div class="card-body p-2 text-center">
+                                <div class="fw-semibold mb-1">Шаг 1. Сканирование QR</div>
+                                <img src="{% static 'img/payment/step1.jpg' %}" class="img-fluid rounded border" alt="Шаг 1" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className:'text-body-secondary py-4 border rounded bg-body-tertiary', innerText:'Скриншот 1 (step1.jpg)'}))">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100">
+                            <div class="card-body p-2 text-center">
+                                <div class="fw-semibold mb-1">Шаг 2. Группа и ФИО</div>
+                                <img src="{% static 'img/payment/step2.jpg' %}" class="img-fluid rounded border" alt="Шаг 2" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className:'text-body-secondary py-4 border rounded bg-body-tertiary', innerText:'Скриншот 2 (step2.jpg)'}))">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100">
+                            <div class="card-body p-2 text-center">
+                                <div class="fw-semibold mb-1">Шаг 3. Назначение и чек</div>
+                                <img src="{% static 'img/payment/step3.jpg' %}" class="img-fluid rounded border" alt="Шаг 3" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className:'text-body-secondary py-4 border rounded bg-body-tertiary', innerText:'Скриншот 3 (step3.jpg)'}))">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-primary btn-sm px-4" data-bs-dismiss="modal">Понятно, вернуться к форме</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updatePaymentGuidePreview() {
+        const dormEl = document.getElementById("regDorm");
+        const courseEl = document.getElementById("regCourse");
+        const groupEl = document.getElementById("regGroup");
+        const purposeEl = document.getElementById("payPurposeText");
+        const groupPreview = document.getElementById("payGroupPreview");
+
+        const dorm = (dormEl && dormEl.value) ? dormEl.value : "{{ profile.dorm_number|default:2 }}";
+        const course = (courseEl && courseEl.value) ? courseEl.value : "{{ profile.course|default:1 }}";
+        const group = (groupEl && groupEl.value.trim()) ? groupEl.value.trim() : "{{ profile.group_number|default:'261-021' }}";
+
+        if (purposeEl) purposeEl.value = `За проживание в ДАС № ${dorm}, ${course} курс`;
+        if (groupPreview) groupPreview.textContent = group;
+    }
+
+    function copyPayPurpose(btn) {
+        const val = document.getElementById("payPurposeText").value;
+        navigator.clipboard.writeText(val).then(() => {
+            btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Скопировано';
+            setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Копировать'; }, 2000);
+        });
+    }
+
+    const payModalEl = document.getElementById("paymentGuideModal");
+    if (payModalEl) {
+        payModalEl.addEventListener("show.bs.modal", updatePaymentGuidePreview);
+    }
+</script>

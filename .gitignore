@@ -6,3 +6,4 @@ media/
 staticfiles/
 .vscode/
 .env
+logs/

@@ -1,8 +1,7 @@
-from io import BytesIO
 import os
+from io import BytesIO
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
-
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
@@ -40,8 +39,8 @@ def compress_uploaded_image(field_file, max_side=1280, quality=82):
         # Если файл повреждён или нестандартный — сохраняем как есть
         return
 
-def log_audit(request, category, action, details=""):
-    """Записывает критичное действие в журнал аудита и шлёт алерт руководству в ВК."""
+def log_audit(request, category, action, details="", notify_vk=None):
+    """Записывает действие в журнал аудита; в ВК дублирует только критичные события."""
     from .models import AuditLog, User
 
     actor = getattr(request, "user", None)
@@ -61,20 +60,32 @@ def log_audit(request, category, action, details=""):
         ip_address=ip,
     )
 
-    # Дублируем критичные события в ВК руководству (председатель, комендант, суперпользователи)
-    critical_cats = {AuditLog.Category.ACT, AuditLog.Category.ROLE, AuditLog.Category.EVICTION}
-    if category in critical_cats:
+    if notify_vk is None:
+        # По умолчанию в ВК шлём смену ролей, выселение и удаление/восстановление актов (но не обычное создание)
+        critical_cats = {AuditLog.Category.ROLE, AuditLog.Category.EVICTION}
+        is_act_critical = category == AuditLog.Category.ACT and any(
+            word in action.lower() for word in ("удал", "корзин", "восстанов")
+        )
+        notify_vk = (category in critical_cats) or is_act_critical
+
+    if notify_vk:
         from community.gateway import send_external_notification
 
         who = actor.full_name if actor else "Система"
-        leaders = User.objects.filter(
-            is_active=True,
-            notify_audit_alerts=True,
-            vk_id__isnull=False,
-        ).filter(
-            role__in=[User.Role.CHAIRMAN, User.Role.COMMANDANT]
-        ) | User.objects.filter(is_active=True, is_superuser=True, notify_audit_alerts=True, vk_id__isnull=False)
-
+        leaders = (
+            User.objects.filter(
+                is_active=True,
+                notify_audit_alerts=True,
+                vk_id__isnull=False,
+                role__in=[User.Role.CHAIRMAN, User.Role.COMMANDANT],
+            )
+            | User.objects.filter(
+                is_active=True,
+                is_superuser=True,
+                notify_audit_alerts=True,
+                vk_id__isnull=False,
+            )
+        )
         for leader in leaders.distinct():
             send_external_notification(
                 leader,

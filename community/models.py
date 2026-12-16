@@ -1,7 +1,8 @@
+import math
 from django.conf import settings
 from django.db import models
 from accounts.models import Sector, StudentProfile
-import math
+
 
 class Event(models.Model):
     class Category(models.TextChoices):

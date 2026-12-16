@@ -1,47 +1,84 @@
-import openpyxl
 import mimetypes
 import os
+import secrets
 import uuid
+from collections import defaultdict
+from datetime import date, datetime
+from io import StringIO
+import openpyxl
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.core.management import call_command
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpResponse,
+    HttpResponseForbidden,
+    JsonResponse,
+)
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.conf import settings
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth import update_session_auth_hash
-from django.contrib import messages
-from django.contrib.auth.forms import PasswordChangeForm
-from django.http import HttpResponse, HttpResponseForbidden, FileResponse, Http404
-from django.shortcuts import get_object_or_404, redirect, render
-from django.db.models import Q
-from datetime import date, datetime, timedelta
-from .models import DormSettings, Room, StudentProfile, User, ViolationAct, AuditLog, GuestVisit, RoomTransferRequest, ProfileChangeRequest, FireAlarmZone, WatchmanShift
-from community.models import EventAttendance, MerchReward
-from django.core.paginator import Paginator
+from django.utils.dateparse import parse_date
+from community.gateway import send_external_notification
+from community.models import (
+    DashboardPoll,
+    DashboardPollVote,
+    Event,
+    EventAttendance,
+    MerchReward,
+    NewsPost,
+    Notification,
+    QuizAnswer,
+)
+from community.views import _check_merch_milestone, get_today_quiz_question
+from maintenance.models import LinenRecord, RepairRequest
+from schedules.models import DutyEntry, StudentAbsence
+from .models import (
+    AuditLog,
+    DormSettings,
+    FireAlarmZone,
+    GuestVisit,
+    ProfileChangeRequest,
+    Room,
+    RoomTransferRequest,
+    Sector,
+    StudentProfile,
+    User,
+    ViolationAct,
+    WatchmanShift,
+)
+from .services import get_active_residents_by_room, recommend_rooms_for_student
 from .utils import log_audit
+
 
 def _can_view_students_db(user):
     return user.role in {"commandant", "chairman", "secretary"} or user.is_superuser
 
+def check_username_available(request):
+    """AJAX-проверка занятости логина без перезагрузки страницы."""
+    username = request.GET.get("username", "").strip()
+    if not username:
+        return JsonResponse({"available": False, "message": "Введите логин."})
+    exists = User.objects.filter(username__iexact=username).exists()
+    return JsonResponse({
+        "available": not exists,
+        "message": "Этот логин уже занят." if exists else "Логин свободен.",
+    })
 
 @login_required
 def dashboard(request):
     if request.user.role == User.Role.WATCHMAN and not request.user.is_superuser:
         return redirect("watchman_dashboard")
-    from community.models import Event, NewsPost, Notification
-    from maintenance.models import RepairRequest
-    from schedules.models import DutyEntry
-    from django.db.models import Count
-    from community.models import (
-        DashboardPoll,
-        DashboardPollVote,
-        Event,
-        EventAttendance,
-        MerchReward,
-        NewsPost,
-        Notification,
-        QuizAnswer,
-    )
-    from community.views import get_today_quiz_question
-
+    if request.user.role == User.Role.MANAGER and not request.user.is_superuser:
+        return redirect("manager_dashboard")
+    
     today = date.today()
     profile = getattr(request.user, "student_profile", None)
     is_staff_role = request.user.role != "student" or request.user.is_superuser
@@ -617,7 +654,6 @@ def import_sectors_excel(request):
                 bad_room.save()
 
         # 2. Читаем все вкладки (кроме "ВСЕ") и привязываем комнаты к участкам
-        from .models import Sector
         wb = openpyxl.load_workbook(request.FILES["sectors_file"], data_only=True)
         sectors_count = 0
         rooms_linked = 0
@@ -678,14 +714,22 @@ def register_student(request):
 
         marital_status = request.POST.get("marital_status", StudentProfile.MaritalStatus.SINGLE)
         group_number = request.POST.get("group_number", "").strip()
-        birth_date = request.POST.get("birth_date") or None
         med_086_date = request.POST.get("med_086_date") or None
         fluorography_date = request.POST.get("fluorography_date") or None
         passport_number = request.POST.get("passport_number", "").strip()
         home_address = request.POST.get("home_address", "").strip()
-        dorm_number = int(request.POST.get("dorm_number") or 2)
-        course = int(request.POST.get("course") or 1)
+
+        birth_date = parse_date(request.POST.get("birth_date") or "")
+        try:
+            dorm_number = int(request.POST.get("dorm_number") or 2)
+        except ValueError:
+            dorm_number = 2
+        try:
+            course = int(request.POST.get("course") or 1)
+        except ValueError:
+            course = 1
         room_id = request.POST.get("room_id") or None
+        room = Room.objects.filter(id=int(room_id)).first() if (room_id and str(room_id).isdigit()) else None
 
         required_files = [
             "doc_med_086",
@@ -707,41 +751,37 @@ def register_student(request):
         elif not all(request.FILES.get(f) for f in required_files):
             error = "Необходимо прикрепить все 6 обязательных документов."
         else:
-            user = User.objects.create_user(
-                username=username,
-                password=password,
-                last_name=last_name,
-                first_name=first_name,
-                patronymic=patronymic,
-                phone=phone,
-                role=User.Role.STUDENT,
-                is_active=False,  # Доступ закрыт до одобрения
-            )
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=username,
+                    password=password,
+                    last_name=last_name,
+                    first_name=first_name,
+                    patronymic=patronymic,
+                    phone=phone,
+                    role=User.Role.STUDENT,
+                    is_active=False,
+                )
 
-            room = Room.objects.filter(id=room_id).first() if room_id else None
-
-            StudentProfile.objects.create(
-                user=user,
-                room=room,
-                marital_status=marital_status,
-                group_number=group_number,
-                birth_date=birth_date,
-                med_086_date=med_086_date,
-                fluorography_until=fluorography_until,
-                has_dermatologist=True,  # т.к. скан справки прикреплен
-                check_in_date=date.today(),  # Автоматически сегодняшняя дата
-                passport_number=passport_number,
-                home_address=home_address,
-                dorm_number=dorm_number,
-                course=course,
-                doc_med_086=request.FILES["doc_med_086"],
-                doc_payment_receipt=request.FILES["doc_payment_receipt"],
-                doc_passport=request.FILES["doc_passport"],
-                doc_fluorography=request.FILES["doc_fluorography"],
-                doc_snils=request.FILES["doc_snils"],
-                doc_dermatologist=request.FILES["doc_dermatologist"],
-                approval_status=StudentProfile.ApprovalStatus.PENDING,
-            )
+                StudentProfile.objects.create(
+                    user=user,
+                    room=room,
+                    marital_status=marital_status,
+                    group_number=group_number,
+                    birth_date=birth_date,
+                    check_in_date=date.today(),
+                    passport_number=passport_number,
+                    home_address=home_address,
+                    dorm_number=dorm_number,
+                    course=course,
+                    doc_med_086=request.FILES["doc_med_086"],
+                    doc_payment_receipt=request.FILES["doc_payment_receipt"],
+                    doc_passport=request.FILES["doc_passport"],
+                    doc_fluorography=request.FILES["doc_fluorography"],
+                    doc_snils=request.FILES["doc_snils"],
+                    doc_dermatologist=request.FILES["doc_dermatologist"],
+                    approval_status=StudentProfile.ApprovalStatus.PENDING,
+                )
 
             return render(request, "accounts/register_done.html", {"full_name": user.full_name})
 
@@ -815,14 +855,6 @@ def pending_registrations(request):
             profile.user.save()
             messages.warning(request, f"Заявка студента {profile.user.full_name} отклонена.")
 
-        from .services import get_active_residents_by_room, recommend_rooms_for_student
-        all_rooms_list = list(Room.objects.select_related("sector").order_by("floor", "number"))
-        residents_map = get_active_residents_by_room()
-        for p in pending:
-            p.recommended_rooms = recommend_rooms_for_student(
-                p, rooms=all_rooms_list, residents_map=residents_map, top_n=3
-            )
-
         return redirect("pending_registrations")
 
     q = request.GET.get("q", "").strip()
@@ -851,6 +883,13 @@ def pending_registrations(request):
         pending.sort(key=lambda p: ((p.group_number or "").lower(), p.user.full_name.lower()))
     else:
         pending.sort(key=lambda p: p.id, reverse=True)
+
+    all_rooms_list = list(Room.objects.select_related("sector").order_by("floor", "number"))
+    residents_map = get_active_residents_by_room()
+    for p in pending:
+        p.recommended_rooms = recommend_rooms_for_student(
+            p, rooms=all_rooms_list, residents_map=residents_map, top_n=3
+        )
 
     rooms = Room.objects.all().order_by("number")
 
@@ -1110,7 +1149,6 @@ def user_profile(request):
             field_name = request.POST.get("field_name", "")
             uploaded = request.FILES.get("new_file")
             if field_name in dict(ProfileChangeRequest.FieldChoice.choices) and uploaded:
-                from django.utils.dateparse import parse_date
                 new_d = parse_date(request.POST.get("new_date") or "")
                 req_obj = ProfileChangeRequest.objects.create(
                     student=profile,
@@ -1136,7 +1174,6 @@ def user_profile(request):
                 messages.error(request, "Не удалось сменить пароль. Проверьте поля ниже.")
 
         elif action == "vk_generate_code":
-            import secrets
             code = f"DAS-{secrets.token_hex(3).upper()}"
             request.user.vk_link_code = code
             request.user.save(update_fields=["vk_link_code"])
@@ -1144,7 +1181,6 @@ def user_profile(request):
             return redirect("user_profile")
 
         elif action == "vk_test":
-            from community.gateway import send_external_notification
             ok = send_external_notification(
                 request.user,
                 "Тестовое уведомление",
@@ -1173,9 +1209,6 @@ def user_profile(request):
             return redirect("user_profile")
 
         elif action == "add_absence" and profile:
-            from schedules.models import StudentAbsence
-            from django.utils.dateparse import parse_date
-
             s_date = parse_date(request.POST.get("start_date") or "")
             e_date = parse_date(request.POST.get("end_date") or "")
             reason = request.POST.get("reason", "").strip() or "Отъезд домой"
@@ -1192,7 +1225,6 @@ def user_profile(request):
             return redirect("user_profile")
 
         elif action == "delete_absence" and profile:
-            from schedules.models import StudentAbsence
             StudentAbsence.objects.filter(id=request.POST.get("absence_id"), student=profile).delete()
             messages.info(request, "Запись об отъезде удалена.")
             return redirect("user_profile")
@@ -1219,7 +1251,6 @@ def user_profile(request):
     # История посещённых мероприятий
     attendances = []
     if profile:
-        from community.models import EventAttendance
         attendances = (
             EventAttendance.objects.filter(student=profile)
             .select_related("event")
@@ -1228,7 +1259,6 @@ def user_profile(request):
 
     absences = []
     if profile:
-        from schedules.models import StudentAbsence
         absences = StudentAbsence.objects.filter(student=profile)[:10]
 
 
@@ -1376,9 +1406,6 @@ def import_students_wizard(request):
     if not _can_view_students_db(request.user):
         return HttpResponseForbidden("Доступ запрещён.")
 
-    import os
-    import uuid
-    from django.conf import settings
 
     tmp_dir = os.path.join(settings.MEDIA_ROOT, "tmp_imports")
     os.makedirs(tmp_dir, exist_ok=True)
@@ -1551,10 +1578,6 @@ def rooms_chessboard(request):
     if request.user.role in {"student", "watchman"} and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
-    from collections import defaultdict
-    from .models import Sector
-    from .services import get_active_residents_by_room
-
     can_edit_students = _can_view_students_db(request.user)
     if request.method == "POST" and can_edit_students:
         action = request.POST.get("action")
@@ -1694,9 +1717,41 @@ def rooms_chessboard(request):
 
 @login_required
 def audit_log_view(request):
-    """Журнал аудита критичных действий + кнопка резервного копирования БД."""
+    """Журнал аудита критичных действий, восстановление удалённых актов и бэкап БД."""
     if request.user.role not in {"commandant", "chairman"} and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ к журналу аудита только для коменданта, председателя и администратора.")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "restore_act":
+            act_id = (request.POST.get("act_id") or "").strip()
+            act_obj = (
+                ViolationAct.objects.select_related("student__user")
+                .filter(id=int(act_id), is_deleted=True)
+                .first()
+                if act_id.isdigit()
+                else None
+            )
+            if act_obj:
+                act_obj.is_deleted = False
+                act_obj.deleted_at = None
+                act_obj.deleted_by = None
+                act_obj.save(update_fields=["is_deleted", "deleted_at", "deleted_by"])
+                log_audit(
+                    request,
+                    AuditLog.Category.ACT,
+                    "Акт восстановлен из аудита",
+                    f"{act_obj.student.user.full_name}: {act_obj.reason}",
+                )
+                messages.success(request, f"Акт на {act_obj.student.user.full_name} восстановлен.")
+            return redirect("audit_log")
+        
+        elif action == "clear_error_log" and request.user.is_superuser:
+         err_file = settings.BASE_DIR / "logs" / "errors.log"
+         if err_file.exists():
+             err_file.write_text("", encoding="utf-8")
+             messages.info(request, "Лог ошибок очищен.")
+         return redirect("audit_log")
 
     q = request.GET.get("q", "").strip()
     cat = request.GET.get("category", "").strip()
@@ -1714,8 +1769,21 @@ def audit_log_view(request):
     else:
         logs_list = list(logs_qs)
 
+    deleted_acts = (
+        ViolationAct.objects.select_related("student__user", "student__room", "deleted_by")
+        .filter(is_deleted=True)
+        .order_by("-deleted_at")
+    )
+
     paginator = Paginator(logs_list, 30)
     page_obj = paginator.get_page(request.GET.get("page"))
+
+    error_log_tail = ""
+    if request.user.is_superuser:
+        err_file = settings.BASE_DIR / "logs" / "errors.log"
+        if err_file.exists():
+            lines = err_file.read_text(encoding="utf-8", errors="replace").splitlines()
+            error_log_tail = "\n".join(lines[-80:])
 
     return render(
         request,
@@ -1723,10 +1791,12 @@ def audit_log_view(request):
         {
             "page_obj": page_obj,
             "logs": page_obj.object_list,
+            "deleted_acts": deleted_acts,
             "categories": AuditLog.Category.choices,
             "selected_category": cat,
             "q": q,
             "can_backup": request.user.role == "commandant" or request.user.is_superuser,
+            "error_log_tail": error_log_tail,
         },
     )
 
@@ -1736,11 +1806,6 @@ def download_db_backup(request):
     """Скачивание резервной копии базы данных (только комендант и суперпользователь)."""
     if request.user.role != "commandant" and not request.user.is_superuser:
         return HttpResponseForbidden("Скачивать бэкап могут только комендант и администратор.")
-
-    import os
-    from io import StringIO
-    from django.conf import settings
-    from django.core.management import call_command
 
     stamp = date.today().strftime("%Y-%m-%d")
     db_cfg = settings.DATABASES["default"]
@@ -1799,9 +1864,6 @@ def transfer_list(request):
             )
             comment = request.POST.get("decision_comment", "").strip()
 
-            from community.models import Notification
-            from community.gateway import send_external_notification
-
             if action == "approve":
                 target_id = request.POST.get("assigned_room_id") or (tr.desired_room_id or "")
                 target_room = Room.objects.filter(id=target_id).first() if target_id else None
@@ -1848,7 +1910,6 @@ def transfer_list(request):
 
             return redirect("transfer_list")
 
-    from .services import get_active_residents_by_room
     residents_map = get_active_residents_by_room()
     rooms_info = []
     for r in Room.objects.select_related("sector").order_by("floor", "number"):
@@ -1888,9 +1949,6 @@ def student_qr_pass(request, profile_id):
     if not (is_owner or is_staff_role):
         return HttpResponseForbidden("Просматривать чужой QR-пропуск могут только студсовет и администрация.")
 
-    from community.models import Event, EventAttendance
-    from maintenance.models import LinenRecord
-
     can_linen = request.user.role in {"commandant", "manager"} or request.user.is_superuser
     can_edit_student = _can_view_students_db(request.user)
 
@@ -1906,7 +1964,6 @@ def student_qr_pass(request, profile_id):
                     defaults={"points_awarded": ev.points, "marked_by": request.user, "via_qr": True},
                 )
                 if created:
-                    from community.views import _check_merch_milestone
                     _check_merch_milestone(profile, actor=request.user)
                     messages.success(request, f"Явка отмечена: {ev.title} (+{ev.points} б.).")
                 else:
@@ -2039,8 +2096,6 @@ def guest_log(request):
 
 def _notify_moderators_profile_change(student_user, doc_label):
     """Уведомляет коменданта, председателя и секретаря о новой заявке на смену фото/документа."""
-    from community.gateway import send_external_notification
-    from community.models import Notification
 
     moderators = User.objects.filter(
         role__in=[User.Role.COMMANDANT, User.Role.CHAIRMAN, User.Role.SECRETARY],
@@ -2138,8 +2193,6 @@ def profile_changes_moderation(request):
             status=ProfileChangeRequest.Status.PENDING,
         )
         comment = request.POST.get("decision_comment", "").strip()
-        from community.gateway import send_external_notification
-        from community.models import Notification
 
         if action == "approve":
             profile = req_obj.student
@@ -2246,7 +2299,6 @@ def watchman_dashboard(request):
             return redirect("watchman_dashboard")
 
         elif action == "add_shift" and can_edit_watchman_data:
-            from django.utils.dateparse import parse_date
             s_date = parse_date(request.POST.get("shift_date") or "")
             w_id = request.POST.get("watchman_id") or None
             w_user = User.objects.filter(id=w_id).first() if w_id else None
@@ -2302,5 +2354,54 @@ def watchman_dashboard(request):
             "watchmen_users": watchmen_users,
             "shift_types": WatchmanShift.ShiftType.choices,
             "can_edit": can_edit_watchman_data,
+        },
+    )
+
+@login_required
+def manager_dashboard(request):
+    """Рабочее место завхоза: заявки на ремонт, бельё и приёмка комнат при выселении."""
+    if request.user.role not in {"manager", "commandant"} and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ только для завхоза и коменданта.")
+
+    from maintenance.models import LinenRecord, RepairRequest
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "update_repair_status":
+            req_id = (request.POST.get("request_id") or "").strip()
+            new_status = request.POST.get("status")
+            if req_id.isdigit() and new_status in dict(RepairRequest.Status.choices):
+                req = get_object_or_404(RepairRequest, id=int(req_id))
+                req.status = new_status
+                req.save(update_fields=["status", "updated_at"])
+                messages.success(request, f"Статус заявки №{req.id} обновлён.")
+            return redirect("manager_dashboard")
+
+    active_repairs = (
+        RepairRequest.objects.select_related("room", "author")
+        .filter(status__in=[RepairRequest.Status.NEW, RepairRequest.Status.IN_PROGRESS])
+        .order_by("status", "-created_at")[:15]
+    )
+    active_evictions = (
+        StudentProfile.objects.select_related("user", "room")
+        .filter(is_evicted=False, eviction_in_progress=True)
+        .order_by("room__number")
+    )
+
+    stats = {
+        "new_repairs": RepairRequest.objects.filter(status=RepairRequest.Status.NEW).count(),
+        "in_progress_repairs": RepairRequest.objects.filter(status=RepairRequest.Status.IN_PROGRESS).count(),
+        "active_linen": LinenRecord.objects.filter(is_returned=False).count(),
+        "evictions": active_evictions.count(),
+    }
+
+    return render(
+        request,
+        "accounts/manager_dashboard.html",
+        {
+            "stats": stats,
+            "active_repairs": active_repairs,
+            "active_evictions": active_evictions,
+            "repair_statuses": RepairRequest.Status.choices,
         },
     )

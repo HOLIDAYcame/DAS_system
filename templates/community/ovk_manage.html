@@ -241,6 +241,7 @@
                 <label class="form-label small mb-0 text-success fw-semibold">
                     <i class="bi bi-award me-1"></i>Лидер: {{ item.winner.candidate.name }} — выбрать аккаунт
                 </label>
+                <input type="search" class="form-control form-control-sm mb-1" placeholder="Быстрый поиск по ФИО или комнате..." oninput="filterSelectOptions(this)">
                 <select name="user_id" class="form-select form-select-sm" required>
                     <option value="">— Выберите студента из базы —</option>
                     {% for u in all_students_users %}
@@ -269,4 +270,15 @@
 </div>
 {% endfor %}
 {% endif %}
+<script>
+    function filterSelectOptions(input) {
+        const select = input.nextElementSibling;
+        if (!select) return;
+        const q = (input.value || "").trim().toLowerCase();
+        Array.from(select.options).forEach((opt, idx) => {
+            if (idx === 0) return; // оставляем «— Выберите —»
+            opt.hidden = q && !opt.text.toLowerCase().includes(q);
+        });
+    }
+</script>
 {% endblock %}

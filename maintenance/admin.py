@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import RepairRequest, LinenRecord
+from .models import LinenRecord, RepairRequest
 
 
 @admin.register(RepairRequest)

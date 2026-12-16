@@ -1,8 +1,9 @@
-from datetime import date
 import random
+from datetime import date
+
+import vk_api
 from django.conf import settings
 from django.core.management.base import BaseCommand
-import vk_api
 from vk_api.bot_longpoll import VkBotEventType, VkBotLongPoll
 from vk_api.keyboard import VkKeyboard, VkKeyboardColor
 
@@ -10,7 +11,6 @@ from accounts.models import DormSettings, GuestVisit, StudentProfile, User
 from community.models import Event, EventAttendance
 from maintenance.models import RepairRequest
 from schedules.models import DutyEntry
-
 
 REPAIR_CATS = {
     "сантехника": RepairRequest.Category.PLUMBING,

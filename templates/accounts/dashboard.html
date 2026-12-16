@@ -4,7 +4,7 @@
 
 {% block content %}
 <!-- Приветствие и быстрые кнопки -->
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="quick-actions-scroll justify-content-between align-items-center gap-2 mb-4">
     <div>
         <h4 class="fw-bold mb-0">Добро пожаловать, {{ user.first_name|default:user.username }}!</h4>
         <small class="text-body-secondary">
@@ -12,7 +12,7 @@
             {% if profile and profile.room %} · Комната {{ profile.room.number }}{% endif %}
         </small>
     </div>
-    <div class="d-flex flex-wrap gap-2">
+    <div class="quick-actions-scroll">
         <a href="{% url 'repair_list' %}" class="btn btn-outline-primary btn-sm">
             <i class="bi bi-wrench me-1"></i>Заявка на ремонт
         </a>

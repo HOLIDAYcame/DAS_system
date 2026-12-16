@@ -1,6 +1,5 @@
 from .models import DormSettings
 
-
 def dorm_branding(request):
     try:
         settings_obj = DormSettings.get_solo()
@@ -14,8 +13,7 @@ def dorm_branding(request):
 
     if getattr(request, "user", None) and request.user.is_authenticated:
         try:
-            from community.models import DirectMessage, Notification
-            from community.models import ElectionConference
+            from community.models import DirectMessage, ElectionConference, Notification
             ovk_is_visible = ElectionConference.objects.filter(is_visible=True).exists()
 
             unread_notifications = Notification.objects.filter(

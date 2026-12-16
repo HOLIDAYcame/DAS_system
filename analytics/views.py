@@ -1,11 +1,10 @@
 from collections import defaultdict
-from django.contrib import messages
-from django.db.models import Count
-from django.shortcuts import redirect, render
-from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseForbidden
-from django.shortcuts import render
 import openpyxl
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count
+from django.http import HttpResponse, HttpResponseForbidden
+from django.shortcuts import redirect, render
 from accounts.models import Sector
 from .services import calculate_activity_rating
 
@@ -97,7 +96,7 @@ def charts_dashboard(request):
         )
         return redirect("charts_dashboard")
 
-    from accounts.models import Room, StudentProfile
+    from accounts.models import Room
     from accounts.services import get_active_residents_by_room
     from community.models import EventAttendance
     from maintenance.models import RepairRequest

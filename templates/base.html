@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load static %}
 <html lang="ru" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
@@ -9,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Playfair+Display:wght@600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
     <link rel="icon" type="image/jpeg" href="{{ dorm_settings.logo_url|default:'/static/img/logo.jpg' }}">
     <link rel="apple-touch-icon" href="{{ dorm_settings.logo_url|default:'/static/img/logo.jpg' }}">
     <link rel="manifest" href="/manifest.json">
@@ -16,10 +18,19 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="{{ dorm_settings.dorm_name|default:'ДАС № 2' }}">
     <script>
+        <script>
         (function() {
+            const STYLE_MODES = {
+                scandi: 'light', retro: 'light',
+                graphite: 'dark', cyber: 'dark', tatarstan: 'dark',
+                sakura: 'dark', pixel: 'dark', winter: 'dark'
+            };
+            const savedStyle = localStorage.getItem('das_ui_style') || 'classic';
             const savedTheme = localStorage.getItem('das_theme') || 'light';
-            document.documentElement.setAttribute('data-bs-theme', savedTheme);
+            document.documentElement.setAttribute('data-ui-style', savedStyle);
+            document.documentElement.setAttribute('data-bs-theme', STYLE_MODES[savedStyle] || savedTheme);
         })();
+        </script>
     </script>
     <style>
         .navbar {
@@ -186,7 +197,7 @@
         [data-bs-theme="dark"] .card,
         [data-bs-theme="dark"] .dropdown-menu {
             background-color: #191d26;
-            border-color: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.08);
         }
         [data-bs-theme="dark"] .card-header,
         [data-bs-theme="dark"] .card-footer {
@@ -254,8 +265,76 @@
             padding-top: 0.6rem;
             padding-bottom: 0.6rem;
         }
+        /* === Мобильная адаптивность и нижняя панель навигации === */
+        .mobile-bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1030;
+            background-color: color-mix(in srgb, var(--bs-body-bg) 92%, transparent);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid var(--bs-border-color);
+            padding-bottom: env(safe-area-inset-bottom);
+            box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+        }
+        .mobile-bottom-nav .nav-tab {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0.45rem 0.25rem;
+            color: var(--bs-secondary-color);
+            text-decoration: none;
+            font-size: 0.68rem;
+            font-weight: 500;
+            gap: 2px;
+            background: transparent;
+            border: 0;
+            min-height: 54px;
+            transition: color 0.15s ease;
+        }
+        .mobile-bottom-nav .nav-tab i {
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        .mobile-bottom-nav .nav-tab.active {
+            color: var(--das-primary);
+            font-weight: 600;
+        }
+
+        /* Горизонтальная лента быстрых кнопок на телефоне */
+        .quick-actions-scroll {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        @media (max-width: 991.98px) {
+            body {
+                padding-bottom: 74px !important;
+            }
+            .quick-actions-scroll {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                padding-bottom: 4px;
+            }
+            .quick-actions-scroll > * {
+                flex-shrink: 0;
+            }
+            .quick-actions-scroll::-webkit-scrollbar {
+                display: none;
+            }
+        }
+        @media print {
+            .mobile-bottom-nav { display: none !important; }
+        }
     </style>
+    <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=2">
 </head>
+<div class="winter-snow" aria-hidden="true"></div>
 <body class="bg-body-tertiary">
 
 {% if user.is_authenticated %}
@@ -442,6 +521,78 @@
     </div>
 </div>
 
+{% if user.is_authenticated %}
+{% with current_url=request.resolver_match.url_name %}
+<nav class="mobile-bottom-nav d-lg-none" aria-label="Мобильная навигация">
+    <div class="d-flex justify-content-around align-items-stretch">
+        {% if user.role == 'watchman' %}
+            <a href="{% url 'watchman_dashboard' %}" class="nav-tab {% if current_url == 'watchman_dashboard' %}active{% endif %}">
+                <i class="bi bi-shield-shaded"></i><span>Пост</span>
+            </a>
+            <a href="{% url 'guest_log' %}" class="nav-tab {% if current_url == 'guest_log' %}active{% endif %}">
+                <i class="bi bi-person-vcard"></i><span>Гости</span>
+            </a>
+            <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
+                <i class="bi bi-chat-dots"></i><span>Сообщения</span>
+            </a>
+            <a href="{% url 'user_profile' %}" class="nav-tab {% if current_url == 'user_profile' %}active{% endif %}">
+                <i class="bi bi-person-circle"></i><span>Профиль</span>
+            </a>
+        {% elif user.role == 'manager' %}
+            <a href="{% url 'manager_dashboard' %}" class="nav-tab {% if current_url == 'manager_dashboard' %}active{% endif %}">
+                <i class="bi bi-tools"></i><span>Хозчасть</span>
+            </a>
+            <a href="{% url 'repair_list' %}" class="nav-tab {% if current_url == 'repair_list' %}active{% endif %}">
+                <i class="bi bi-wrench"></i><span>Ремонт</span>
+            </a>
+            <a href="{% url 'linen_list' %}" class="nav-tab {% if current_url == 'linen_list' %}active{% endif %}">
+                <i class="bi bi-box-seam"></i><span>Бельё</span>
+            </a>
+            <a href="{% url 'eviction_hub' %}" class="nav-tab {% if current_url == 'eviction_hub' %}active{% endif %}">
+                <i class="bi bi-door-open"></i><span>Выселение</span>
+            </a>
+            <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
+                <i class="bi bi-chat-dots"></i><span>Чат</span>
+            </a>
+        {% elif user.role == 'student' %}
+            <a href="{% url 'dashboard' %}" class="nav-tab {% if current_url == 'dashboard' %}active{% endif %}">
+                <i class="bi bi-house-door"></i><span>Главная</span>
+            </a>
+            <a href="{% url 'my_digital_pass' %}" class="nav-tab {% if current_url == 'my_digital_pass' or current_url == 'student_qr_pass' %}active{% endif %}">
+                <i class="bi bi-qr-code"></i><span>Пропуск</span>
+            </a>
+            <a href="{% url 'repair_list' %}" class="nav-tab {% if current_url == 'repair_list' %}active{% endif %}">
+                <i class="bi bi-wrench"></i><span>Ремонт</span>
+            </a>
+            <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
+                <i class="bi bi-chat-dots"></i><span>Чат</span>
+            </a>
+            <button type="button" class="nav-tab" data-bs-toggle="collapse" data-bs-target="#navbarNav" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                <i class="bi bi-grid"></i><span>Меню</span>
+            </button>
+        {% else %}
+            <!-- Студсовет, Комендант, Администратор -->
+            <a href="{% url 'dashboard' %}" class="nav-tab {% if current_url == 'dashboard' %}active{% endif %}">
+                <i class="bi bi-house-door"></i><span>Главная</span>
+            </a>
+            <a href="{% url 'pending_registrations' %}" class="nav-tab {% if current_url == 'pending_registrations' %}active{% endif %}">
+                <i class="bi bi-person-plus"></i><span>Заселение</span>
+            </a>
+            <a href="{% url 'acts_list' %}" class="nav-tab {% if current_url == 'acts_list' %}active{% endif %}">
+                <i class="bi bi-exclamation-octagon"></i><span>Акты</span>
+            </a>
+            <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
+                <i class="bi bi-chat-dots"></i><span>Чат</span>
+            </a>
+            <button type="button" class="nav-tab" data-bs-toggle="collapse" data-bs-target="#navbarNav" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                <i class="bi bi-grid"></i><span>Меню</span>
+            </button>
+        {% endif %}
+    </div>
+</nav>
+{% endwith %}
+{% endif %}
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
     const toggleBtn = document.getElementById('themeToggle');
@@ -488,6 +639,46 @@
             navigator.serviceWorker.register("/sw.js").catch(() => {});
         });
     }
+</script>
+<script>
+    const DAS_STYLE_MODES = {
+        scandi: 'light', retro: 'light',
+        graphite: 'dark', cyber: 'dark', tatarstan: 'dark',
+        sakura: 'dark', pixel: 'dark', winter: 'dark'
+    };
+
+    function applyUiStyle(styleName) {
+        const style = styleName || 'classic';
+        localStorage.setItem('das_ui_style', style);
+        document.documentElement.setAttribute('data-ui-style', style);
+
+        const bsTheme = DAS_STYLE_MODES[style] || (localStorage.getItem('das_theme') || 'light');
+        document.documentElement.setAttribute('data-bs-theme', bsTheme);
+        if (typeof updateIcon === 'function') updateIcon(bsTheme);
+
+        document.querySelectorAll('#styleMenu [data-style-pick]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.stylePick === style);
+        });
+    }
+
+    document.querySelectorAll('#styleMenu [data-style-pick]').forEach(btn => {
+        btn.addEventListener('click', () => applyUiStyle(btn.dataset.stylePick));
+    });
+
+    // Если нажали кнопку «Светлая/Тёмная» в кастомном скине — мягко возвращаем Классику в выбранном режиме
+    if (typeof toggleBtn !== 'undefined' && toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+            if ((localStorage.getItem('das_ui_style') || 'classic') !== 'classic') {
+                localStorage.setItem('das_ui_style', 'classic');
+                document.documentElement.setAttribute('data-ui-style', 'classic');
+                document.querySelectorAll('#styleMenu [data-style-pick]').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.stylePick === 'classic');
+                });
+            }
+        });
+    }
+
+    applyUiStyle(localStorage.getItem('das_ui_style') || 'classic');
 </script>
 </body>
 </html>

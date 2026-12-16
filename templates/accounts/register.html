@@ -18,44 +18,46 @@
                     <div class="alert alert-danger py-2 small">{{ error }}</div>
                 {% endif %}
 
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" enctype="multipart/form-data" id="registerForm">
                     {% csrf_token %}
 
                     <h6 class="text-primary fw-bold mt-3 mb-2">1. Данные для входа</h6>
                     <div class="row g-2 mb-3">
                         <div class="col-md-4">
-                            <label class="form-label small">Логин *</label>
-                            <input type="text" name="username" value="{{ post.username|default:'' }}" class="form-control form-control-sm" required>
+                            <label class="form-label small mb-1">Логин *</label>
+                            <input type="text" id="regUsername" name="username" value="{{ post.username|default:'' }}" class="form-control form-control-sm" required>
+                            <div id="usernameHint" class="small mt-1"></div>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Пароль *</label>
-                            <input type="password" name="password" class="form-control form-control-sm" required>
+                            <label class="form-label small mb-1">Пароль (от 5 символов) *</label>
+                            <input type="password" id="regPass1" name="password" minlength="5" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Подтверждение пароля *</label>
-                            <input type="password" name="password2" class="form-control form-control-sm" required>
+                            <label class="form-label small mb-1">Подтверждение пароля *</label>
+                            <input type="password" id="regPass2" name="password2" minlength="5" class="form-control form-control-sm" required>
+                            <div id="passHint" class="small mt-1"></div>
                         </div>
                     </div>
 
                     <h6 class="text-primary fw-bold mt-3 mb-2">2. Личная карточка</h6>
                     <div class="row g-2 mb-2">
                         <div class="col-md-4">
-                            <label class="form-label small">Фамилия *</label>
+                            <label class="form-label small mb-1">Фамилия *</label>
                             <input type="text" name="last_name" value="{{ post.last_name|default:'' }}" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Имя *</label>
+                            <label class="form-label small mb-1">Имя *</label>
                             <input type="text" name="first_name" value="{{ post.first_name|default:'' }}" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Отчество</label>
+                            <label class="form-label small mb-1">Отчество</label>
                             <input type="text" name="patronymic" value="{{ post.patronymic|default:'' }}" class="form-control form-control-sm">
                         </div>
                     </div>
 
                     <div class="row g-2 mb-2">
                         <div class="col-md-4">
-                            <label class="form-label small">Семейное положение *</label>
+                            <label class="form-label small mb-1">Семейное положение *</label>
                             <select name="marital_status" class="form-select form-select-sm">
                                 {% for code, label in marital_choices %}
                                     <option value="{{ code }}" {% if post.marital_status == code %}selected{% endif %}>{{ label }}</option>
@@ -63,90 +65,87 @@
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Дата рождения *</label>
+                            <label class="form-label small mb-1">Дата рождения *</label>
                             <input type="date" name="birth_date" value="{{ post.birth_date|default:'' }}" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small">Телефон *</label>
+                            <label class="form-label small mb-1">Телефон *</label>
                             <input type="text" name="phone" value="{{ post.phone|default:'' }}" placeholder="+7..." class="form-control form-control-sm" required>
                         </div>
                     </div>
 
                     <div class="row g-2 mb-2">
                         <div class="col-md-4">
-                            <label class="form-label small">Номер учебной группы *</label>
-                            <input type="text" name="group_number" value="{{ post.group_number|default:'' }}" placeholder="Напр. 261-021" class="form-control form-control-sm" required>
+                            <label class="form-label small mb-1">Номер учебной группы *</label>
+                            <input type="text" id="regGroup" name="group_number" value="{{ post.group_number|default:'' }}" placeholder="Напр. 261-021" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-2">
-                            <label class="form-label small">Курс *</label>
-                            <input type="number" name="course" value="{{ post.course|default:1 }}" min="1" max="6" class="form-control form-control-sm" required>
+                            <label class="form-label small mb-1">Курс *</label>
+                            <input type="number" id="regCourse" name="course" value="{{ post.course|default:1 }}" min="1" max="6" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small">Номер ДАС *</label>
-                            <input type="number" name="dorm_number" value="{{ post.dorm_number|default:2 }}" min="1" class="form-control form-control-sm" required>
+                            <label class="form-label small mb-1">Номер ДАС *</label>
+                            <input type="number" id="regDorm" name="dorm_number" value="{{ post.dorm_number|default:2 }}" min="1" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small">Дата вселения</label>
+                            <label class="form-label small mb-1">Дата вселения</label>
                             <input type="text" value="{{ today|date:'d.m.Y' }}" class="form-control form-control-sm" disabled>
                         </div>
                     </div>
 
                     <div class="row g-2 mb-3">
-                        <div class="col-md-4">
-                            <label class="form-label small">Серия и номер паспорта *</label>
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1">Серия и номер паспорта *</label>
                             <input type="text" name="passport_number" value="{{ post.passport_number|default:'' }}" placeholder="0000 000000" class="form-control form-control-sm" required>
                         </div>
-                        <div class="col-md-5">
-                            <label class="form-label small">Домашний адрес *</label>
+                        <div class="col-md-7">
+                            <label class="form-label small mb-1">Домашний адрес *</label>
                             <input type="text" name="home_address" value="{{ post.home_address|default:'' }}" class="form-control form-control-sm" required>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small">Комната (необязательно)</label>
-                            <select name="room_id" class="form-select form-select-sm">
-                                <option value="">Назначит студсовет</option>
-                                {% for r in rooms %}
-                                    <option value="{{ r.id }}">{{ r.number }}</option>
-                                {% endfor %}
-                            </select>
                         </div>
                     </div>
 
                     <h6 class="text-primary fw-bold mt-3 mb-2">3. Документы (фото или PDF)</h6>
-                    <div class="row g-2 mb-4">
+                    <div class="row g-2 mb-3">
                         <div class="col-md-6">
-                            <label class="form-label small">Справка 086/у *</label>
+                            <label class="form-label small mb-1">Справка 086/у *</label>
                             <input type="file" name="doc_med_086" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small">Чек об оплате *</label>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small mb-0">Чек об оплате *</label>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#paymentGuideModal">
+                                    <i class="bi bi-qr-code me-1"></i>Как оплатить?
+                                </button>
+                            </div>
                             <input type="file" name="doc_payment_receipt" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small">Ксерокопия паспорта *</label>
+                            <label class="form-label small mb-1">Ксерокопия паспорта *</label>
                             <input type="file" name="doc_passport" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small">Флюорография *</label>
+                            <label class="form-label small mb-1">Флюорография *</label>
                             <input type="file" name="doc_fluorography" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small">СНИЛС *</label>
+                            <label class="form-label small mb-1">СНИЛС *</label>
                             <input type="file" name="doc_snils" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small">Справка от дерматолога *</label>
+                            <label class="form-label small mb-1">Справка от дерматолога *</label>
                             <input type="file" name="doc_dermatologist" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
-                        <div class="row g-2 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label small">Дата справки 086/у *</label>
-                                <input type="date" name="med_086_date" value="{{ post.med_086_date|default:'' }}" class="form-control form-control-sm" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small">Дата прохождения флюорографии *</label>
-                                <input type="date" name="fluorography_date" value="{{ post.fluorography_date|default:'' }}" class="form-control form-control-sm" required>
-                                <div class="form-text" style="font-size: 0.72rem;">Срок действия (1 год) рассчитается автоматически.</div>
-                            </div>
+                    </div>
+
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small mb-1">Дата справки 086/у *</label>
+                            <input type="date" name="med_086_date" value="{{ post.med_086_date|default:'' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small mb-1">Дата прохождения флюорографии *</label>
+                            <input type="date" name="fluorography_date" value="{{ post.fluorography_date|default:'' }}" class="form-control form-control-sm" required>
+                            <div class="form-text" style="font-size: 0.72rem;">Срок действия (1 год) рассчитается автоматически.</div>
                         </div>
                     </div>
 
@@ -156,4 +155,62 @@
         </div>
     </div>
 </div>
+
+{% include "includes/payment_guide_modal.html" %}
+
+<script>
+    const regForm = document.getElementById("registerForm");
+    const uInput = document.getElementById("regUsername");
+    const uHint = document.getElementById("usernameHint");
+    const p1 = document.getElementById("regPass1");
+    const p2 = document.getElementById("regPass2");
+    const pHint = document.getElementById("passHint");
+    let usernameIsFree = true;
+
+    async function verifyUsername() {
+        const val = (uInput.value || "").trim();
+        if (!val) { uHint.textContent = ""; return; }
+        try {
+            const resp = await fetch(`{% url 'check_username_available' %}?username=${encodeURIComponent(val)}`);
+            const data = await resp.json();
+            usernameIsFree = data.available;
+            uHint.textContent = data.message;
+            uHint.className = "small mt-1 " + (data.available ? "text-success" : "text-danger fw-semibold");
+            uInput.classList.toggle("is-invalid", !data.available);
+        } catch (e) {}
+    }
+
+    function verifyPasswords() {
+        if (!p1.value && !p2.value) { pHint.textContent = ""; return true; }
+        if (p1.value.length < 5) {
+            pHint.textContent = "Пароль должен быть не короче 5 символов.";
+            pHint.className = "small mt-1 text-danger fw-semibold";
+            return false;
+        }
+        if (p2.value && p1.value !== p2.value) {
+            pHint.textContent = "Пароли не совпадают.";
+            pHint.className = "small mt-1 text-danger fw-semibold";
+            return false;
+        }
+        if (p2.value && p1.value === p2.value) {
+            pHint.textContent = "Пароли совпадают.";
+            pHint.className = "small mt-1 text-success";
+        } else {
+            pHint.textContent = "";
+        }
+        return p1.value === p2.value;
+    }
+
+    uInput.addEventListener("blur", verifyUsername);
+    p1.addEventListener("input", verifyPasswords);
+    p2.addEventListener("input", verifyPasswords);
+
+    regForm.addEventListener("submit", (e) => {
+        if (!verifyPasswords() || !usernameIsFree) {
+            e.preventDefault();
+            if (!usernameIsFree) uInput.focus();
+            else p1.focus();
+        }
+    });
+</script>
 {% endblock %}

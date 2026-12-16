@@ -1,6 +1,7 @@
+import random
 from datetime import date, time, timedelta
 from decimal import Decimal
-import random
+
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -12,7 +13,6 @@ from accounts.models import (
     Sector,
     StudentProfile,
     User,
-    ViolationAct,
 )
 from community.models import (
     BoardPost,
@@ -26,7 +26,6 @@ from community.models import (
     Initiative,
     InitiativeVote,
     NewsPost,
-    Notification,
     WorkPlan,
     WorkPlanItem,
 )
