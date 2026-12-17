@@ -120,7 +120,7 @@
     </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/static/js/qrcode.min.js"></script>
 <script data-qr-checkin-open="{{ event.qr_checkin_open|yesno:'true,false' }}">
     new QRCode(document.getElementById("qrcode"), {
         text: "{{ checkin_url|escapejs }}",
