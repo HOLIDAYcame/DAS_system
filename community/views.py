@@ -2880,7 +2880,7 @@ def pwa_manifest(request):
 def pwa_service_worker(request):
     """Service Worker: оффлайн-доступ к пропуску, кэш статики и оффлайн-страница."""
     js_code = r"""
-const SW_VERSION = 'v5';
+const SW_VERSION = 'v6';
 const STATIC_CACHE = 'das-static-' + SW_VERSION;
 const RUNTIME_CACHE = 'das-runtime-' + SW_VERSION;
 const OFFLINE_URL = '/static/offline.html';
@@ -2891,6 +2891,7 @@ const PRECACHE_URLS = [
     '/static/css/themes.css',
     '/static/css/mobile.css',
     '/static/css/skeleton.css',
+    '/static/css/design-system.css',
     '/static/js/qrcode.min.js',
     '/static/img/pwa/icon-192.png',
     '/static/img/pwa/icon-512.png',
