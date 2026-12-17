@@ -1679,7 +1679,7 @@ def import_students_wizard(request):
 
         for row in ws.iter_rows(min_row=2, values_only=True):
 
-            def get_val(k):
+            def get_val(k, row=row):
                 idx = col_map.get(k)
                 return row[idx] if (idx is not None and idx < len(row)) else None
 

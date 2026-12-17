@@ -96,7 +96,6 @@ def calculate_activity_rating(sector_id=None):
     total_students = len(rating_rows)
     active_students_cnt = sum(1 for r in rating_rows if r["events_cnt"] > 0)
     total_event_visits = sum(r["events_cnt"] for r in rating_rows)
-    total_acts = sum(r["acts_cnt"] for r in rating_rows)
 
     activity_percent = (
         round((active_students_cnt / total_students) * 100, 1) if total_students else 0

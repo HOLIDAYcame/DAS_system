@@ -1089,13 +1089,12 @@ def work_plan_list(request):
             )
             messages.success(request, f"План работы на {academic_year} уч. год создан.")
             return redirect("work_plan_detail", plan_id=plan.id)
-        elif action == "delete_plan":
-            if (
-                request.user.role in {"chairman", "commandant"}
-                or request.user.is_superuser
-            ):
-                WorkPlan.objects.filter(id=request.POST.get("plan_id")).delete()
-                messages.info(request, "План работы удалён.")
+        elif action == "delete_plan" and (
+            request.user.role in {"chairman", "commandant"}
+            or request.user.is_superuser
+        ):
+            WorkPlan.objects.filter(id=request.POST.get("plan_id")).delete()
+            messages.info(request, "План работы удалён.")
         return redirect("work_plan_list")
 
     plans = WorkPlan.objects.select_related("created_by").annotate(
@@ -1371,12 +1370,13 @@ def _can_user_vote_in_poll(user, poll):
         or profile.approval_status != StudentProfile.ApprovalStatus.APPROVED
     ):
         return False, "Голосовать могут только одобренные проживающие студенты."
-    if poll.sector_id:
-        if not profile.room or profile.room.sector_id != poll.sector_id:
-            return (
-                False,
-                f"Голосование только для избирателей участка «{poll.sector.name}».",
-            )
+    if poll.sector_id and (
+        not profile.room or profile.room.sector_id != poll.sector_id
+    ):
+        return (
+            False,
+            f"Голосование только для избирателей участка «{poll.sector.name}».",
+        )
     return True, ""
 
 
@@ -2480,7 +2480,7 @@ def council_attendance_sheet_docx(request):
     r_title.bold = True
     r_title.font.size = Pt(14)
 
-    p_meta = doc.add_paragraph(
+    doc.add_paragraph(
         f"Дата проведения: {meeting_date_fmt} г.   |   Место проведения: {location}"
     )
     if agenda:

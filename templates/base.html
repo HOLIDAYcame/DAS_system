@@ -987,8 +987,15 @@
         try { autoHoliday = localStorage.getItem('das_auto_holiday') === '1'; } catch (e) {}
         holidaySw.checked = autoHoliday;
         holidaySw.addEventListener('change', () => {
-            try { localStorage.setItem('das_auto_holiday', holidaySw.checked ? '1' : '0'); } catch (e) {}
-            if (holidaySw.checked) location.reload();
+            const wasAutoHoliday = autoHoliday;
+            autoHoliday = holidaySw.checked;
+            try { localStorage.setItem('das_auto_holiday', autoHoliday ? '1' : '0'); } catch (e) {}
+            // При выключении автотемы возвращаем сохранённый стиль пользователя,
+            // если сейчас была применена автоматическая зимняя тема.
+            const currentStyle = document.documentElement.getAttribute('data-ui-style');
+            if (autoHoliday || (wasAutoHoliday && currentStyle === 'winter')) {
+                location.reload();
+            }
         });
     }
 

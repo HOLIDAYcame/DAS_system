@@ -145,7 +145,6 @@ def charts_dashboard(request):
     month_values = [v for _, v in sorted_months]
 
     # 3. Заявки на ремонт по статусам и категориям
-    status_labels_map = dict(RepairRequest.Status.choices)
     status_counts = dict(
         RepairRequest.objects.values_list("status").annotate(cnt=Count("id"))
     )
