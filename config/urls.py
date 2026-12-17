@@ -14,6 +14,7 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -24,7 +25,7 @@ from community import views as community_views
 urlpatterns = [
     path("manifest.json", community_views.pwa_manifest, name="pwa_manifest"),
     path("sw.js", community_views.pwa_service_worker, name="pwa_service_worker"),
-    path('admin/', admin.site.urls),
+    path("admin/", admin.site.urls),
     path("maintenance/", include("maintenance.urls")),
     path("schedules/", include("schedules.urls")),
     path("community/", include("community.urls")),

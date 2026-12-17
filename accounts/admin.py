@@ -24,35 +24,70 @@ class ProfileChangeRequestAdmin(admin.ModelAdmin):
     list_display = ("student", "field_name", "status", "created_at", "reviewed_by")
     list_filter = ("status", "field_name", "created_at")
 
+
 @admin.register(RoomTransferRequest)
 class RoomTransferRequestAdmin(admin.ModelAdmin):
-    list_display = ("student", "from_room", "desired_room", "assigned_room", "status", "created_at")
+    list_display = (
+        "student",
+        "from_room",
+        "desired_room",
+        "assigned_room",
+        "status",
+        "created_at",
+    )
     list_filter = ("status", "created_at")
 
 
 @admin.register(GuestVisit)
 class GuestVisitAdmin(admin.ModelAdmin):
-    list_display = ("visit_date", "guest_name", "host", "status", "arrived_at", "left_at")
+    list_display = (
+        "visit_date",
+        "guest_name",
+        "host",
+        "status",
+        "arrived_at",
+        "left_at",
+    )
     list_filter = ("status", "visit_date")
+
 
 @admin.register(AuditLog)
 class AuditLogAdmin(admin.ModelAdmin):
     list_display = ("created_at", "actor", "category", "action", "ip_address")
     list_filter = ("category", "created_at")
     search_fields = ("action", "details", "actor__last_name", "actor__username")
-    readonly_fields = ("actor", "category", "action", "details", "ip_address", "created_at")
+    readonly_fields = (
+        "actor",
+        "category",
+        "action",
+        "details",
+        "ip_address",
+        "created_at",
+    )
 
     def has_add_permission(self, request):
         return False
+
 
 class DormSettingsForm(forms.ModelForm):
     class Meta:
         model = DormSettings
         fields = "__all__"
         widgets = {
-            "primary_color": forms.TextInput(attrs={"type": "color", "style": "width: 60px; height: 35px; padding: 2px;"}),
-            "navbar_color": forms.TextInput(attrs={"type": "color", "style": "width: 60px; height: 35px; padding: 2px;"}),
+            "primary_color": forms.TextInput(
+                attrs={
+                    "type": "color",
+                    "style": "width: 60px; height: 35px; padding: 2px;",
+                }
+            ),
+            "navbar_color": forms.TextInput(
+                attrs={
+                    "type": "color",
+                    "style": "width: 60px; height: 35px; padding: 2px;",
+                }
+            ),
         }
+
 
 class ViolationActInline(admin.TabularInline):
     model = ViolationAct
@@ -65,7 +100,20 @@ class CustomUserAdmin(UserAdmin):
     list_filter = ("role", "is_active")
     search_fields = ("username", "first_name", "last_name", "patronymic", "phone")
     fieldsets = UserAdmin.fieldsets + (
-        ("Дополнительно", {"fields": ("patronymic", "role", "phone", "telegram_id", "vk_id", "notify_vk_enabled", "notify_audit_alerts")}),
+        (
+            "Дополнительно",
+            {
+                "fields": (
+                    "patronymic",
+                    "role",
+                    "phone",
+                    "telegram_id",
+                    "vk_id",
+                    "notify_vk_enabled",
+                    "notify_audit_alerts",
+                )
+            },
+        ),
     )
 
 
@@ -95,7 +143,13 @@ class StudentProfileAdmin(admin.ModelAdmin):
         "payment_amount",
         "is_evicted",
     )
-    list_filter = ("is_evicted", "funding_type", "course", "room__sector", "has_dermatologist")
+    list_filter = (
+        "is_evicted",
+        "funding_type",
+        "course",
+        "room__sector",
+        "has_dermatologist",
+    )
     search_fields = (
         "user__last_name",
         "user__first_name",
@@ -111,6 +165,7 @@ class ViolationActAdmin(admin.ModelAdmin):
     list_display = ("date", "student", "reason", "issued_by")
     list_filter = ("date",)
     search_fields = ("student__user__last_name", "reason")
+
 
 @admin.register(DormSettings)
 class DormSettingsAdmin(admin.ModelAdmin):
@@ -140,6 +195,7 @@ class DormSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not DormSettings.objects.exists()
+
 
 @admin.register(FireAlarmZone)
 class FireAlarmZoneAdmin(admin.ModelAdmin):

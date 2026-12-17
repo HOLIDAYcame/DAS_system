@@ -70,18 +70,60 @@ class Command(BaseCommand):
 
         # 3. 30 студентов с реалистичными данными
         last_names = [
-            "Иванов", "Петров", "Сидоров", "Кузнецов", "Попов", "Васильев",
-            "Соколов", "Михайлов", "Новиков", "Федоров", "Морозов", "Волков",
-            "Алексеев", "Лебедев", "Семенов", "Егоров", "Павлов", "Козлов",
-            "Степанов", "Николаев", "Орлов", "Андреев", "Макаров", "Никитин",
-            "Захаров", "Зайцев", "Соловьев", "Борисов", "Яковлев", "Григорьев",
+            "Иванов",
+            "Петров",
+            "Сидоров",
+            "Кузнецов",
+            "Попов",
+            "Васильев",
+            "Соколов",
+            "Михайлов",
+            "Новиков",
+            "Федоров",
+            "Морозов",
+            "Волков",
+            "Алексеев",
+            "Лебедев",
+            "Семенов",
+            "Егоров",
+            "Павлов",
+            "Козлов",
+            "Степанов",
+            "Николаев",
+            "Орлов",
+            "Андреев",
+            "Макаров",
+            "Никитин",
+            "Захаров",
+            "Зайцев",
+            "Соловьев",
+            "Борисов",
+            "Яковлев",
+            "Григорьев",
         ]
         first_names = [
-            "Максим", "Артем", "Даниил", "Кирилл", "Егор", "Илья",
-            "Алина", "Анна", "Мария", "Дарья", "Софья", "Полина",
+            "Максим",
+            "Артем",
+            "Даниил",
+            "Кирилл",
+            "Егор",
+            "Илья",
+            "Алина",
+            "Анна",
+            "Мария",
+            "Дарья",
+            "Софья",
+            "Полина",
         ]
         institutes = ["ИХНМ", "ИУАИТ", "ИПТ", "ИХТИ", "ИУЭиС"]
-        regions = ["Респ. Татарстан", "Респ. Башкортостан", "Ульяновская обл.", "Пермский край", "Тюмень", "Казахстан"]
+        regions = [
+            "Респ. Татарстан",
+            "Респ. Башкортостан",
+            "Ульяновская обл.",
+            "Пермский край",
+            "Тюмень",
+            "Казахстан",
+        ]
         funding_choices = [c[0] for c in StudentProfile.FundingType.choices]
 
         today = date.today()
@@ -104,7 +146,7 @@ class Command(BaseCommand):
                 u.save()
 
             # У каждого 7-го студента делаем просрочку или долг (для красной подсветки)
-            has_issue = (i % 7 == 0)
+            has_issue = i % 7 == 0
             profile, _ = StudentProfile.objects.get_or_create(
                 user=u,
                 defaults={
@@ -114,13 +156,19 @@ class Command(BaseCommand):
                     "course": random.randint(1, 4),
                     "funding_type": random.choice(funding_choices),
                     "passport_number": f"{random.randint(4000, 9999)} {random.randint(100000, 999999)}",
-                    "snils": f"{random.randint(100,999)}-{random.randint(100,999)}-{random.randint(100,999)} {random.randint(10,99)}",
+                    "snils": f"{random.randint(100, 999)}-{random.randint(100, 999)}-{random.randint(100, 999)} {random.randint(10, 99)}",
                     "origin": random.choice(regions),
-                    "birth_date": date(random.randint(2003, 2008), random.randint(1, 12), random.randint(1, 28)),
+                    "birth_date": date(
+                        random.randint(2003, 2008),
+                        random.randint(1, 12),
+                        random.randint(1, 28),
+                    ),
                     "contract_number": f"{random.randint(400, 1300)}-с",
                     "check_in_date": date(today.year, 9, 1),
                     "med_086_date": None if has_issue else date(today.year, 8, 15),
-                    "fluorography_until": (today - timedelta(days=10)) if has_issue else (today + timedelta(days=200)),
+                    "fluorography_until": (today - timedelta(days=10))
+                    if has_issue
+                    else (today + timedelta(days=200)),
                     "has_dermatologist": not has_issue,
                     "payment_amount": 0 if has_issue else 17000,
                     "in_folder": not has_issue,
@@ -132,7 +180,10 @@ class Command(BaseCommand):
         for sec in [sector_4, sector_2]:
             generate_monthly_schedule(sec, today.year, today.month, user=sec.elder)
             DutyEntry.objects.filter(
-                sector=sec, date__year=today.year, date__month=today.month, date__day__lte=min(today.day, 15)
+                sector=sec,
+                date__year=today.year,
+                date__month=today.month,
+                date__day__lte=min(today.day, 15),
             ).update(is_completed=True)
 
         # 5. Мероприятия и электронные явки
@@ -158,15 +209,27 @@ class Command(BaseCommand):
                 EventAttendance.objects.get_or_create(
                     event=ev,
                     student=st,
-                    defaults={"points_awarded": pts, "marked_by": users_by_login["kultorg"]},
+                    defaults={
+                        "points_awarded": pts,
+                        "marked_by": users_by_login["kultorg"],
+                    },
                 )
 
         # 6. Акты о нарушениях (штраф -40 баллов)
         if not ViolationAct.objects.exists():
             reasons = [
-                ("Шум после 23:00", "Громкая музыка в комнате после отбоя, жалоба соседей."),
-                ("Невынесенный мусор", "Оставлен пакет с мусором в коридоре возле кухни."),
-                ("Нарушение пропускного режима", "Попытка пройти в общежитие без пропуска."),
+                (
+                    "Шум после 23:00",
+                    "Громкая музыка в комнате после отбоя, жалоба соседей.",
+                ),
+                (
+                    "Невынесенный мусор",
+                    "Оставлен пакет с мусором в коридоре возле кухни.",
+                ),
+                (
+                    "Нарушение пропускного режима",
+                    "Попытка пройти в общежитие без пропуска.",
+                ),
             ]
             for st, (reason, desc) in zip(random.sample(students, 3), reasons):
                 ViolationAct.objects.create(
@@ -179,14 +242,34 @@ class Command(BaseCommand):
         # 7. Заявки на ремонт
         if not RepairRequest.objects.exists():
             repairs = [
-                (RepairRequest.Category.PLUMBING, "Подтекает кран в умывальнике", RepairRequest.Status.NEW),
-                (RepairRequest.Category.ELECTRICITY, "Не работает розетка у окна", RepairRequest.Status.IN_PROGRESS),
-                (RepairRequest.Category.FURNITURE, "Сломалась петля дверцы шкафа", RepairRequest.Status.DONE),
-                (RepairRequest.Category.OTHER, "Плохо закрывается замок входной двери", RepairRequest.Status.NEW),
+                (
+                    RepairRequest.Category.PLUMBING,
+                    "Подтекает кран в умывальнике",
+                    RepairRequest.Status.NEW,
+                ),
+                (
+                    RepairRequest.Category.ELECTRICITY,
+                    "Не работает розетка у окна",
+                    RepairRequest.Status.IN_PROGRESS,
+                ),
+                (
+                    RepairRequest.Category.FURNITURE,
+                    "Сломалась петля дверцы шкафа",
+                    RepairRequest.Status.DONE,
+                ),
+                (
+                    RepairRequest.Category.OTHER,
+                    "Плохо закрывается замок входной двери",
+                    RepairRequest.Status.NEW,
+                ),
             ]
             for st, (cat, desc, status) in zip(random.sample(students, 4), repairs):
                 RepairRequest.objects.create(
-                    author=st.user, room=st.room, category=cat, description=desc, status=status
+                    author=st.user,
+                    room=st.room,
+                    category=cat,
+                    description=desc,
+                    status=status,
                 )
 
         # 8. Журнал белья и Сметы профорга
@@ -202,11 +285,31 @@ class Command(BaseCommand):
                 )
 
         if not BudgetItem.objects.exists():
-            BudgetItem.objects.bulk_create([
-                BudgetItem(title="Призы и мерч на Квиз", quantity=15, estimated_cost=4500, status=BudgetItem.Status.PURCHASED, created_by=users_by_login["proforg"]),
-                BudgetItem(title="Мячи и ракетки для настольного тенниса", quantity=4, estimated_cost=3200, status=BudgetItem.Status.APPROVED, created_by=users_by_login["proforg"]),
-                BudgetItem(title="Канцелярия для студсовета", quantity=1, estimated_cost=1800, status=BudgetItem.Status.PLANNED, created_by=users_by_login["proforg"]),
-            ])
+            BudgetItem.objects.bulk_create(
+                [
+                    BudgetItem(
+                        title="Призы и мерч на Квиз",
+                        quantity=15,
+                        estimated_cost=4500,
+                        status=BudgetItem.Status.PURCHASED,
+                        created_by=users_by_login["proforg"],
+                    ),
+                    BudgetItem(
+                        title="Мячи и ракетки для настольного тенниса",
+                        quantity=4,
+                        estimated_cost=3200,
+                        status=BudgetItem.Status.APPROVED,
+                        created_by=users_by_login["proforg"],
+                    ),
+                    BudgetItem(
+                        title="Канцелярия для студсовета",
+                        quantity=1,
+                        estimated_cost=1800,
+                        status=BudgetItem.Status.PLANNED,
+                        created_by=users_by_login["proforg"],
+                    ),
+                ]
+            )
 
         # 9. Новости и Инфо/FAQ
         if not NewsPost.objects.exists():
@@ -223,12 +326,36 @@ class Command(BaseCommand):
             )
 
         if not InfoArticle.objects.exists():
-            InfoArticle.objects.bulk_create([
-                InfoArticle(title="Режим работы администрации", content="Комендант принимает с Пн по Пт с 09:00 до 17:00 (обед 12:00–13:00).", is_faq=False, order=1),
-                InfoArticle(title="Правила дежурства на этаже", content="Дежурство проходит с 23:00 до 00:00. Проверяется чистота на кухне и в умывальной комнате.", is_faq=False, order=2),
-                InfoArticle(title="Как подать заявку на ремонт?", content="Перейдите в раздел «Ремонт» в верхнем меню, выберите категорию и опишите проблему. Заявка сразу попадет к завхозу.", is_faq=True, order=1),
-                InfoArticle(title="Что делать, если я не могу подежурить в свой день?", content="Найдите замену среди соседей по этажу и заранее предупредите старосту своего крыла.", is_faq=True, order=2),
-            ])
+            InfoArticle.objects.bulk_create(
+                [
+                    InfoArticle(
+                        title="Режим работы администрации",
+                        content="Комендант принимает с Пн по Пт с 09:00 до 17:00 (обед 12:00–13:00).",
+                        is_faq=False,
+                        order=1,
+                    ),
+                    InfoArticle(
+                        title="Правила дежурства на этаже",
+                        content="Дежурство проходит с 23:00 до 00:00. Проверяется чистота на кухне и в умывальной комнате.",
+                        is_faq=False,
+                        order=2,
+                    ),
+                    InfoArticle(
+                        title="Как подать заявку на ремонт?",
+                        content="Перейдите в раздел «Ремонт» в верхнем меню, выберите категорию и опишите проблему. Заявка сразу попадет к завхозу.",
+                        is_faq=True,
+                        order=1,
+                    ),
+                    InfoArticle(
+                        title="Что делать, если я не могу подежурить в свой день?",
+                        content="Найдите замену среди соседей по этажу и заранее предупредите старосту своего крыла.",
+                        is_faq=True,
+                        order=2,
+                    ),
+                ]
+            )
 
         self.stdout.write(self.style.SUCCESS("Готово! База успешно заполнена."))
-        self.stdout.write("Тестовые аккаунты (пароль 12345): komendant, predsedatel, starosta4, kultorg, proforg, zavhoz, student1")
+        self.stdout.write(
+            "Тестовые аккаунты (пароль 12345): komendant, predsedatel, starosta4, kultorg, proforg, zavhoz, student1"
+        )

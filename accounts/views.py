@@ -64,16 +64,20 @@ from .utils import log_audit
 def _can_view_students_db(user):
     return user.role in {"commandant", "chairman", "secretary"} or user.is_superuser
 
+
 def check_username_available(request):
     """AJAX-проверка занятости логина без перезагрузки страницы."""
     username = request.GET.get("username", "").strip()
     if not username:
         return JsonResponse({"available": False, "message": "Введите логин."})
     exists = User.objects.filter(username__iexact=username).exists()
-    return JsonResponse({
-        "available": not exists,
-        "message": "Этот логин уже занят." if exists else "Логин свободен.",
-    })
+    return JsonResponse(
+        {
+            "available": not exists,
+            "message": "Этот логин уже занят." if exists else "Логин свободен.",
+        }
+    )
+
 
 @login_required
 def dashboard(request):
@@ -81,7 +85,7 @@ def dashboard(request):
         return redirect("watchman_dashboard")
     if request.user.role == User.Role.MANAGER and not request.user.is_superuser:
         return redirect("manager_dashboard")
-    
+
     today = date.today()
     profile = getattr(request.user, "student_profile", None)
     is_staff_role = request.user.role != "student" or request.user.is_superuser
@@ -98,7 +102,9 @@ def dashboard(request):
     next_duty = None
     if profile and profile.room:
         next_duty = (
-            DutyEntry.objects.filter(room=profile.room, date__gte=today, is_completed=False)
+            DutyEntry.objects.filter(
+                room=profile.room, date__gte=today, is_completed=False
+            )
             .order_by("date")
             .first()
         )
@@ -109,10 +115,16 @@ def dashboard(request):
         dorm_cfg = DormSettings.get_solo()
         target = max(1, dorm_cfg.merch_milestone_step if dorm_cfg else 5)
         attended_cnt = EventAttendance.objects.filter(student=profile).count()
-        unclaimed_rewards = MerchReward.objects.filter(student=profile, is_claimed=False).count()
+        unclaimed_rewards = MerchReward.objects.filter(
+            student=profile, is_claimed=False
+        ).count()
         step = attended_cnt % target
         # Если студент только что собрал все N печатей и ещё не забрал подарок — показываем полную карту
-        filled_count = target if (attended_cnt > 0 and step == 0 and unclaimed_rewards > 0) else step
+        filled_count = (
+            target
+            if (attended_cnt > 0 and step == 0 and unclaimed_rewards > 0)
+            else step
+        )
         slots = [{"num": i, "filled": i <= filled_count} for i in range(1, target + 1)]
         merch_progress = {
             "total": attended_cnt,
@@ -136,7 +148,9 @@ def dashboard(request):
             "active_evictions": StudentProfile.objects.filter(
                 is_evicted=False, eviction_in_progress=True
             ).count(),
-            "new_repairs": RepairRequest.objects.filter(status=RepairRequest.Status.NEW).count(),
+            "new_repairs": RepairRequest.objects.filter(
+                status=RepairRequest.Status.NEW
+            ).count(),
             "med_issues": active_approved.filter(
                 Q(med_086_date__isnull=True)
                 | Q(fluorography_until__isnull=True)
@@ -149,13 +163,19 @@ def dashboard(request):
     if is_staff_role:
         today_q = get_today_quiz_question()
         if today_q:
-            today_ans = QuizAnswer.objects.filter(user=request.user, answered_date=today).first()
+            today_ans = QuizAnswer.objects.filter(
+                user=request.user, answered_date=today
+            ).first()
             daily_quiz = {"question": today_q, "answer": today_ans}
 
     # Активные опросники на Главной (для всех пользователей)
     active_polls = []
-    for poll in DashboardPoll.objects.filter(is_active=True).prefetch_related("options")[:2]:
-        user_vote = DashboardPollVote.objects.filter(poll=poll, user=request.user).first()
+    for poll in DashboardPoll.objects.filter(is_active=True).prefetch_related(
+        "options"
+    )[:2]:
+        user_vote = DashboardPollVote.objects.filter(
+            poll=poll, user=request.user
+        ).first()
         counts = dict(
             DashboardPollVote.objects.filter(poll=poll)
             .values_list("option_id")
@@ -167,12 +187,14 @@ def dashboard(request):
             c = counts.get(opt.id, 0)
             pct = round((c / total) * 100, 1) if total else 0
             opts.append({"option": opt, "votes": c, "percent": pct})
-        active_polls.append({
-            "poll": poll,
-            "options": opts,
-            "total_votes": total,
-            "user_vote": user_vote,
-        })
+        active_polls.append(
+            {
+                "poll": poll,
+                "options": opts,
+                "total_votes": total,
+                "user_vote": user_vote,
+            }
+        )
 
     return render(
         request,
@@ -222,19 +244,21 @@ def student_database(request):
             or s.fluorography_until < today
         )
         if q_lower:
-            haystack = " ".join([
-                s.user.full_name,
-                s.room.number if s.room else "",
-                s.room.sector.name if s.room and s.room.sector else "",
-                s.institute or "",
-                s.group_number or "",
-                s.user.phone or "",
-                s.passport_number or "",
-                s.snils or "",
-                s.contract_number or "",
-                s.origin or "",
-                s.home_address or "",
-            ]).lower()
+            haystack = " ".join(
+                [
+                    s.user.full_name,
+                    s.room.number if s.room else "",
+                    s.room.sector.name if s.room and s.room.sector else "",
+                    s.institute or "",
+                    s.group_number or "",
+                    s.user.phone or "",
+                    s.passport_number or "",
+                    s.snils or "",
+                    s.contract_number or "",
+                    s.origin or "",
+                    s.home_address or "",
+                ]
+            ).lower()
             if q_lower not in haystack:
                 continue
         students.append(s)
@@ -264,7 +288,7 @@ def student_database(request):
 
     paginator = Paginator(students, 50)
     page_obj = paginator.get_page(request.GET.get("page"))
-    
+
     return render(
         request,
         "accounts/student_database.html",
@@ -290,37 +314,55 @@ def export_students_excel(request):
     ws.title = "База студентов"
 
     headers = [
-        "ID", "В папке", "ФИО", "Комната", "Институт", "Группа", "Курс",
-        "Основа", "Паспорт", "Регион", "Дата рождения", "Телефон",
-        "Заселение", "086/у", "Дата флюорографии", "Оплата", "СНИЛС",
-        "Дерматолог", "Договор",
+        "ID",
+        "В папке",
+        "ФИО",
+        "Комната",
+        "Институт",
+        "Группа",
+        "Курс",
+        "Основа",
+        "Паспорт",
+        "Регион",
+        "Дата рождения",
+        "Телефон",
+        "Заселение",
+        "086/у",
+        "Дата флюорографии",
+        "Оплата",
+        "СНИЛС",
+        "Дерматолог",
+        "Договор",
     ]
     ws.append(headers)
 
-    students = StudentProfile.objects.select_related("user", "room").filter(is_evicted=False)
+    students = StudentProfile.objects.select_related("user", "room").filter(
+        is_evicted=False
+    )
     for s in students:
-        ws.append([
-            s.id,
-            "да" if s.in_folder else "нет",
-            s.user.full_name,
-            s.room.number if s.room else "",
-            s.institute,
-            s.group_number,
-            s.course,
-            s.get_funding_type_display(),
-            s.passport_number,
-            s.origin,
-            s.birth_date.strftime("%d.%m.%Y") if s.birth_date else "",
-            s.user.phone,
-            s.check_in_date.strftime("%d.%m.%Y") if s.check_in_date else "",
-            s.med_086_date.strftime("%d.%m.%Y") if s.med_086_date else "",
-            s.fluorography_date.strftime("%d.%m.%Y") if s.fluorography_date else "",
-            float(s.payment_amount),
-            s.snils,
-            "да" if s.has_dermatologist else "нет",
-            s.contract_number,
-        ])
-
+        ws.append(
+            [
+                s.id,
+                "да" if s.in_folder else "нет",
+                s.user.full_name,
+                s.room.number if s.room else "",
+                s.institute,
+                s.group_number,
+                s.course,
+                s.get_funding_type_display(),
+                s.passport_number,
+                s.origin,
+                s.birth_date.strftime("%d.%m.%Y") if s.birth_date else "",
+                s.user.phone,
+                s.check_in_date.strftime("%d.%m.%Y") if s.check_in_date else "",
+                s.med_086_date.strftime("%d.%m.%Y") if s.med_086_date else "",
+                s.fluorography_date.strftime("%d.%m.%Y") if s.fluorography_date else "",
+                float(s.payment_amount),
+                s.snils,
+                "да" if s.has_dermatologist else "нет",
+                s.contract_number,
+            ]
+        )
 
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -329,12 +371,15 @@ def export_students_excel(request):
     wb.save(response)
     return response
 
+
 @login_required
 def acts_list(request):
     if request.user.role in {"student", "watchman"} and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
-    can_delete = request.user.role in {"commandant", "chairman"} or request.user.is_superuser
+    can_delete = (
+        request.user.role in {"commandant", "chairman"} or request.user.is_superuser
+    )
 
     if request.method == "POST":
         action = request.POST.get("action", "create")
@@ -359,7 +404,9 @@ def acts_list(request):
                     "Акт перенесён в корзину",
                     f"{act_obj.student.user.full_name}: {act_obj.reason}",
                 )
-                messages.info(request, "Акт перенесён в корзину (его можно восстановить).")
+                messages.info(
+                    request, "Акт перенесён в корзину (его можно восстановить)."
+                )
             return redirect("acts_list")
 
         if action == "restore" and can_delete:
@@ -382,7 +429,9 @@ def acts_list(request):
                     "Акт восстановлен из корзины",
                     f"{act_obj.student.user.full_name}: {act_obj.reason}",
                 )
-                messages.success(request, f"Акт на {act_obj.student.user.full_name} восстановлен.")
+                messages.success(
+                    request, f"Акт на {act_obj.student.user.full_name} восстановлен."
+                )
             return redirect("/acts/?show_deleted=1")
 
         if action == "create":
@@ -390,7 +439,9 @@ def acts_list(request):
             reason = request.POST.get("reason", "").strip()
             description = request.POST.get("description", "").strip()
             student = (
-                StudentProfile.objects.select_related("user").filter(id=int(student_id)).first()
+                StudentProfile.objects.select_related("user")
+                .filter(id=int(student_id))
+                .first()
                 if student_id.isdigit()
                 else None
             )
@@ -407,7 +458,9 @@ def acts_list(request):
                     "Оформлен акт о нарушении",
                     f"{student.user.full_name}: {reason}",
                 )
-                messages.success(request, f"Акт на {student.user.full_name} оформлен (−10 баллов).")
+                messages.success(
+                    request, f"Акт на {student.user.full_name} оформлен (−10 баллов)."
+                )
             else:
                 messages.error(request, "Выберите студента и укажите причину акта.")
             return redirect("acts_list")
@@ -421,20 +474,26 @@ def acts_list(request):
     if q:
         q_lower = q.lower()
         acts = [
-            a for a in acts_qs
-            if q_lower in f"{a.student.user.full_name} {a.student.room.number if a.student.room else ''} {a.reason} {a.description}".lower()
+            a
+            for a in acts_qs
+            if q_lower
+            in f"{a.student.user.full_name} {a.student.room.number if a.student.room else ''} {a.reason} {a.description}".lower()
         ]
     else:
         acts = list(acts_qs)
 
-    deleted_count = ViolationAct.objects.filter(is_deleted=True).count() if can_delete else 0
+    deleted_count = (
+        ViolationAct.objects.filter(is_deleted=True).count() if can_delete else 0
+    )
 
     paginator = Paginator(acts, 25)
     page_obj = paginator.get_page(request.GET.get("page"))
 
     students = (
         StudentProfile.objects.select_related("user", "room")
-        .filter(is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        .filter(
+            is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
         .order_by("room__number", "user__last_name")
     )
 
@@ -460,15 +519,19 @@ def acts_list(request):
     if q:
         q_lower = q.lower()
         acts = [
-            a for a in acts_qs
-            if q_lower in f"{a.student.user.full_name} {a.student.room.number if a.student.room else ''} {a.reason} {a.description}".lower()
+            a
+            for a in acts_qs
+            if q_lower
+            in f"{a.student.user.full_name} {a.student.room.number if a.student.room else ''} {a.reason} {a.description}".lower()
         ]
     else:
         acts = list(acts_qs)
 
     students = (
         StudentProfile.objects.select_related("user", "room")
-        .filter(is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        .filter(
+            is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
         .order_by("room__number", "user__last_name")
     )
 
@@ -487,16 +550,20 @@ def acts_list(request):
         },
     )
 
+
 @login_required
 def act_print(request, act_id):
     if request.user.role == "student" and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ запрещен.")
 
     act = get_object_or_404(
-        ViolationAct.objects.select_related("student__user", "student__room", "issued_by"),
+        ViolationAct.objects.select_related(
+            "student__user", "student__room", "issued_by"
+        ),
         id=act_id,
     )
     return render(request, "accounts/act_print.html", {"act": act})
+
 
 def _parse_excel_date(val):
     if isinstance(val, datetime):
@@ -515,6 +582,7 @@ def _parse_excel_date(val):
 
 def _parse_bool(val):
     return str(val or "").strip().lower() in {"да", "yes", "true", "1", "+"}
+
 
 def _clean_room_number(val):
     if val is None:
@@ -576,7 +644,11 @@ def import_students_excel(request):
                 course = 1
 
             try:
-                payment = float(str(row[15]).replace(" ", "").replace(",", ".")) if len(row) > 15 and row[15] else 0
+                payment = (
+                    float(str(row[15]).replace(" ", "").replace(",", "."))
+                    if len(row) > 15 and row[15]
+                    else 0
+                )
             except (ValueError, TypeError):
                 payment = 0
 
@@ -608,7 +680,9 @@ def import_students_excel(request):
                 "birth_date": _parse_excel_date(row[10]) if len(row) > 10 else None,
                 "check_in_date": _parse_excel_date(row[12]) if len(row) > 12 else None,
                 "med_086_date": _parse_excel_date(row[13]) if len(row) > 13 else None,
-                "fluorography_until": _parse_excel_date(row[14]) if len(row) > 14 else None,
+                "fluorography_until": _parse_excel_date(row[14])
+                if len(row) > 14
+                else None,
                 "payment_amount": payment,
                 "snils": str(row[17] or "").strip() if len(row) > 17 else "",
                 "has_dermatologist": _parse_bool(row[19]) if len(row) > 19 else False,
@@ -633,10 +707,12 @@ def import_students_excel(request):
                 )
 
         messages.success(
-            request, f"Импорт завершен: добавлено {created_count}, обновлено {updated_count} записей."
+            request,
+            f"Импорт завершен: добавлено {created_count}, обновлено {updated_count} записей.",
         )
 
     return redirect("student_database")
+
 
 @login_required
 def import_sectors_excel(request):
@@ -696,6 +772,7 @@ def import_sectors_excel(request):
 
     return redirect("student_database")
 
+
 def register_student(request):
     """Публичная регистрация студента при заселении (с отправкой на проверку)."""
     if request.user.is_authenticated:
@@ -714,7 +791,9 @@ def register_student(request):
         patronymic = request.POST.get("patronymic", "").strip()
         phone = request.POST.get("phone", "").strip()
 
-        marital_status = request.POST.get("marital_status", StudentProfile.MaritalStatus.SINGLE)
+        marital_status = request.POST.get(
+            "marital_status", StudentProfile.MaritalStatus.SINGLE
+        )
         gender = request.POST.get("gender", "").strip()
         group_number = request.POST.get("group_number", "").strip()
         med_086_date = request.POST.get("med_086_date") or None
@@ -732,7 +811,11 @@ def register_student(request):
         except ValueError:
             course = 1
         room_id = request.POST.get("room_id") or None
-        room = Room.objects.filter(id=int(room_id)).first() if (room_id and str(room_id).isdigit()) else None
+        room = (
+            Room.objects.filter(id=int(room_id)).first()
+            if (room_id and str(room_id).isdigit())
+            else None
+        )
 
         required_files = [
             "doc_med_086",
@@ -773,7 +856,9 @@ def register_student(request):
                     gender=gender,
                     group_number=group_number,
                     med_086_date=parse_date(med_086_date) if med_086_date else None,
-                    fluorography_date=parse_date(fluorography_date) if fluorography_date else None,
+                    fluorography_date=parse_date(fluorography_date)
+                    if fluorography_date
+                    else None,
                     has_dermatologist=True,
                     birth_date=birth_date,
                     check_in_date=date.today(),
@@ -790,7 +875,9 @@ def register_student(request):
                     approval_status=StudentProfile.ApprovalStatus.PENDING,
                 )
 
-            return render(request, "accounts/register_done.html", {"full_name": user.full_name})
+            return render(
+                request, "accounts/register_done.html", {"full_name": user.full_name}
+            )
 
     return render(
         request,
@@ -814,7 +901,9 @@ def pending_registrations(request):
     if request.method == "POST":
         profile_id = request.POST.get("profile_id")
         action = request.POST.get("action")
-        profile = get_object_or_404(StudentProfile.objects.select_related("user"), id=profile_id)
+        profile = get_object_or_404(
+            StudentProfile.objects.select_related("user"), id=profile_id
+        )
 
         if action == "approve":
             # 1. Сохраняем возможные правки в User
@@ -833,8 +922,12 @@ def pending_registrations(request):
             profile.institute = request.POST.get("institute", "").strip()
             profile.course = int(request.POST.get("course") or 1)
             profile.dorm_number = int(request.POST.get("dorm_number") or 2)
-            profile.marital_status = request.POST.get("marital_status", profile.marital_status)
-            profile.funding_type = request.POST.get("funding_type", profile.funding_type)
+            profile.marital_status = request.POST.get(
+                "marital_status", profile.marital_status
+            )
+            profile.funding_type = request.POST.get(
+                "funding_type", profile.funding_type
+            )
             profile.birth_date = request.POST.get("birth_date") or None
             profile.passport_number = request.POST.get("passport_number", "").strip()
             profile.snils = request.POST.get("snils", "").strip()
@@ -844,7 +937,9 @@ def pending_registrations(request):
             profile.contract_number = request.POST.get("contract_number", "").strip()
 
             try:
-                profile.payment_amount = float(str(request.POST.get("payment_amount") or 0).replace(",", "."))
+                profile.payment_amount = float(
+                    str(request.POST.get("payment_amount") or 0).replace(",", ".")
+                )
             except ValueError:
                 profile.payment_amount = 0
 
@@ -853,14 +948,19 @@ def pending_registrations(request):
             profile.approval_status = StudentProfile.ApprovalStatus.APPROVED
             profile.save()
 
-            messages.success(request, f"Студент {u.full_name} одобрен, добавлен в базу и получил доступ к системе.")
+            messages.success(
+                request,
+                f"Студент {u.full_name} одобрен, добавлен в базу и получил доступ к системе.",
+            )
 
         elif action == "reject":
             profile.approval_status = StudentProfile.ApprovalStatus.REJECTED
             profile.save()
             profile.user.is_active = False
             profile.user.save()
-            messages.warning(request, f"Заявка студента {profile.user.full_name} отклонена.")
+            messages.warning(
+                request, f"Заявка студента {profile.user.full_name} отклонена."
+            )
 
         return redirect("pending_registrations")
 
@@ -874,8 +974,10 @@ def pending_registrations(request):
     if q:
         q_lower = q.lower()
         pending = [
-            p for p in pending_qs
-            if q_lower in f"{p.user.full_name} {p.user.username} {p.group_number} {p.user.phone} {p.passport_number} {p.room.number if p.room else ''}".lower()
+            p
+            for p in pending_qs
+            if q_lower
+            in f"{p.user.full_name} {p.user.username} {p.group_number} {p.user.phone} {p.passport_number} {p.room.number if p.room else ''}".lower()
         ]
     else:
         pending = list(pending_qs)
@@ -887,11 +989,15 @@ def pending_registrations(request):
     elif sort_by == "course":
         pending.sort(key=lambda p: (p.course, p.user.full_name.lower()))
     elif sort_by == "group":
-        pending.sort(key=lambda p: ((p.group_number or "").lower(), p.user.full_name.lower()))
+        pending.sort(
+            key=lambda p: ((p.group_number or "").lower(), p.user.full_name.lower())
+        )
     else:
         pending.sort(key=lambda p: p.id, reverse=True)
 
-    all_rooms_list = list(Room.objects.select_related("sector").order_by("floor", "number"))
+    all_rooms_list = list(
+        Room.objects.select_related("sector").order_by("floor", "number")
+    )
     residents_map = get_active_residents_by_room()
     for p in pending:
         p.recommended_rooms = recommend_rooms_for_student(
@@ -910,9 +1016,10 @@ def pending_registrations(request):
             "funding_choices": StudentProfile.FundingType.choices,
             "q": q,
             "sort_by": sort_by,
-            "gender_choices": StudentProfile.Gender.choices
+            "gender_choices": StudentProfile.Gender.choices,
         },
     )
+
 
 @login_required
 def eviction_hub(request):
@@ -923,13 +1030,19 @@ def eviction_hub(request):
     if request.method == "POST":
         action = request.POST.get("action")
         profile_id = request.POST.get("profile_id")
-        profile = get_object_or_404(StudentProfile.objects.select_related("user", "room"), id=profile_id)
+        profile = get_object_or_404(
+            StudentProfile.objects.select_related("user", "room"), id=profile_id
+        )
 
         if action == "start_eviction":
             profile.eviction_in_progress = True
-            profile.eviction_reason = request.POST.get("reason", "").strip() or "По собственному желанию"
+            profile.eviction_reason = (
+                request.POST.get("reason", "").strip() or "По собственному желанию"
+            )
             profile.save()
-            messages.info(request, f"Открыт обходной лист на выселение: {profile.user.full_name}.")
+            messages.info(
+                request, f"Открыт обходной лист на выселение: {profile.user.full_name}."
+            )
 
         elif action == "cancel_eviction":
             profile.eviction_in_progress = False
@@ -943,13 +1056,19 @@ def eviction_hub(request):
             profile.linen_returned = not profile.linen_returned
             profile.save()
             status_txt = "отмечена" if profile.linen_returned else "снята"
-            messages.success(request, f"Сдача постельного белья ({profile.user.full_name}) {status_txt}.")
+            messages.success(
+                request,
+                f"Сдача постельного белья ({profile.user.full_name}) {status_txt}.",
+            )
 
         elif action == "toggle_room":
             if profile.room_inspected:
                 profile.room_inspected = False
                 profile.room_inspected_by = None
-                messages.info(request, f"Отметка о приёмке комнаты снята ({profile.user.full_name}).")
+                messages.info(
+                    request,
+                    f"Отметка о приёмке комнаты снята ({profile.user.full_name}).",
+                )
             else:
                 profile.room_inspected = True
                 profile.room_inspected_by = request.user
@@ -979,7 +1098,12 @@ def eviction_hub(request):
                     request,
                     f"Студент {profile.user.full_name} выселен, удалён из основной базы и перенесён в архив.",
                 )
-                log_audit(request, AuditLog.Category.EVICTION, "Завершено выселение", f"{profile.user.full_name} (бывш. комн. {profile.evicted_from_room})")
+                log_audit(
+                    request,
+                    AuditLog.Category.EVICTION,
+                    "Завершено выселение",
+                    f"{profile.user.full_name} (бывш. комн. {profile.evicted_from_room})",
+                )
 
         elif action == "restore_student":
             profile.is_evicted = False
@@ -992,8 +1116,16 @@ def eviction_hub(request):
 
             profile.user.is_active = True
             profile.user.save()
-            messages.success(request, f"Студент {profile.user.full_name} восстановлен в основную базу.")
-            log_audit(request, AuditLog.Category.EVICTION, "Студент восстановлен из архива", profile.user.full_name)
+            messages.success(
+                request,
+                f"Студент {profile.user.full_name} восстановлен в основную базу.",
+            )
+            log_audit(
+                request,
+                AuditLog.Category.EVICTION,
+                "Студент восстановлен из архива",
+                profile.user.full_name,
+            )
 
         return redirect("eviction_hub")
 
@@ -1019,8 +1151,10 @@ def eviction_hub(request):
     if q_proc:
         qp_lower = q_proc.lower()
         in_progress = [
-            p for p in in_progress_qs
-            if qp_lower in f"{p.user.full_name} {p.room.number if p.room else ''} {p.group_number} {p.eviction_reason}".lower()
+            p
+            for p in in_progress_qs
+            if qp_lower
+            in f"{p.user.full_name} {p.room.number if p.room else ''} {p.group_number} {p.eviction_reason}".lower()
         ]
     else:
         in_progress = list(in_progress_qs)
@@ -1028,10 +1162,20 @@ def eviction_hub(request):
     if sort_proc == "name":
         in_progress.sort(key=lambda p: p.user.full_name.lower())
     elif sort_proc == "room":
-        in_progress.sort(key=lambda p: (p.room.number if p.room else "9999", p.user.full_name.lower()))
+        in_progress.sort(
+            key=lambda p: (
+                p.room.number if p.room else "9999",
+                p.user.full_name.lower(),
+            )
+        )
     else:
         # Сначала те, у кого оба пункта выполнены и готовы к выселению
-        in_progress.sort(key=lambda p: (not (p.linen_returned and p.room_inspected), p.user.full_name.lower()))
+        in_progress.sort(
+            key=lambda p: (
+                not (p.linen_returned and p.room_inspected),
+                p.user.full_name.lower(),
+            )
+        )
 
     # Поиск и сортировка: Вкладка 2 (База выселившихся / Архив)
     q = request.GET.get("q", "").strip()
@@ -1044,8 +1188,10 @@ def eviction_hub(request):
     if q:
         q_lower = q.lower()
         evicted_list = [
-            s for s in evicted_qs
-            if q_lower in f"{s.user.full_name} {s.evicted_from_room} {s.group_number} {s.eviction_reason} {s.user.phone}".lower()
+            s
+            for s in evicted_qs
+            if q_lower
+            in f"{s.user.full_name} {s.evicted_from_room} {s.group_number} {s.eviction_reason} {s.user.phone}".lower()
         ]
     else:
         evicted_list = list(evicted_qs)
@@ -1056,13 +1202,21 @@ def eviction_hub(request):
     elif sort_arch == "name":
         evicted_list.sort(key=lambda s: s.user.full_name.lower())
     elif sort_arch == "room":
-        evicted_list.sort(key=lambda s: (s.evicted_from_room or "9999", s.user.full_name.lower()))
+        evicted_list.sort(
+            key=lambda s: (s.evicted_from_room or "9999", s.user.full_name.lower())
+        )
     elif sort_arch == "group":
-        evicted_list.sort(key=lambda s: ((s.group_number or "").lower(), s.user.full_name.lower()))
+        evicted_list.sort(
+            key=lambda s: ((s.group_number or "").lower(), s.user.full_name.lower())
+        )
     else:
         evicted_list.sort(key=lambda s: s.eviction_date or min_date, reverse=True)
 
-    active_tab = "archive" if (request.GET.get("tab") == "archive" or q or "sort" in request.GET) else "process"
+    active_tab = (
+        "archive"
+        if (request.GET.get("tab") == "archive" or q or "sort" in request.GET)
+        else "process"
+    )
 
     return render(
         request,
@@ -1078,6 +1232,7 @@ def eviction_hub(request):
             "active_tab": active_tab,
         },
     )
+
 
 STUDENT_DOC_FIELDS = {
     "photo": "Фото 3×4",
@@ -1096,14 +1251,20 @@ def student_document_view(request, profile_id, doc_field):
     if doc_field not in STUDENT_DOC_FIELDS:
         raise Http404("Документ не найден.")
 
-    profile = get_object_or_404(StudentProfile.objects.select_related("user"), id=profile_id)
+    profile = get_object_or_404(
+        StudentProfile.objects.select_related("user"), id=profile_id
+    )
     is_owner = profile.user_id == request.user.id
-    is_allowed_staff = request.user.role in {"commandant", "chairman", "secretary"} or request.user.is_superuser
-    is_pass_photo_viewer = doc_field == "photo" and (request.user.role != "student" or request.user.is_superuser)
+    is_allowed_staff = (
+        request.user.role in {"commandant", "chairman", "secretary"}
+        or request.user.is_superuser
+    )
+    is_pass_photo_viewer = doc_field == "photo" and (
+        request.user.role != "student" or request.user.is_superuser
+    )
 
     if not (is_owner or is_allowed_staff or is_pass_photo_viewer):
         return HttpResponseForbidden("Доступ к персональным документам ограничен.")
-    
 
     if not (is_owner or is_allowed_staff):
         return HttpResponseForbidden("Доступ к персональным документам ограничен.")
@@ -1118,7 +1279,9 @@ def student_document_view(request, profile_id, doc_field):
         raise Http404("Файл отсутствует на диске.")
 
     content_type, _ = mimetypes.guess_type(file_field.name)
-    return FileResponse(file_handle, content_type=content_type or "application/octet-stream")
+    return FileResponse(
+        file_handle, content_type=content_type or "application/octet-stream"
+    )
 
 
 @login_required
@@ -1144,7 +1307,10 @@ def user_profile(request):
                         comment="Обновление фото 3×4 для пропуска",
                     )
                     _notify_moderators_profile_change(request.user, "Фото 3×4")
-                    messages.info(request, "Контакты сохранены. Новое фото 3×4 отправлено на проверку администрации.")
+                    messages.info(
+                        request,
+                        "Контакты сохранены. Новое фото 3×4 отправлено на проверку администрации.",
+                    )
                 else:
                     profile.photo = request.FILES["photo"]
                     profile.save()
@@ -1156,7 +1322,10 @@ def user_profile(request):
         elif action == "request_doc_change" and profile:
             field_name = request.POST.get("field_name", "")
             uploaded = request.FILES.get("new_file")
-            if field_name in dict(ProfileChangeRequest.FieldChoice.choices) and uploaded:
+            if (
+                field_name in dict(ProfileChangeRequest.FieldChoice.choices)
+                and uploaded
+            ):
                 new_d = parse_date(request.POST.get("new_date") or "")
                 req_obj = ProfileChangeRequest.objects.create(
                     student=profile,
@@ -1165,8 +1334,13 @@ def user_profile(request):
                     new_date=new_d,
                     comment=request.POST.get("comment", "").strip(),
                 )
-                _notify_moderators_profile_change(request.user, req_obj.get_field_name_display())
-                messages.success(request, f"Заявка на обновление «{req_obj.get_field_name_display()}» отправлена на проверку.")
+                _notify_moderators_profile_change(
+                    request.user, req_obj.get_field_name_display()
+                )
+                messages.success(
+                    request,
+                    f"Заявка на обновление «{req_obj.get_field_name_display()}» отправлена на проверку.",
+                )
             else:
                 messages.error(request, "Выберите тип документа и прикрепите файл.")
             return redirect("user_profile")
@@ -1179,13 +1353,18 @@ def user_profile(request):
                 messages.success(request, "Пароль успешно изменён.")
                 return redirect("user_profile")
             else:
-                messages.error(request, "Не удалось сменить пароль. Проверьте поля ниже.")
+                messages.error(
+                    request, "Не удалось сменить пароль. Проверьте поля ниже."
+                )
 
         elif action == "vk_generate_code":
             code = f"DAS-{secrets.token_hex(3).upper()}"
             request.user.vk_link_code = code
             request.user.save(update_fields=["vk_link_code"])
-            messages.info(request, f"Код привязки создан: {code}. Отправьте его боту сообщества ВКонтакте.")
+            messages.info(
+                request,
+                f"Код привязки создан: {code}. Отправьте его боту сообщества ВКонтакте.",
+            )
             return redirect("user_profile")
 
         elif action == "vk_test":
@@ -1196,9 +1375,14 @@ def user_profile(request):
                 category="info",
             )
             if ok:
-                messages.success(request, "Тестовое сообщение отправлено вам ВКонтакте!")
+                messages.success(
+                    request, "Тестовое сообщение отправлено вам ВКонтакте!"
+                )
             else:
-                messages.error(request, "Не удалось отправить сообщение. Проверьте VK_BOT_TOKEN в .env и разрешите сообщения от сообщества.")
+                messages.error(
+                    request,
+                    "Не удалось отправить сообщение. Проверьте VK_BOT_TOKEN в .env и разрешите сообщения от сообщества.",
+                )
             return redirect("user_profile")
 
         elif action == "vk_unlink":
@@ -1209,10 +1393,19 @@ def user_profile(request):
             return redirect("user_profile")
 
         elif action == "vk_prefs":
-            request.user.notify_vk_enabled = request.POST.get("notify_vk_enabled") == "on"
-            if request.user.role in {"chairman", "commandant"} or request.user.is_superuser:
-                request.user.notify_audit_alerts = request.POST.get("notify_audit_alerts") == "on"
-            request.user.save(update_fields=["notify_vk_enabled", "notify_audit_alerts"])
+            request.user.notify_vk_enabled = (
+                request.POST.get("notify_vk_enabled") == "on"
+            )
+            if (
+                request.user.role in {"chairman", "commandant"}
+                or request.user.is_superuser
+            ):
+                request.user.notify_audit_alerts = (
+                    request.POST.get("notify_audit_alerts") == "on"
+                )
+            request.user.save(
+                update_fields=["notify_vk_enabled", "notify_audit_alerts"]
+            )
             messages.success(request, "Настройки уведомлений ВКонтакте сохранены.")
             return redirect("user_profile")
 
@@ -1221,7 +1414,10 @@ def user_profile(request):
             e_date = parse_date(request.POST.get("end_date") or "")
             reason = request.POST.get("reason", "").strip() or "Отъезд домой"
             if not s_date or not e_date or e_date < s_date:
-                messages.error(request, "Проверьте даты отъезда: дата возвращения не может быть раньше даты отъезда.")
+                messages.error(
+                    request,
+                    "Проверьте даты отъезда: дата возвращения не может быть раньше даты отъезда.",
+                )
             else:
                 StudentAbsence.objects.create(
                     student=profile,
@@ -1229,11 +1425,16 @@ def user_profile(request):
                     end_date=e_date,
                     reason=reason,
                 )
-                messages.success(request, f"Отъезд с {s_date:%d.%m.%Y} по {e_date:%d.%m.%Y} сохранён и будет учтён в графике дежурств.")
+                messages.success(
+                    request,
+                    f"Отъезд с {s_date:%d.%m.%Y} по {e_date:%d.%m.%Y} сохранён и будет учтён в графике дежурств.",
+                )
             return redirect("user_profile")
 
         elif action == "delete_absence" and profile:
-            StudentAbsence.objects.filter(id=request.POST.get("absence_id"), student=profile).delete()
+            StudentAbsence.objects.filter(
+                id=request.POST.get("absence_id"), student=profile
+            ).delete()
             messages.info(request, "Запись об отъезде удалена.")
             return redirect("user_profile")
 
@@ -1269,7 +1470,6 @@ def user_profile(request):
     if profile:
         absences = StudentAbsence.objects.filter(student=profile)[:10]
 
-
     return render(
         request,
         "accounts/profile.html",
@@ -1280,10 +1480,18 @@ def user_profile(request):
             "fluro_days_left": fluro_days_left,
             "user_docs": user_docs,
             "attendances": attendances,
-            "vk_group_url": getattr(settings, "VK_GROUP_URL", "https://vk.com/das2_knrtu___holidaycame"),
-            "qr_pass_url": request.build_absolute_uri(reverse("student_qr_pass", args=[profile.id])) if profile else "",
+            "vk_group_url": getattr(
+                settings, "VK_GROUP_URL", "https://vk.com/das2_knrtu___holidaycame"
+            ),
+            "qr_pass_url": request.build_absolute_uri(
+                reverse("student_qr_pass", args=[profile.id])
+            )
+            if profile
+            else "",
             "absences": absences,
-            "pending_changes": ProfileChangeRequest.objects.filter(student=profile)[:6] if profile else [],
+            "pending_changes": ProfileChangeRequest.objects.filter(student=profile)[:6]
+            if profile
+            else [],
             "change_field_choices": ProfileChangeRequest.FieldChoice.choices,
         },
     )
@@ -1295,7 +1503,9 @@ def student_edit(request, profile_id):
     if not _can_view_students_db(request.user):
         return HttpResponseForbidden("Доступ запрещён.")
 
-    profile = get_object_or_404(StudentProfile.objects.select_related("user", "room"), id=profile_id)
+    profile = get_object_or_404(
+        StudentProfile.objects.select_related("user", "room"), id=profile_id
+    )
     u = profile.user
 
     if request.method == "POST":
@@ -1304,7 +1514,9 @@ def student_edit(request, profile_id):
         u.patronymic = request.POST.get("patronymic", "").strip()
         u.phone = request.POST.get("phone", "").strip()
         u.email = request.POST.get("email", "").strip()
-        u.save(update_fields=["last_name", "first_name", "patronymic", "phone", "email"])
+        u.save(
+            update_fields=["last_name", "first_name", "patronymic", "phone", "email"]
+        )
 
         room_id = request.POST.get("room_id") or None
         profile.room = Room.objects.filter(id=room_id).first() if room_id else None
@@ -1325,7 +1537,9 @@ def student_edit(request, profile_id):
         profile.pass_valid_until = request.POST.get("pass_valid_until") or None
 
         try:
-            profile.payment_amount = float(str(request.POST.get("payment_amount") or 0).replace(",", "."))
+            profile.payment_amount = float(
+                str(request.POST.get("payment_amount") or 0).replace(",", ".")
+            )
         except ValueError:
             pass
 
@@ -1333,7 +1547,12 @@ def student_edit(request, profile_id):
             profile.photo = request.FILES["photo"]
 
         profile.save()
-        log_audit(request, AuditLog.Category.STUDENT, "Отредактирована карточка студента", f"{u.full_name} (ID #{profile.id})")
+        log_audit(
+            request,
+            AuditLog.Category.STUDENT,
+            "Отредактирована карточка студента",
+            f"{u.full_name} (ID #{profile.id})",
+        )
         messages.success(request, f"Карточка студента {u.full_name} сохранена.")
         return redirect("student_database")
 
@@ -1347,8 +1566,13 @@ def student_edit(request, profile_id):
         },
     )
 
+
 IMPORT_FIELD_SPECS = [
-    ("full_name", "ФИО (одной колонкой) *", ["фио", "фамилия имя", "студент", "проживающий"]),
+    (
+        "full_name",
+        "ФИО (одной колонкой) *",
+        ["фио", "фамилия имя", "студент", "проживающий"],
+    ),
     ("room", "Номер комнаты", ["комн", "к.", "помещ"]),
     ("institute", "Институт / Факультет", ["инстит", "факульт"]),
     ("group_number", "Группа", ["групп"]),
@@ -1393,12 +1617,26 @@ def download_import_template(request):
     ws = wb.active
     ws.title = "Шаблон базы"
     ws.append([label.replace(" *", "") for _, label, _ in IMPORT_FIELD_SPECS])
-    ws.append([
-        "Иванов Иван Иванович", "305", "ИУАИТ", "4121-21", 2,
-        "+7 999 123-45-67", "ivanov@mail.ru", "9218 123456", "123-456-789 00",
-        "Республика Татарстан", "15.05.2005", "Д-2026/101",
-        "20.08.2026", "25.08.2026", 8500, "да",
-    ])
+    ws.append(
+        [
+            "Иванов Иван Иванович",
+            "305",
+            "ИУАИТ",
+            "4121-21",
+            2,
+            "+7 999 123-45-67",
+            "ivanov@mail.ru",
+            "9218 123456",
+            "123-456-789 00",
+            "Республика Татарстан",
+            "15.05.2005",
+            "Д-2026/101",
+            "20.08.2026",
+            "25.08.2026",
+            8500,
+            "да",
+        ]
+    )
 
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -1413,7 +1651,6 @@ def import_students_wizard(request):
     """Двухшаговый универсальный импорт Excel с сопоставлением колонок для любых ДАС."""
     if not _can_view_students_db(request.user):
         return HttpResponseForbidden("Доступ запрещён.")
-
 
     tmp_dir = os.path.join(settings.MEDIA_ROOT, "tmp_imports")
     os.makedirs(tmp_dir, exist_ok=True)
@@ -1441,6 +1678,7 @@ def import_students_wizard(request):
         created_cnt, updated_cnt = 0, 0
 
         for row in ws.iter_rows(min_row=2, values_only=True):
+
             def get_val(k):
                 idx = col_map.get(k)
                 return row[idx] if (idx is not None and idx < len(row)) else None
@@ -1464,10 +1702,14 @@ def import_students_wizard(request):
                 )
 
             # Ищем существующего студента по ФИО или создаём нового
-            existing = StudentProfile.objects.select_related("user").filter(
-                user__last_name__iexact=last_name,
-                user__first_name__iexact=first_name,
-            ).first()
+            existing = (
+                StudentProfile.objects.select_related("user")
+                .filter(
+                    user__last_name__iexact=last_name,
+                    user__first_name__iexact=first_name,
+                )
+                .first()
+            )
 
             if existing:
                 profile = existing
@@ -1483,7 +1725,9 @@ def import_students_wizard(request):
                     patronymic=patronymic,
                     role=User.Role.STUDENT,
                 )
-                profile = StudentProfile(user=u, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+                profile = StudentProfile(
+                    user=u, approval_status=StudentProfile.ApprovalStatus.APPROVED
+                )
                 created_cnt += 1
 
             if get_val("phone"):
@@ -1516,14 +1760,26 @@ def import_students_wizard(request):
             if get_val("med_086_date"):
                 profile.med_086_date = _wizard_parse_date(get_val("med_086_date"))
             if get_val("fluorography_date"):
-                profile.fluorography_date = _wizard_parse_date(get_val("fluorography_date"))
+                profile.fluorography_date = _wizard_parse_date(
+                    get_val("fluorography_date")
+                )
             if get_val("payment_amount") is not None:
                 try:
-                    profile.payment_amount = float(str(get_val("payment_amount")).replace(",", ".").replace(" ", ""))
+                    profile.payment_amount = float(
+                        str(get_val("payment_amount"))
+                        .replace(",", ".")
+                        .replace(" ", "")
+                    )
                 except ValueError:
                     pass
             if get_val("in_folder") is not None:
-                profile.in_folder = str(get_val("in_folder")).strip().lower() in {"да", "yes", "1", "true", "+"}
+                profile.in_folder = str(get_val("in_folder")).strip().lower() in {
+                    "да",
+                    "yes",
+                    "1",
+                    "true",
+                    "+",
+                }
 
             profile.save()
 
@@ -1579,6 +1835,7 @@ def import_students_wizard(request):
 
     return render(request, "accounts/import_wizard.html", {"step": "upload"})
 
+
 @login_required
 def rooms_chessboard(request):
     """Интерактивная шахматка расселения по этажам и комнатам."""
@@ -1594,7 +1851,10 @@ def rooms_chessboard(request):
                 new_cap = max(1, min(12, int(request.POST.get("capacity") or 3)))
                 room.capacity = new_cap
                 room.save(update_fields=["capacity"])
-                messages.success(request, f"Вместимость комнаты {room.number} изменена на {new_cap} мест.")
+                messages.success(
+                    request,
+                    f"Вместимость комнаты {room.number} изменена на {new_cap} мест.",
+                )
             except ValueError:
                 pass
         elif action == "sync_capacities":
@@ -1606,7 +1866,10 @@ def rooms_chessboard(request):
                     r.capacity = occ
                     r.save(update_fields=["capacity"])
                     updated += 1
-            messages.success(request, f"Синхронизация завершена: обновлена вместимость у {updated} комнат.")
+            messages.success(
+                request,
+                f"Синхронизация завершена: обновлена вместимость у {updated} комнат.",
+            )
         return redirect(request.get_full_path())
     selected_sector = request.GET.get("sector", "")
     status_filter = request.GET.get("status", "all")
@@ -1649,16 +1912,18 @@ def rooms_chessboard(request):
             if fluro_expired:
                 issues_list.append("просрочена флюорография")
 
-            res_payload.append({
-                "id": s.id,
-                "name": s.user.full_name,
-                "group": s.group_number or "—",
-                "course": s.course,
-                "institute": s.institute or "—",
-                "phone": s.user.phone or "—",
-                "has_issue": s_issue,
-                "issues": ", ".join(issues_list),
-            })
+            res_payload.append(
+                {
+                    "id": s.id,
+                    "name": s.user.full_name,
+                    "group": s.group_number or "—",
+                    "course": s.course,
+                    "institute": s.institute or "—",
+                    "phone": s.user.phone or "—",
+                    "has_issue": s_issue,
+                    "issues": ", ".join(issues_list),
+                }
+            )
 
         total_rooms += 1
         total_capacity += room.capacity
@@ -1722,11 +1987,17 @@ def rooms_chessboard(request):
         },
     )
 
+
 @login_required
 def audit_log_view(request):
     """Журнал аудита критичных действий, восстановление удалённых актов и бэкап БД."""
-    if request.user.role not in {"commandant", "chairman"} and not request.user.is_superuser:
-        return HttpResponseForbidden("Доступ к журналу аудита только для коменданта, председателя и администратора.")
+    if (
+        request.user.role not in {"commandant", "chairman"}
+        and not request.user.is_superuser
+    ):
+        return HttpResponseForbidden(
+            "Доступ к журналу аудита только для коменданта, председателя и администратора."
+        )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -1750,15 +2021,17 @@ def audit_log_view(request):
                     "Акт восстановлен из аудита",
                     f"{act_obj.student.user.full_name}: {act_obj.reason}",
                 )
-                messages.success(request, f"Акт на {act_obj.student.user.full_name} восстановлен.")
+                messages.success(
+                    request, f"Акт на {act_obj.student.user.full_name} восстановлен."
+                )
             return redirect("audit_log")
-        
+
         elif action == "clear_error_log" and request.user.is_superuser:
-         err_file = settings.BASE_DIR / "logs" / "errors.log"
-         if err_file.exists():
-             err_file.write_text("", encoding="utf-8")
-             messages.info(request, "Лог ошибок очищен.")
-         return redirect("audit_log")
+            err_file = settings.BASE_DIR / "logs" / "errors.log"
+            if err_file.exists():
+                err_file.write_text("", encoding="utf-8")
+                messages.info(request, "Лог ошибок очищен.")
+            return redirect("audit_log")
 
     q = request.GET.get("q", "").strip()
     cat = request.GET.get("category", "").strip()
@@ -1770,14 +2043,18 @@ def audit_log_view(request):
     if q:
         q_low = q.lower()
         logs_list = [
-            item for item in logs_qs
-            if q_low in f"{item.action} {item.details} {item.actor.full_name if item.actor else ''}".lower()
+            item
+            for item in logs_qs
+            if q_low
+            in f"{item.action} {item.details} {item.actor.full_name if item.actor else ''}".lower()
         ]
     else:
         logs_list = list(logs_qs)
 
     deleted_acts = (
-        ViolationAct.objects.select_related("student__user", "student__room", "deleted_by")
+        ViolationAct.objects.select_related(
+            "student__user", "student__room", "deleted_by"
+        )
         .filter(is_deleted=True)
         .order_by("-deleted_at")
     )
@@ -1802,7 +2079,8 @@ def audit_log_view(request):
             "categories": AuditLog.Category.choices,
             "selected_category": cat,
             "q": q,
-            "can_backup": request.user.role == "commandant" or request.user.is_superuser,
+            "can_backup": request.user.role == "commandant"
+            or request.user.is_superuser,
             "error_log_tail": error_log_tail,
         },
     )
@@ -1812,12 +2090,19 @@ def audit_log_view(request):
 def download_db_backup(request):
     """Скачивание резервной копии базы данных (только комендант и суперпользователь)."""
     if request.user.role != "commandant" and not request.user.is_superuser:
-        return HttpResponseForbidden("Скачивать бэкап могут только комендант и администратор.")
+        return HttpResponseForbidden(
+            "Скачивать бэкап могут только комендант и администратор."
+        )
 
     stamp = date.today().strftime("%Y-%m-%d")
     db_cfg = settings.DATABASES["default"]
 
-    log_audit(request, AuditLog.Category.SYSTEM, "Скачивание резервной копии БД", f"Движок: {db_cfg['ENGINE']}")
+    log_audit(
+        request,
+        AuditLog.Category.SYSTEM,
+        "Скачивание резервной копии БД",
+        f"Движок: {db_cfg['ENGINE']}",
+    )
 
     if "sqlite3" in db_cfg["ENGINE"]:
         db_path = str(db_cfg["NAME"])
@@ -1830,16 +2115,23 @@ def download_db_backup(request):
 
     # Универсальный JSON-бэкап (если используется PostgreSQL)
     buf = StringIO()
-    call_command("dumpdata", exclude=["contenttypes", "auth.permission"], indent=2, stdout=buf)
-    response = HttpResponse(buf.getvalue(), content_type="application/json; charset=utf-8")
+    call_command(
+        "dumpdata", exclude=["contenttypes", "auth.permission"], indent=2, stdout=buf
+    )
+    response = HttpResponse(
+        buf.getvalue(), content_type="application/json; charset=utf-8"
+    )
     response["Content-Disposition"] = f'attachment; filename="das_backup_{stamp}.json"'
     return response
+
 
 @login_required
 def transfer_list(request):
     """Заявки на переселение и обмен комнатами."""
     profile = getattr(request.user, "student_profile", None)
-    can_manage = request.user.role in {"commandant", "chairman"} or request.user.is_superuser
+    can_manage = (
+        request.user.role in {"commandant", "chairman"} or request.user.is_superuser
+    )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -1847,13 +2139,17 @@ def transfer_list(request):
         if action == "create" and profile:
             reason = request.POST.get("reason", "").strip()
             desired_id = request.POST.get("desired_room_id") or None
-            desired_room = Room.objects.filter(id=desired_id).first() if desired_id else None
+            desired_room = (
+                Room.objects.filter(id=desired_id).first() if desired_id else None
+            )
             if not reason:
                 messages.error(request, "Укажите причину переселения.")
             elif RoomTransferRequest.objects.filter(
                 student=profile, status=RoomTransferRequest.Status.PENDING
             ).exists():
-                messages.warning(request, "У вас уже есть активная заявка на рассмотрении.")
+                messages.warning(
+                    request, "У вас уже есть активная заявка на рассмотрении."
+                )
             else:
                 RoomTransferRequest.objects.create(
                     student=profile,
@@ -1861,19 +2157,27 @@ def transfer_list(request):
                     desired_room=desired_room,
                     reason=reason,
                 )
-                messages.success(request, "Заявка на переселение отправлена администрации.")
+                messages.success(
+                    request, "Заявка на переселение отправлена администрации."
+                )
             return redirect("transfer_list")
 
         elif action in {"approve", "reject"} and can_manage:
             tr = get_object_or_404(
-                RoomTransferRequest.objects.select_related("student__user", "from_room", "desired_room"),
+                RoomTransferRequest.objects.select_related(
+                    "student__user", "from_room", "desired_room"
+                ),
                 id=request.POST.get("transfer_id"),
             )
             comment = request.POST.get("decision_comment", "").strip()
 
             if action == "approve":
-                target_id = request.POST.get("assigned_room_id") or (tr.desired_room_id or "")
-                target_room = Room.objects.filter(id=target_id).first() if target_id else None
+                target_id = request.POST.get("assigned_room_id") or (
+                    tr.desired_room_id or ""
+                )
+                target_room = (
+                    Room.objects.filter(id=target_id).first() if target_id else None
+                )
                 if not target_room:
                     messages.error(request, "Выберите комнату для переселения.")
                     return redirect("transfer_list")
@@ -1897,10 +2201,20 @@ def transfer_list(request):
                     f"{tr.student.user.full_name}: комн. {old_num} → комн. {target_room.number}",
                 )
                 title = f"Переселение одобрено (комн. {target_room.number})"
-                msg = f"Ваша заявка одобрена! Новая комната: {target_room.number}." + (f" Комментарий: {comment}" if comment else "")
-                Notification.objects.create(recipient=tr.student.user, sender=request.user, title=title, message=msg)
+                msg = f"Ваша заявка одобрена! Новая комната: {target_room.number}." + (
+                    f" Комментарий: {comment}" if comment else ""
+                )
+                Notification.objects.create(
+                    recipient=tr.student.user,
+                    sender=request.user,
+                    title=title,
+                    message=msg,
+                )
                 send_external_notification(tr.student.user, title, msg, category="info")
-                messages.success(request, f"{tr.student.user.full_name} переведён(а) в комнату {target_room.number}.")
+                messages.success(
+                    request,
+                    f"{tr.student.user.full_name} переведён(а) в комнату {target_room.number}.",
+                )
 
             elif action == "reject":
                 tr.status = RoomTransferRequest.Status.REJECTED
@@ -1910,10 +2224,19 @@ def transfer_list(request):
                 tr.save()
 
                 title = "Заявка на переселение отклонена"
-                msg = "Администрация отклонила заявку на переселение." + (f" Причина: {comment}" if comment else "")
-                Notification.objects.create(recipient=tr.student.user, sender=request.user, title=title, message=msg)
+                msg = "Администрация отклонила заявку на переселение." + (
+                    f" Причина: {comment}" if comment else ""
+                )
+                Notification.objects.create(
+                    recipient=tr.student.user,
+                    sender=request.user,
+                    title=title,
+                    message=msg,
+                )
                 send_external_notification(tr.student.user, title, msg, category="info")
-                messages.info(request, f"Заявка студента {tr.student.user.full_name} отклонена.")
+                messages.info(
+                    request, f"Заявка студента {tr.student.user.full_name} отклонена."
+                )
 
             return redirect("transfer_list")
 
@@ -1921,7 +2244,9 @@ def transfer_list(request):
     rooms_info = []
     for r in Room.objects.select_related("sector").order_by("floor", "number"):
         occ = len(residents_map.get(r.id, []))
-        rooms_info.append({"room": r, "occupied": occ, "free": max(0, r.capacity - occ)})
+        rooms_info.append(
+            {"room": r, "occupied": occ, "free": max(0, r.capacity - occ)}
+        )
 
     if can_manage:
         transfers = RoomTransferRequest.objects.select_related(
@@ -1949,14 +2274,20 @@ def transfer_list(request):
 @login_required
 def student_qr_pass(request, profile_id):
     """Персональный QR-пропуск студента с быстрыми действиями для актива и администрации."""
-    profile = get_object_or_404(StudentProfile.objects.select_related("user", "room__sector"), id=profile_id)
+    profile = get_object_or_404(
+        StudentProfile.objects.select_related("user", "room__sector"), id=profile_id
+    )
     is_owner = profile.user_id == request.user.id
     is_staff_role = request.user.role != "student" or request.user.is_superuser
 
     if not (is_owner or is_staff_role):
-        return HttpResponseForbidden("Просматривать чужой QR-пропуск могут только студсовет и администрация.")
+        return HttpResponseForbidden(
+            "Просматривать чужой QR-пропуск могут только студсовет и администрация."
+        )
 
-    can_linen = request.user.role in {"commandant", "manager"} or request.user.is_superuser
+    can_linen = (
+        request.user.role in {"commandant", "manager"} or request.user.is_superuser
+    )
     can_edit_student = _can_view_students_db(request.user)
 
     if request.method == "POST" and is_staff_role:
@@ -1968,32 +2299,53 @@ def student_qr_pass(request, profile_id):
                 _, created = EventAttendance.objects.get_or_create(
                     event=ev,
                     student=profile,
-                    defaults={"points_awarded": ev.points, "marked_by": request.user, "via_qr": True},
+                    defaults={
+                        "points_awarded": ev.points,
+                        "marked_by": request.user,
+                        "via_qr": True,
+                    },
                 )
                 if created:
                     _check_merch_milestone(profile, actor=request.user)
-                    messages.success(request, f"Явка отмечена: {ev.title} (+{ev.points} б.).")
+                    messages.success(
+                        request, f"Явка отмечена: {ev.title} (+{ev.points} б.)."
+                    )
                 else:
-                    messages.info(request, f"Студент уже отмечен на мероприятии «{ev.title}».")
+                    messages.info(
+                        request, f"Студент уже отмечен на мероприятии «{ev.title}»."
+                    )
 
         elif action == "quick_linen" and can_linen:
             sets = max(1, int(request.POST.get("sets_count") or 1))
-            LinenRecord.objects.create(student=profile, sets_count=sets, issued_by=request.user)
+            LinenRecord.objects.create(
+                student=profile, sets_count=sets, issued_by=request.user
+            )
             messages.success(request, f"Выдано комплектов белья: {sets} шт.")
 
         elif action == "quick_act":
             reason = request.POST.get("reason", "").strip()
             if reason:
-                ViolationAct.objects.create(student=profile, reason=reason, issued_by=request.user)
-                log_audit(request, AuditLog.Category.ACT, "Оформлен акт по QR-пропуску", f"{profile.user.full_name}: {reason}")
-                messages.warning(request, f"Оформлен акт о нарушении: {reason} (−10 баллов).")
+                ViolationAct.objects.create(
+                    student=profile, reason=reason, issued_by=request.user
+                )
+                log_audit(
+                    request,
+                    AuditLog.Category.ACT,
+                    "Оформлен акт по QR-пропуску",
+                    f"{profile.user.full_name}: {reason}",
+                )
+                messages.warning(
+                    request, f"Оформлен акт о нарушении: {reason} (−10 баллов)."
+                )
 
         return redirect("student_qr_pass", profile_id=profile.id)
 
     today = date.today()
     fluro_ok = bool(profile.fluorography_until and profile.fluorography_until >= today)
     recent_events = Event.objects.all().order_by("-date")[:10]
-    active_linen = LinenRecord.objects.filter(student=profile, is_returned=False).count()
+    active_linen = LinenRecord.objects.filter(
+        student=profile, is_returned=False
+    ).count()
     acts_count = ViolationAct.objects.filter(student=profile, is_deleted=False).count()
 
     return render(
@@ -2002,8 +2354,11 @@ def student_qr_pass(request, profile_id):
         {
             "profile": profile,
             "is_staff_role": is_staff_role,
-            "is_council_or_admin": request.user.role not in {"student", "watchman"} or request.user.is_superuser,
-            "qr_pass_url": request.build_absolute_uri(reverse("student_qr_pass", args=[profile.id])),
+            "is_council_or_admin": request.user.role not in {"student", "watchman"}
+            or request.user.is_superuser,
+            "qr_pass_url": request.build_absolute_uri(
+                reverse("student_qr_pass", args=[profile.id])
+            ),
             "can_linen": can_linen,
             "can_edit_student": can_edit_student,
             "fluro_ok": fluro_ok,
@@ -2018,7 +2373,10 @@ def student_qr_pass(request, profile_id):
 def guest_log(request):
     """Электронный журнал гостей (заявки студентов + вахта на сегодня)."""
     profile = getattr(request.user, "student_profile", None)
-    can_approve = request.user.role in {"commandant", "chairman", "elder", "secretary", "manager"} or request.user.is_superuser
+    can_approve = (
+        request.user.role in {"commandant", "chairman", "elder", "secretary", "manager"}
+        or request.user.is_superuser
+    )
     can_watch = can_approve or request.user.role == "watchman"
     can_manage = can_watch
 
@@ -2038,7 +2396,10 @@ def guest_log(request):
                     time_to=request.POST.get("time_to") or None,
                     purpose=request.POST.get("purpose", "").strip(),
                 )
-                messages.success(request, f"Заявка на гостя «{guest_name}» отправлена на согласование.")
+                messages.success(
+                    request,
+                    f"Заявка на гостя «{guest_name}» отправлена на согласование.",
+                )
             return redirect("guest_log")
 
         elif action == "cancel" and profile:
@@ -2051,7 +2412,10 @@ def guest_log(request):
             return redirect("guest_log")
 
         elif can_manage:
-            visit = get_object_or_404(GuestVisit.objects.select_related("host__user"), id=request.POST.get("visit_id"))
+            visit = get_object_or_404(
+                GuestVisit.objects.select_related("host__user"),
+                id=request.POST.get("visit_id"),
+            )
             if action == "approve" and can_approve:
                 visit.status = GuestVisit.Status.APPROVED
                 visit.approved_by = request.user
@@ -2082,9 +2446,13 @@ def guest_log(request):
     )
 
     if can_manage:
-        visits = GuestVisit.objects.select_related("host__user", "host__room", "approved_by").all()[:100]
+        visits = GuestVisit.objects.select_related(
+            "host__user", "host__room", "approved_by"
+        ).all()[:100]
     elif profile:
-        visits = GuestVisit.objects.select_related("approved_by").filter(host=profile)[:50]
+        visits = GuestVisit.objects.select_related("approved_by").filter(host=profile)[
+            :50
+        ]
     else:
         visits = []
 
@@ -2101,6 +2469,7 @@ def guest_log(request):
         },
     )
 
+
 def _notify_moderators_profile_change(student_user, doc_label):
     """Уведомляет коменданта, председателя и секретаря о новой заявке на смену фото/документа."""
 
@@ -2111,7 +2480,13 @@ def _notify_moderators_profile_change(student_user, doc_label):
     title = f"Заявка на смену документа: {doc_label}"
     msg = f"Студент {student_user.full_name} загрузил новый файл ({doc_label}). Проверьте в разделе «Модерация фото и доков»."
     for mod in moderators:
-        Notification.objects.create(recipient=mod, sender=student_user, category=Notification.Category.INFO, title=title, message=msg)
+        Notification.objects.create(
+            recipient=mod,
+            sender=student_user,
+            category=Notification.Category.INFO,
+            title=title,
+            message=msg,
+        )
         send_external_notification(mod, title, msg, category="info")
 
 
@@ -2133,18 +2508,31 @@ def guest_qr_pass(request, visit_id, token):
         id=visit_id,
         pass_token=token,
     )
-    is_host = getattr(request.user, "student_profile", None) and request.user.student_profile.id == visit.host_id
-    is_watchman_or_staff = request.user.role in {"watchman", "commandant", "chairman", "elder", "secretary", "manager"} or request.user.is_superuser
+    is_host = (
+        getattr(request.user, "student_profile", None)
+        and request.user.student_profile.id == visit.host_id
+    )
+    is_watchman_or_staff = (
+        request.user.role
+        in {"watchman", "commandant", "chairman", "elder", "secretary", "manager"}
+        or request.user.is_superuser
+    )
 
     if not (is_host or is_watchman_or_staff):
         return HttpResponseForbidden("Доступ к пропуску гостя ограничен.")
 
-    if request.method == "POST" and is_watchman_or_staff and visit.status == GuestVisit.Status.APPROVED:
+    if (
+        request.method == "POST"
+        and is_watchman_or_staff
+        and visit.status == GuestVisit.Status.APPROVED
+    ):
         action = request.POST.get("action")
         if action == "mark_arrived" and not visit.arrived_at:
             visit.arrived_at = timezone.now()
             visit.save(update_fields=["arrived_at"])
-            messages.success(request, f"Приход гостя «{visit.guest_name}» зафиксирован.")
+            messages.success(
+                request, f"Приход гостя «{visit.guest_name}» зафиксирован."
+            )
         elif action == "mark_left" and visit.arrived_at and not visit.left_at:
             visit.left_at = timezone.now()
             visit.save(update_fields=["left_at"])
@@ -2157,7 +2545,9 @@ def guest_qr_pass(request, visit_id, token):
         and visit.visit_date == today
         and not visit.left_at
     )
-    pass_url = request.build_absolute_uri(reverse("guest_qr_pass", args=[visit.id, visit.pass_token]))
+    pass_url = request.build_absolute_uri(
+        reverse("guest_qr_pass", args=[visit.id, visit.pass_token])
+    )
 
     return render(
         request,
@@ -2175,7 +2565,9 @@ def guest_qr_pass(request, visit_id, token):
 @login_required
 def pending_change_file_view(request, req_id):
     """Защищённая отдача файла из заявки на модерацию."""
-    req_obj = get_object_or_404(ProfileChangeRequest.objects.select_related("student__user"), id=req_id)
+    req_obj = get_object_or_404(
+        ProfileChangeRequest.objects.select_related("student__user"), id=req_id
+    )
     is_owner = req_obj.student.user_id == request.user.id
     is_mod = _can_view_students_db(request.user)
     if not (is_owner or is_mod):
@@ -2183,14 +2575,19 @@ def pending_change_file_view(request, req_id):
     if not req_obj.new_file:
         raise Http404("Файл не найден.")
     content_type, _ = mimetypes.guess_type(req_obj.new_file.name)
-    return FileResponse(req_obj.new_file.open("rb"), content_type=content_type or "application/octet-stream")
+    return FileResponse(
+        req_obj.new_file.open("rb"),
+        content_type=content_type or "application/octet-stream",
+    )
 
 
 @login_required
 def profile_changes_moderation(request):
     """Модерация заявок студентов на смену фото 3×4 и важных документов."""
     if not _can_view_students_db(request.user):
-        return HttpResponseForbidden("Доступ только для коменданта, председателя и секретаря.")
+        return HttpResponseForbidden(
+            "Доступ только для коменданта, председателя и секретаря."
+        )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -2227,9 +2624,14 @@ def profile_changes_moderation(request):
             )
             title = f"Обновление одобрено: {req_obj.get_field_name_display()}"
             msg = f"Ваш новый файл ({req_obj.get_field_name_display()}) проверен и добавлен в карточку."
-            Notification.objects.create(recipient=profile.user, sender=request.user, title=title, message=msg)
+            Notification.objects.create(
+                recipient=profile.user, sender=request.user, title=title, message=msg
+            )
             send_external_notification(profile.user, title, msg, category="info")
-            messages.success(request, f"Одобрено: {profile.user.full_name} ({req_obj.get_field_name_display()}).")
+            messages.success(
+                request,
+                f"Одобрено: {profile.user.full_name} ({req_obj.get_field_name_display()}).",
+            )
 
         elif action == "reject":
             req_obj.status = ProfileChangeRequest.Status.REJECTED
@@ -2240,24 +2642,35 @@ def profile_changes_moderation(request):
 
             title = f"Обновление отклонено: {req_obj.get_field_name_display()}"
             msg = f"Заявка на обновление «{req_obj.get_field_name_display()}» отклонена. Причина: {req_obj.decision_comment}"
-            Notification.objects.create(recipient=req_obj.student.user, sender=request.user, category=Notification.Category.WARNING, title=title, message=msg)
-            send_external_notification(req_obj.student.user, title, msg, category="warning")
-            messages.info(request, f"Заявка отклонена: {req_obj.student.user.full_name}.")
+            Notification.objects.create(
+                recipient=req_obj.student.user,
+                sender=request.user,
+                category=Notification.Category.WARNING,
+                title=title,
+                message=msg,
+            )
+            send_external_notification(
+                req_obj.student.user, title, msg, category="warning"
+            )
+            messages.info(
+                request, f"Заявка отклонена: {req_obj.student.user.full_name}."
+            )
 
         return redirect("profile_changes_moderation")
 
-    pending = ProfileChangeRequest.objects.select_related("student__user", "student__room").filter(
-        status=ProfileChangeRequest.Status.PENDING
-    )
-    history = ProfileChangeRequest.objects.select_related("student__user", "reviewed_by").exclude(
-        status=ProfileChangeRequest.Status.PENDING
-    )[:25]
+    pending = ProfileChangeRequest.objects.select_related(
+        "student__user", "student__room"
+    ).filter(status=ProfileChangeRequest.Status.PENDING)
+    history = ProfileChangeRequest.objects.select_related(
+        "student__user", "reviewed_by"
+    ).exclude(status=ProfileChangeRequest.Status.PENDING)[:25]
 
     return render(
         request,
         "accounts/profile_changes.html",
         {"pending": pending, "history": history},
     )
+
 
 @login_required
 def watchman_dashboard(request):
@@ -2266,14 +2679,21 @@ def watchman_dashboard(request):
     if request.user.role not in allowed_roles and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ только для вахты и администрации.")
 
-    can_edit_watchman_data = request.user.role in {"commandant", "chairman", "manager"} or request.user.is_superuser
+    can_edit_watchman_data = (
+        request.user.role in {"commandant", "chairman", "manager"}
+        or request.user.is_superuser
+    )
     today = date.today()
 
     if request.method == "POST":
         action = request.POST.get("action")
 
         if action in {"mark_arrived", "mark_left"}:
-            visit = get_object_or_404(GuestVisit, id=request.POST.get("visit_id"), status=GuestVisit.Status.APPROVED)
+            visit = get_object_or_404(
+                GuestVisit,
+                id=request.POST.get("visit_id"),
+                status=GuestVisit.Status.APPROVED,
+            )
             if action == "mark_arrived" and not visit.arrived_at:
                 visit.arrived_at = timezone.now()
                 visit.save(update_fields=["arrived_at"])
@@ -2293,7 +2713,8 @@ def watchman_dashboard(request):
                     defaults={
                         "location": loc,
                         "floor": int(request.POST.get("floor") or 1),
-                        "sensor_type": request.POST.get("sensor_type", "").strip() or "Дымовой",
+                        "sensor_type": request.POST.get("sensor_type", "").strip()
+                        or "Дымовой",
                         "notes": request.POST.get("notes", "").strip(),
                     },
                 )
@@ -2309,16 +2730,22 @@ def watchman_dashboard(request):
             s_date = parse_date(request.POST.get("shift_date") or "")
             w_id = request.POST.get("watchman_id") or None
             w_user = User.objects.filter(id=w_id).first() if w_id else None
-            w_name = request.POST.get("watchman_name", "").strip() or (w_user.full_name if w_user else "")
+            w_name = request.POST.get("watchman_name", "").strip() or (
+                w_user.full_name if w_user else ""
+            )
             if s_date and w_name:
                 WatchmanShift.objects.create(
                     date=s_date,
                     watchman=w_user,
                     watchman_name=w_name,
-                    shift_type=request.POST.get("shift_type", WatchmanShift.ShiftType.FULL_DAY),
+                    shift_type=request.POST.get(
+                        "shift_type", WatchmanShift.ShiftType.FULL_DAY
+                    ),
                     notes=request.POST.get("notes", "").strip(),
                 )
-                messages.success(request, f"Смена на {s_date:%d.%m.%Y} ({w_name}) добавлена.")
+                messages.success(
+                    request, f"Смена на {s_date:%d.%m.%Y} ({w_name}) добавлена."
+                )
             return redirect("watchman_dashboard")
 
         elif action == "delete_shift" and can_edit_watchman_data:
@@ -2335,8 +2762,10 @@ def watchman_dashboard(request):
             approval_status=StudentProfile.ApprovalStatus.APPROVED
         )
         found_students = [
-            s for s in qs
-            if q_low in f"{s.user.full_name} {s.room.number if s.room else ''} {s.institute}".lower()
+            s
+            for s in qs
+            if q_low
+            in f"{s.user.full_name} {s.room.number if s.room else ''} {s.institute}".lower()
         ][:10]
 
     today_guests = (
@@ -2345,8 +2774,12 @@ def watchman_dashboard(request):
         .order_by("left_at", "time_from", "guest_name")
     )
     alarm_zones = FireAlarmZone.objects.all()
-    upcoming_shifts = WatchmanShift.objects.filter(date__gte=today).order_by("date", "shift_type")[:30]
-    watchmen_users = User.objects.filter(role=User.Role.WATCHMAN, is_active=True).order_by("last_name")
+    upcoming_shifts = WatchmanShift.objects.filter(date__gte=today).order_by(
+        "date", "shift_type"
+    )[:30]
+    watchmen_users = User.objects.filter(
+        role=User.Role.WATCHMAN, is_active=True
+    ).order_by("last_name")
 
     return render(
         request,
@@ -2364,10 +2797,14 @@ def watchman_dashboard(request):
         },
     )
 
+
 @login_required
 def manager_dashboard(request):
     """Рабочее место завхоза: заявки на ремонт, бельё и приёмка комнат при выселении."""
-    if request.user.role not in {"manager", "commandant"} and not request.user.is_superuser:
+    if (
+        request.user.role not in {"manager", "commandant"}
+        and not request.user.is_superuser
+    ):
         return HttpResponseForbidden("Доступ только для завхоза и коменданта.")
 
     from maintenance.models import LinenRecord, RepairRequest
@@ -2396,8 +2833,12 @@ def manager_dashboard(request):
     )
 
     stats = {
-        "new_repairs": RepairRequest.objects.filter(status=RepairRequest.Status.NEW).count(),
-        "in_progress_repairs": RepairRequest.objects.filter(status=RepairRequest.Status.IN_PROGRESS).count(),
+        "new_repairs": RepairRequest.objects.filter(
+            status=RepairRequest.Status.NEW
+        ).count(),
+        "in_progress_repairs": RepairRequest.objects.filter(
+            status=RepairRequest.Status.IN_PROGRESS
+        ).count(),
         "active_linen": LinenRecord.objects.filter(is_returned=False).count(),
         "evictions": active_evictions.count(),
     }

@@ -47,6 +47,7 @@ class Event(models.Model):
 
 class EventAttendance(models.Model):
     """Электронный явочный лист (замена бумажным спискам)."""
+
     event = models.ForeignKey(
         Event,
         on_delete=models.CASCADE,
@@ -81,9 +82,12 @@ class EventAttendance(models.Model):
 
 class NewsPost(models.Model):
     """Посты и объявления (медийщик / студсовет)."""
+
     title = models.CharField("Заголовок", max_length=200)
     content = models.TextField("Текст поста")
-    image = models.ImageField("Изображение", upload_to="news_images/", blank=True, null=True)
+    image = models.ImageField(
+        "Изображение", upload_to="news_images/", blank=True, null=True
+    )
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -101,6 +105,7 @@ class NewsPost(models.Model):
 
     def save(self, *args, **kwargs):
         from accounts.utils import compress_uploaded_image
+
         compress_uploaded_image(self.image, max_side=1280, quality=82)
         super().save(*args, **kwargs)
 
@@ -110,6 +115,7 @@ class NewsPost(models.Model):
 
 class Budget(models.Model):
     """Отдельный документ сметы (профорг / студсовет)."""
+
     class Status(models.TextChoices):
         DRAFT = "draft", "Черновик"
         APPROVED = "approved", "Утверждена"
@@ -155,6 +161,7 @@ class Budget(models.Model):
 
 class BudgetItem(models.Model):
     """Позиция внутри сметы."""
+
     class Status(models.TextChoices):
         PLANNED = "planned", "Запланировано"
         APPROVED = "approved", "Утверждено"
@@ -171,9 +178,15 @@ class BudgetItem(models.Model):
     title = models.CharField("Наименование (раздатка / инвентарь)", max_length=200)
     quantity = models.PositiveIntegerField("Количество", default=1)
     unit = models.CharField("Ед. изм.", max_length=30, default="шт.", blank=True)
-    unit_price = models.DecimalField("Цена за ед. (руб.)", max_digits=10, decimal_places=2, default=0)
-    estimated_cost = models.DecimalField("Сумма (руб.)", max_digits=10, decimal_places=2, default=0)
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PLANNED)
+    unit_price = models.DecimalField(
+        "Цена за ед. (руб.)", max_digits=10, decimal_places=2, default=0
+    )
+    estimated_cost = models.DecimalField(
+        "Сумма (руб.)", max_digits=10, decimal_places=2, default=0
+    )
+    status = models.CharField(
+        "Статус", max_length=20, choices=Status.choices, default=Status.PLANNED
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -194,6 +207,7 @@ class BudgetItem(models.Model):
 
 class InfoArticle(models.Model):
     """Важная информация об общежитии и FAQ."""
+
     title = models.CharField("Заголовок / Вопрос", max_length=255)
     content = models.TextField("Текст / Ответ")
     is_faq = models.BooleanField("Это вопрос из FAQ", default=False)
@@ -208,8 +222,10 @@ class InfoArticle(models.Model):
     def __str__(self):
         return self.title
 
+
 class Notification(models.Model):
     """Официальные уведомления и рассылки от студсовета / администрации."""
+
     class Category(models.TextChoices):
         INFO = "info", "Информация"
         EVENT = "event", "Мероприятие"
@@ -253,6 +269,7 @@ class Notification(models.Model):
 
 class DirectMessage(models.Model):
     """Личные сообщения между пользователями."""
+
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -277,8 +294,10 @@ class DirectMessage(models.Model):
     def __str__(self):
         return f"{self.sender.full_name} → {self.recipient.full_name}"
 
+
 class CouncilMember(models.Model):
     """Карточка члена студенческого совета для карусели в разделе Инфо."""
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -293,7 +312,9 @@ class CouncilMember(models.Model):
     phone = models.CharField("Телефон", max_length=30, blank=True)
     vk_url = models.URLField("Ссылка на ВК", blank=True)
     tg_url = models.URLField("Ссылка на Telegram", blank=True)
-    photo = models.ImageField("Загрузить фото", upload_to="council_photos/", blank=True, null=True)
+    photo = models.ImageField(
+        "Загрузить фото", upload_to="council_photos/", blank=True, null=True
+    )
     photo_url = models.CharField(
         "Фото (URL или путь /static/...)",
         max_length=300,
@@ -315,14 +336,17 @@ class CouncilMember(models.Model):
 
     def save(self, *args, **kwargs):
         from accounts.utils import compress_uploaded_image
+
         compress_uploaded_image(self.photo, max_side=900, quality=84)
         super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.role_title} — {self.full_name}"
 
+
 class EventRaffleWinner(models.Model):
     """Победители розыгрыша, призовых мест и выданной раздатки на мероприятии."""
+
     class AwardType(models.TextChoices):
         RAFFLE = "raffle", "Розыгрыш"
         PLACE = "place", "Призовое место"
@@ -346,7 +370,9 @@ class EventRaffleWinner(models.Model):
         choices=AwardType.choices,
         default=AwardType.RAFFLE,
     )
-    prize = models.CharField("Приз / раздатка", max_length=200, default="Раздатка от студсовета")
+    prize = models.CharField(
+        "Приз / раздатка", max_length=200, default="Раздатка от студсовета"
+    )
     quantity = models.PositiveSmallIntegerField("Количество", default=1)
     drawn_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -368,6 +394,7 @@ class EventRaffleWinner(models.Model):
 
 class MerchReward(models.Model):
     """Цифровая карта активности: право на раздатку за каждые 5 мероприятий."""
+
     student = models.ForeignKey(
         StudentProfile,
         on_delete=models.CASCADE,
@@ -397,13 +424,23 @@ class MerchReward(models.Model):
         status = "Выдано" if self.is_claimed else "Ожидает выдачи"
         return f"{self.student.user.full_name} ({self.milestone} мер.) — {status}"
 
+
 class WorkPlan(models.Model):
     """План работы Студенческого Совета на учебный год."""
+
     academic_year = models.CharField("Учебный год", max_length=30, default="2026-2027")
-    left_approver_title = models.CharField("Должность (Согласовано)", max_length=120, default="Начальник ЦСР")
-    left_approver_name = models.CharField("ФИО (Согласовано)", max_length=120, default="М.В. Журавлева")
-    right_approver_title = models.CharField("Должность (Утверждаю)", max_length=120, default="Начальник УМПиСР")
-    right_approver_name = models.CharField("ФИО (Утверждаю)", max_length=120, default="Р.А. Тоньшев")
+    left_approver_title = models.CharField(
+        "Должность (Согласовано)", max_length=120, default="Начальник ЦСР"
+    )
+    left_approver_name = models.CharField(
+        "ФИО (Согласовано)", max_length=120, default="М.В. Журавлева"
+    )
+    right_approver_title = models.CharField(
+        "Должность (Утверждаю)", max_length=120, default="Начальник УМПиСР"
+    )
+    right_approver_name = models.CharField(
+        "ФИО (Утверждаю)", max_length=120, default="Р.А. Тоньшев"
+    )
     signatories = models.TextField(
         "Подписи внизу (формат: Должность | ФИО с новой строки)",
         blank=True,
@@ -433,6 +470,7 @@ class WorkPlan(models.Model):
 
 class WorkPlanItem(models.Model):
     """Пункт мероприятия в плане работы студсовета."""
+
     class Section(models.TextChoices):
         ORG = "1_org", "1. Организационная работа"
         SOCIAL = "2_social", "2. Социальная работа"
@@ -455,7 +493,9 @@ class WorkPlanItem(models.Model):
     )
     title = models.CharField("Наименование мероприятия", max_length=300)
     timeframe = models.CharField("Сроки проведения", max_length=120, default="Сентябрь")
-    location = models.CharField("Место проведения", max_length=150, default="Красный Уголок, ДАС №2")
+    location = models.CharField(
+        "Место проведения", max_length=150, default="Красный Уголок, ДАС №2"
+    )
     responsible = models.CharField("Ответственные", max_length=250)
     order = models.PositiveSmallIntegerField("Порядок", default=0)
     created_by = models.ForeignKey(
@@ -474,16 +514,22 @@ class WorkPlanItem(models.Model):
     def __str__(self):
         return f"[{self.get_section_display()}] {self.title}"
 
+
 class ElectionConference(models.Model):
     """Отчётно-выборная конференция (ОВК)."""
+
     title = models.CharField(
         "Название конференции",
         max_length=255,
         default="Отчётно-выборная конференция ДАС № 2",
     )
     date = models.DateField("Дата проведения")
-    location = models.CharField("Место проведения", max_length=150, default="Красный Уголок, ДАС № 2")
-    total_delegates = models.PositiveIntegerField("Всего делегатов по списку", default=30)
+    location = models.CharField(
+        "Место проведения", max_length=150, default="Красный Уголок, ДАС № 2"
+    )
+    total_delegates = models.PositiveIntegerField(
+        "Всего делегатов по списку", default=30
+    )
     present_delegates = models.PositiveIntegerField("Присутствует делегатов", default=0)
     guests = models.TextField(
         "Приглашённые лица (каждый с новой строки)",
@@ -505,7 +551,9 @@ class ElectionConference(models.Model):
     )
     is_visible = models.BooleanField("Показывать вкладку ОВК в меню", default=False)
     is_voting_open = models.BooleanField("Голосование открыто", default=False)
-    results_published = models.BooleanField("Опубликовать итоги студентам", default=False)
+    results_published = models.BooleanField(
+        "Опубликовать итоги студентам", default=False
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -529,18 +577,23 @@ class ElectionConference(models.Model):
 
     @property
     def has_quorum(self):
-        return self.total_delegates > 0 and self.present_delegates >= self.quorum_required
+        return (
+            self.total_delegates > 0 and self.present_delegates >= self.quorum_required
+        )
 
 
 class ElectionPoll(models.Model):
     """Отдельный бюллетень / вопрос голосования внутри ОВК."""
+
     conference = models.ForeignKey(
         ElectionConference,
         on_delete=models.CASCADE,
         related_name="polls",
         verbose_name="Конференция",
     )
-    title = models.CharField("Вопрос / должность (напр. Выборы старосты 1 этажа)", max_length=255)
+    title = models.CharField(
+        "Вопрос / должность (напр. Выборы старосты 1 этажа)", max_length=255
+    )
     sector = models.ForeignKey(
         Sector,
         on_delete=models.SET_NULL,
@@ -563,6 +616,7 @@ class ElectionPoll(models.Model):
 
 class ElectionCandidate(models.Model):
     """Кандидат или вариант ответа в бюллетене ОВК."""
+
     poll = models.ForeignKey(
         ElectionPoll,
         on_delete=models.CASCADE,
@@ -570,7 +624,9 @@ class ElectionCandidate(models.Model):
         verbose_name="Бюллетень",
     )
     name = models.CharField("ФИО кандидата / вариант", max_length=200)
-    description = models.CharField("Комната, курс или тезис (необязательно)", max_length=255, blank=True)
+    description = models.CharField(
+        "Комната, курс или тезис (необязательно)", max_length=255, blank=True
+    )
 
     class Meta:
         verbose_name = "Кандидат ОВК"
@@ -583,8 +639,13 @@ class ElectionCandidate(models.Model):
 
 class ElectionVoter(models.Model):
     """Факт участия студента в голосовании (без привязки к выбранному кандидату)."""
-    poll = models.ForeignKey(ElectionPoll, on_delete=models.CASCADE, related_name="voters")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ovk_votes")
+
+    poll = models.ForeignKey(
+        ElectionPoll, on_delete=models.CASCADE, related_name="voters"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ovk_votes"
+    )
     voted_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -595,15 +656,22 @@ class ElectionVoter(models.Model):
 
 class ElectionBallot(models.Model):
     """Анонимный бюллетень (намеренно без user_id и без timestamp)."""
-    poll = models.ForeignKey(ElectionPoll, on_delete=models.CASCADE, related_name="ballots")
-    candidate = models.ForeignKey(ElectionCandidate, on_delete=models.CASCADE, related_name="ballots")
+
+    poll = models.ForeignKey(
+        ElectionPoll, on_delete=models.CASCADE, related_name="ballots"
+    )
+    candidate = models.ForeignKey(
+        ElectionCandidate, on_delete=models.CASCADE, related_name="ballots"
+    )
 
     class Meta:
         verbose_name = "Анонимный бюллетень"
         verbose_name_plural = "Анонимные бюллетени"
 
+
 class NormativeDocument(models.Model):
     """Нормативная база и шпаргалки («Правовуха») для студсовета."""
+
     class Category(models.TextChoices):
         LAW = "law", "Федеральные законы (273-ФЗ, ЖК РФ)"
         PAYMENT = "payment", "Оплата, тарифы и льготы"
@@ -620,9 +688,13 @@ class NormativeDocument(models.Model):
         default=Category.LAW,
     )
     title = models.CharField("Название документа / статьи", max_length=255)
-    doc_number = models.CharField("Номер и дата (необязательно)", max_length=120, blank=True)
+    doc_number = models.CharField(
+        "Номер и дата (необязательно)", max_length=120, blank=True
+    )
     summary = models.TextField("Ключевые тезисы (шпаргалка)")
-    file = models.FileField("Полный файл (.docx / .pdf)", upload_to="normative_docs/", blank=True, null=True)
+    file = models.FileField(
+        "Полный файл (.docx / .pdf)", upload_to="normative_docs/", blank=True, null=True
+    )
     order = models.PositiveSmallIntegerField("Порядок", default=0)
     created_at = models.DateTimeField("Добавлен", auto_now_add=True)
 
@@ -637,6 +709,7 @@ class NormativeDocument(models.Model):
 
 class QuizQuestion(models.Model):
     """Банк вопросов по «Правовухе» и СанПиН для ежедневного теста СС."""
+
     class Option(models.TextChoices):
         A = "A", "Вариант A"
         B = "B", "Вариант B"
@@ -649,7 +722,9 @@ class QuizQuestion(models.Model):
     option_b = models.CharField("Вариант B", max_length=255)
     option_c = models.CharField("Вариант C", max_length=255)
     option_d = models.CharField("Вариант D (необязательно)", max_length=255, blank=True)
-    correct_option = models.CharField("Правильный ответ", max_length=1, choices=Option.choices)
+    correct_option = models.CharField(
+        "Правильный ответ", max_length=1, choices=Option.choices
+    )
     explanation = models.TextField("Пояснение / ссылка на статью", blank=True)
     is_active = models.BooleanField("Активен", default=True)
 
@@ -670,6 +745,7 @@ class QuizQuestion(models.Model):
 
 class QuizAnswer(models.Model):
     """Ответ члена студсовета на «Вопрос дня» (для рейтинга месяца)."""
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -695,8 +771,11 @@ class QuizAnswer(models.Model):
 
 class DashboardPoll(models.Model):
     """Опросник на Главной странице для студентов."""
+
     title = models.CharField("Вопрос опроса", max_length=255)
-    description = models.CharField("Пояснение (необязательно)", max_length=255, blank=True)
+    description = models.CharField(
+        "Пояснение (необязательно)", max_length=255, blank=True
+    )
     is_active = models.BooleanField("Показывать на Главной", default=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -718,6 +797,7 @@ class DashboardPoll(models.Model):
 
 class DashboardPollOption(models.Model):
     """Вариант ответа в опросе на Главной."""
+
     poll = models.ForeignKey(
         DashboardPoll,
         on_delete=models.CASCADE,
@@ -737,16 +817,25 @@ class DashboardPollOption(models.Model):
 
 class DashboardPollVote(models.Model):
     """Голос студента в опросе на Главной."""
-    poll = models.ForeignKey(DashboardPoll, on_delete=models.CASCADE, related_name="votes")
-    option = models.ForeignKey(DashboardPollOption, on_delete=models.CASCADE, related_name="votes")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="poll_votes")
+
+    poll = models.ForeignKey(
+        DashboardPoll, on_delete=models.CASCADE, related_name="votes"
+    )
+    option = models.ForeignKey(
+        DashboardPollOption, on_delete=models.CASCADE, related_name="votes"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="poll_votes"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ("poll", "user")
 
+
 class Initiative(models.Model):
     """Предложка инициатив ДАС и анонимные обращения к руководству."""
+
     class Status(models.TextChoices):
         NEW = "new", "На рассмотрении"
         IN_PROGRESS = "in_progress", "В работе"
@@ -767,7 +856,9 @@ class Initiative(models.Model):
         "Анонимное обращение (видно только председателю и коменданту)",
         default=False,
     )
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.NEW)
+    status = models.CharField(
+        "Статус", max_length=20, choices=Status.choices, default=Status.NEW
+    )
     staff_reply = models.TextField("Ответ студсовета / коменданта", blank=True)
     created_at = models.DateTimeField("Создано", auto_now_add=True)
 
@@ -783,6 +874,7 @@ class Initiative(models.Model):
 
 class InitiativeVote(models.Model):
     """Голос (лайк) студента за инициативу."""
+
     initiative = models.ForeignKey(
         Initiative,
         on_delete=models.CASCADE,
@@ -805,6 +897,7 @@ class InitiativeVote(models.Model):
 
 class BoardPost(models.Model):
     """Бюро находок и Барахолка ДАС."""
+
     class Category(models.TextChoices):
         LOST = "lost", "Потерял"
         FOUND = "found", "Нашёл"
@@ -826,7 +919,9 @@ class BoardPost(models.Model):
     title = models.CharField("Заголовок", max_length=200)
     description = models.TextField("Описание")
     price = models.CharField("Цена (если продажа)", max_length=50, blank=True)
-    image = models.ImageField("Фотография", upload_to="board_images/", blank=True, null=True)
+    image = models.ImageField(
+        "Фотография", upload_to="board_images/", blank=True, null=True
+    )
     is_closed = models.BooleanField("Закрыто / неактуально", default=False)
     created_at = models.DateTimeField("Опубликовано", auto_now_add=True)
 
@@ -837,6 +932,7 @@ class BoardPost(models.Model):
 
     def save(self, *args, **kwargs):
         from accounts.utils import compress_uploaded_image
+
         compress_uploaded_image(self.image, max_side=1280, quality=82)
         super().save(*args, **kwargs)
 

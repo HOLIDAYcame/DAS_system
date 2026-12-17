@@ -16,11 +16,17 @@ class DutyScheduleAlgorithmTests(TestCase):
         r3 = Room.objects.create(number="303", floor=3, sector=sector, capacity=2)
 
         u1 = User.objects.create_user(username="st301", password="123")
-        p1 = StudentProfile.objects.create(user=u1, room=r1, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        p1 = StudentProfile.objects.create(
+            user=u1, room=r1, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
         u2 = User.objects.create_user(username="st302", password="123")
-        StudentProfile.objects.create(user=u2, room=r2, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        StudentProfile.objects.create(
+            user=u2, room=r2, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
         u3 = User.objects.create_user(username="st303", password="123")
-        StudentProfile.objects.create(user=u3, room=r3, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        StudentProfile.objects.create(
+            user=u3, room=r3, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
 
         # Единственный жилец 301-й комнаты уехал с 1 по 10 число
         StudentAbsence.objects.create(

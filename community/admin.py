@@ -30,6 +30,7 @@ class WorkPlanItemInline(admin.TabularInline):
     model = WorkPlanItem
     extra = 1
 
+
 class ElectionCandidateInline(admin.TabularInline):
     model = ElectionCandidate
     extra = 2
@@ -37,7 +38,13 @@ class ElectionCandidateInline(admin.TabularInline):
 
 @admin.register(ElectionConference)
 class ElectionConferenceAdmin(admin.ModelAdmin):
-    list_display = ("title", "date", "is_visible", "is_voting_open", "results_published")
+    list_display = (
+        "title",
+        "date",
+        "is_visible",
+        "is_voting_open",
+        "results_published",
+    )
     list_filter = ("is_visible", "is_voting_open")
 
 
@@ -53,6 +60,7 @@ class WorkPlanAdmin(admin.ModelAdmin):
     list_display = ("academic_year", "created_by", "created_at")
     inlines = [WorkPlanItemInline]
 
+
 class BudgetItemInline(admin.TabularInline):
     model = BudgetItem
     extra = 1
@@ -63,6 +71,7 @@ class BudgetAdmin(admin.ModelAdmin):
     list_display = ("title", "event", "status", "created_by", "created_at")
     list_filter = ("status", "created_at")
     inlines = [BudgetItemInline]
+
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
@@ -92,6 +101,7 @@ class InfoArticleAdmin(admin.ModelAdmin):
     list_display = ("title", "is_faq", "order")
     list_filter = ("is_faq",)
 
+
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):
     list_display = ("title", "category", "recipient", "sender", "is_read", "created_at")
@@ -103,20 +113,24 @@ class DirectMessageAdmin(admin.ModelAdmin):
     list_display = ("sender", "recipient", "is_read", "created_at")
     list_filter = ("is_read", "created_at")
 
+
 @admin.register(CouncilMember)
 class CouncilMemberAdmin(admin.ModelAdmin):
     list_display = ("role_title", "full_name", "room_number", "phone", "order")
     list_editable = ("order",)
+
 
 @admin.register(EventRaffleWinner)
 class EventRaffleWinnerAdmin(admin.ModelAdmin):
     list_display = ("event", "student", "prize", "drawn_by", "created_at")
     list_filter = ("event", "created_at")
 
+
 @admin.register(MerchReward)
 class MerchRewardAdmin(admin.ModelAdmin):
     list_display = ("student", "milestone", "is_claimed", "prize_given", "claimed_at")
     list_filter = ("is_claimed", "milestone")
+
 
 class DashboardPollOptionInline(admin.TabularInline):
     model = DashboardPollOption
@@ -140,6 +154,7 @@ class DashboardPollAdmin(admin.ModelAdmin):
     list_display = ("title", "is_active", "created_by", "created_at")
     list_filter = ("is_active",)
     inlines = [DashboardPollOptionInline]
+
 
 @admin.register(Initiative)
 class InitiativeAdmin(admin.ModelAdmin):

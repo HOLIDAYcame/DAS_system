@@ -16,7 +16,9 @@ from .services import calculate_activity_rating
 @login_required
 def rating_view(request):
     if not request.user.can_view_activity_score and not request.user.is_superuser:
-        return HttpResponseForbidden("Доступ к рейтингу активности закрыт для студентов.")
+        return HttpResponseForbidden(
+            "Доступ к рейтингу активности закрыт для студентов."
+        )
 
     sector_id = request.GET.get("sector")
     sector_id = int(sector_id) if sector_id and sector_id.isdigit() else None
@@ -49,31 +51,43 @@ def export_rating_excel(request):
     ws = wb.active
     ws.title = "Аттестация"
 
-    ws.append([
-        "Место", "ФИО", "Комната", "Группа",
-        "Дежурства (раз)", "Баллы за дежурства",
-        "Мероприятия (раз)", "Баллы за мероприятия",
-        "Сан. дни (раз)", "Баллы за сан. дни",
-        "Акты (шт)", "Штраф", "ИТОГ",
-    ])
+    ws.append(
+        [
+            "Место",
+            "ФИО",
+            "Комната",
+            "Группа",
+            "Дежурства (раз)",
+            "Баллы за дежурства",
+            "Мероприятия (раз)",
+            "Баллы за мероприятия",
+            "Сан. дни (раз)",
+            "Баллы за сан. дни",
+            "Акты (шт)",
+            "Штраф",
+            "ИТОГ",
+        ]
+    )
 
     for idx, row in enumerate(rating_rows, start=1):
         s = row["student"]
-        ws.append([
-            idx,
-            s.user.full_name,
-            s.room.number if s.room else "",
-            s.group_number,
-            row["duties_cnt"],
-            row["duties_pts"],
-            row["events_cnt"],
-            row["events_pts"],
-            row["sanitary_cnt"],
-            row["sanitary_pts"],
-            row["acts_cnt"],
-            row["penalty_pts"],
-            row["total_score"],
-        ])
+        ws.append(
+            [
+                idx,
+                s.user.full_name,
+                s.room.number if s.room else "",
+                s.group_number,
+                row["duties_cnt"],
+                row["duties_pts"],
+                row["events_cnt"],
+                row["events_pts"],
+                row["sanitary_cnt"],
+                row["sanitary_pts"],
+                row["acts_cnt"],
+                row["penalty_pts"],
+                row["total_score"],
+            ]
+        )
 
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -82,16 +96,25 @@ def export_rating_excel(request):
     wb.save(response)
     return response
 
+
 @login_required
 def charts_dashboard(request):
     """Аналитический дашборд с графиками (Chart.js) и кнопкой запуска автонапоминаний."""
     if not request.user.can_view_activity_score and not request.user.is_superuser:
         return HttpResponseForbidden("Доступ к аналитике закрыт для студентов.")
 
-    can_run_reminders = request.user.role in {"commandant", "chairman", "secretary"} or request.user.is_superuser
+    can_run_reminders = (
+        request.user.role in {"commandant", "chairman", "secretary"}
+        or request.user.is_superuser
+    )
 
-    if request.method == "POST" and request.POST.get("action") == "run_reminders" and can_run_reminders:
+    if (
+        request.method == "POST"
+        and request.POST.get("action") == "run_reminders"
+        and can_run_reminders
+    ):
         from community.services import run_automated_reminders
+
         res = run_automated_reminders(actor=request.user)
         messages.success(
             request,
@@ -127,13 +150,17 @@ def charts_dashboard(request):
         RepairRequest.objects.values_list("status").annotate(cnt=Count("id"))
     )
     repair_status_labels = [label for code, label in RepairRequest.Status.choices]
-    repair_status_values = [status_counts.get(code, 0) for code, _ in RepairRequest.Status.choices]
+    repair_status_values = [
+        status_counts.get(code, 0) for code, _ in RepairRequest.Status.choices
+    ]
 
     cat_counts = dict(
         RepairRequest.objects.values_list("category").annotate(cnt=Count("id"))
     )
     repair_cat_labels = [label for code, label in RepairRequest.Category.choices]
-    repair_cat_values = [cat_counts.get(code, 0) for code, _ in RepairRequest.Category.choices]
+    repair_cat_values = [
+        cat_counts.get(code, 0) for code, _ in RepairRequest.Category.choices
+    ]
 
     # 4. Заполненность комнат по этажам
     residents_map = get_active_residents_by_room()
@@ -149,13 +176,14 @@ def charts_dashboard(request):
     floor_occ_values = [floor_occ[f] for f in floors_sorted]
     floor_free_values = [floor_free[f] for f in floors_sorted]
 
-    recent_events_qs = (
-        Event.objects.annotate(att_cnt=Count("attendances"))
-        .order_by("-date", "-id")[:10]
-    )
+    recent_events_qs = Event.objects.annotate(att_cnt=Count("attendances")).order_by(
+        "-date", "-id"
+    )[:10]
     recent_events_list = list(reversed(recent_events_qs))
     event_bar_labels = [
-        f"{ev.title[:22]}… ({ev.date:%d.%m})" if len(ev.title) > 22 else f"{ev.title} ({ev.date:%d.%m})"
+        f"{ev.title[:22]}… ({ev.date:%d.%m})"
+        if len(ev.title) > 22
+        else f"{ev.title} ({ev.date:%d.%m})"
         for ev in recent_events_list
     ]
     event_bar_values = [ev.att_cnt for ev in recent_events_list]
@@ -189,6 +217,7 @@ def charts_dashboard(request):
         },
     )
 
+
 @login_required
 def export_annual_report_docx(request):
     """Генерирует сводный годовой отчёт о работе студсовета и общежития (.docx)."""
@@ -213,19 +242,29 @@ def export_annual_report_docx(request):
 
     doc = Document()
     doc.add_heading("ОТЧЁТ О ПРОДЕЛАННОЙ РАБОТЕ СТУДЕНЧЕСКОГО СОВЕТА", level=1)
-    doc.add_paragraph(f"{dorm_name} · {uni_name} · Сформирован: {date.today():%d.%m.%Y}")
+    doc.add_paragraph(
+        f"{dorm_name} · {uni_name} · Сформирован: {date.today():%d.%m.%Y}"
+    )
 
     # 1. Общие показатели
     doc.add_heading("1. Основные показатели", level=2)
     active_students = StudentProfile.objects.filter(
         is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED
     ).count()
-    events_year = Event.objects.filter(date__year=year).annotate(att_cnt=Count("attendances")).order_by("-date")
+    events_year = (
+        Event.objects.filter(date__year=year)
+        .annotate(att_cnt=Count("attendances"))
+        .order_by("-date")
+    )
     total_att = EventAttendance.objects.filter(event__date__year=year).count()
     acts_cnt = ViolationAct.objects.filter(is_deleted=False, date__year=year).count()
     duties_done = DutyEntry.objects.filter(is_completed=True, date__year=year).count()
-    repairs_done = RepairRequest.objects.filter(status=RepairRequest.Status.DONE, created_at__year=year).count()
-    ideas_done = Initiative.objects.filter(is_anonymous_appeal=False, status=Initiative.Status.DONE).count()
+    repairs_done = RepairRequest.objects.filter(
+        status=RepairRequest.Status.DONE, created_at__year=year
+    ).count()
+    ideas_done = Initiative.objects.filter(
+        is_anonymous_appeal=False, status=Initiative.Status.DONE
+    ).count()
 
     summary_rows = [
         ("Проживающих в базе", str(active_students)),

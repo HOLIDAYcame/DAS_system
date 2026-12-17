@@ -42,12 +42,18 @@ class Command(BaseCommand):
 
         # Находим администратора / председателя для авторства записей
         staff_user = (
-            User.objects.filter(role__in=[User.Role.CHAIRMAN, User.Role.COMMANDANT]).first()
+            User.objects.filter(
+                role__in=[User.Role.CHAIRMAN, User.Role.COMMANDANT]
+            ).first()
             or User.objects.filter(is_superuser=True).first()
             or User.objects.first()
         )
         if not staff_user:
-            self.stderr.write(self.style.ERROR("В базе нет ни одного пользователя. Сначала создайте суперпользователя."))
+            self.stderr.write(
+                self.style.ERROR(
+                    "В базе нет ни одного пользователя. Сначала создайте суперпользователя."
+                )
+            )
             return
 
         # Убеждаемся, что есть хотя бы базовые участки и комнаты (если база пустая)
@@ -56,23 +62,63 @@ class Command(BaseCommand):
             sec, _ = Sector.objects.get_or_create(name="2 этаж (ЛК)")
             for num in ("201", "202", "203", "204", "301", "302"):
                 r, _ = Room.objects.get_or_create(
-                    number=num, defaults={"floor": int(num[0]), "sector": sec, "capacity": 3}
+                    number=num,
+                    defaults={"floor": int(num[0]), "sector": sec, "capacity": 3},
                 )
                 rooms.append(r)
 
         active_students = list(
-            StudentProfile.objects.select_related("user", "room")
-            .filter(is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED, user__is_active=True)[:60]
+            StudentProfile.objects.select_related("user", "room").filter(
+                is_evicted=False,
+                approval_status=StudentProfile.ApprovalStatus.APPROVED,
+                user__is_active=True,
+            )[:60]
         )
 
         # ------------------------------------------------------------------
         # 1. Заявки на заселение (в статусе «На проверке» для умного подбора)
         # ------------------------------------------------------------------
         pending_specs = [
-            ("demo_reg_1", "Галимов", "Тимур", "Рамилевич", "ИУАИТ", "4121-21", 1, "+7 917 111-22-01"),
-            ("demo_reg_2", "Соколова", "Дарья", "Алексеевна", "ИХНМ", "1121-31", 1, "+7 917 111-22-02"),
-            ("demo_reg_3", "Хакимов", "Азат", "Ильдарович", "ИУАИТ", "4121-22", 2, "+7 917 111-22-03"),
-            ("demo_reg_4", "Морозова", "Полина", "Дмитриевна", "ИП", "2121-11", 1, "+7 917 111-22-04"),
+            (
+                "demo_reg_1",
+                "Галимов",
+                "Тимур",
+                "Рамилевич",
+                "ИУАИТ",
+                "4121-21",
+                1,
+                "+7 917 111-22-01",
+            ),
+            (
+                "demo_reg_2",
+                "Соколова",
+                "Дарья",
+                "Алексеевна",
+                "ИХНМ",
+                "1121-31",
+                1,
+                "+7 917 111-22-02",
+            ),
+            (
+                "demo_reg_3",
+                "Хакимов",
+                "Азат",
+                "Ильдарович",
+                "ИУАИТ",
+                "4121-22",
+                2,
+                "+7 917 111-22-03",
+            ),
+            (
+                "demo_reg_4",
+                "Морозова",
+                "Полина",
+                "Дмитриевна",
+                "ИП",
+                "2121-11",
+                1,
+                "+7 917 111-22-04",
+            ),
         ]
         pending_created = 0
         for uname, ln, fn, pat, inst, grp, crs, phone in pending_specs:
@@ -110,14 +156,46 @@ class Command(BaseCommand):
         # 2. Обходные листы выселения (3 активных) + Архив выселившихся (3)
         # ------------------------------------------------------------------
         evict_proc_specs = [
-            ("demo_evict_p1", "Николаев", "Артём", "Сергеевич", True, True, "Окончание обучения"),
-            ("demo_evict_p2", "Закирова", "Алина", "Маратовна", True, False, "Переезд на съёмную квартиру"),
-            ("demo_evict_p3", "Волков", "Даниил", "Олегович", False, False, "Академический отпуск"),
+            (
+                "demo_evict_p1",
+                "Николаев",
+                "Артём",
+                "Сергеевич",
+                True,
+                True,
+                "Окончание обучения",
+            ),
+            (
+                "demo_evict_p2",
+                "Закирова",
+                "Алина",
+                "Маратовна",
+                True,
+                False,
+                "Переезд на съёмную квартиру",
+            ),
+            (
+                "demo_evict_p3",
+                "Волков",
+                "Даниил",
+                "Олегович",
+                False,
+                False,
+                "Академический отпуск",
+            ),
         ]
-        for idx, (uname, ln, fn, pat, linen_ok, room_ok, reason) in enumerate(evict_proc_specs):
+        for idx, (uname, ln, fn, pat, linen_ok, room_ok, reason) in enumerate(
+            evict_proc_specs
+        ):
             u, created = User.objects.get_or_create(
                 username=uname,
-                defaults={"last_name": ln, "first_name": fn, "patronymic": pat, "role": User.Role.STUDENT, "is_active": True},
+                defaults={
+                    "last_name": ln,
+                    "first_name": fn,
+                    "patronymic": pat,
+                    "role": User.Role.STUDENT,
+                    "is_active": True,
+                },
             )
             if created:
                 u.set_password("12345")
@@ -136,14 +214,44 @@ class Command(BaseCommand):
                 )
 
         evict_arch_specs = [
-            ("demo_evict_a1", "Фёдоров", "Максим", "Игоревич", "214", 35, "Выпуск 2026"),
-            ("demo_evict_a2", "Сафина", "Диана", "Рустамовна", "318", 20, "По собственному желанию"),
-            ("demo_evict_a3", "Кузнецов", "Егор", "Павлович", "407", 10, "Перевод в другой ДАС"),
+            (
+                "demo_evict_a1",
+                "Фёдоров",
+                "Максим",
+                "Игоревич",
+                "214",
+                35,
+                "Выпуск 2026",
+            ),
+            (
+                "demo_evict_a2",
+                "Сафина",
+                "Диана",
+                "Рустамовна",
+                "318",
+                20,
+                "По собственному желанию",
+            ),
+            (
+                "demo_evict_a3",
+                "Кузнецов",
+                "Егор",
+                "Павлович",
+                "407",
+                10,
+                "Перевод в другой ДАС",
+            ),
         ]
         for uname, ln, fn, pat, old_room, days_ago, reason in evict_arch_specs:
             u, created = User.objects.get_or_create(
                 username=uname,
-                defaults={"last_name": ln, "first_name": fn, "patronymic": pat, "role": User.Role.STUDENT, "is_active": False},
+                defaults={
+                    "last_name": ln,
+                    "first_name": fn,
+                    "patronymic": pat,
+                    "role": User.Role.STUDENT,
+                    "is_active": False,
+                },
             )
             if created:
                 u.set_password("12345")
@@ -168,15 +276,69 @@ class Command(BaseCommand):
         # 3. Мероприятия за последние 6 месяцев + явка (для графиков и аттестации)
         # ------------------------------------------------------------------
         events_specs = [
-            ("Осенний субботник ДАС-2", Event.Category.SANITARY, -145, 8, "Двор ДАС № 2"),
-            ("Посвящение в жильцы ДАС-2", Event.Category.CULTURAL, -118, 10, "Красный Уголок (225)"),
-            ("Турнир по настольному теннису", Event.Category.SPORT, -90, 8, "Спортзал (подвал ПК)"),
-            ("Интеллектуальный квиз «Что? Где? ДАС?»", Event.Category.CULTURAL, -62, 7, "Красный Уголок (225)"),
-            ("Межэтажный турнир по волейболу", Event.Category.SPORT, -36, 8, "Спортплощадка"),
-            ("Киновечер и вечер настольных игр", Event.Category.CULTURAL, -14, 5, "Красный Уголок (225)"),
-            ("Генеральный санитарный день", Event.Category.SANITARY, -5, 6, "Все этажи"),
-            ("Новогодний огонёк ДАС-2", Event.Category.CULTURAL, 7, 10, "Красный Уголок (225)"),
-            ("Собрание актива и старост этажей", Event.Category.GENERAL, 12, 5, "Комната СС"),
+            (
+                "Осенний субботник ДАС-2",
+                Event.Category.SANITARY,
+                -145,
+                8,
+                "Двор ДАС № 2",
+            ),
+            (
+                "Посвящение в жильцы ДАС-2",
+                Event.Category.CULTURAL,
+                -118,
+                10,
+                "Красный Уголок (225)",
+            ),
+            (
+                "Турнир по настольному теннису",
+                Event.Category.SPORT,
+                -90,
+                8,
+                "Спортзал (подвал ПК)",
+            ),
+            (
+                "Интеллектуальный квиз «Что? Где? ДАС?»",
+                Event.Category.CULTURAL,
+                -62,
+                7,
+                "Красный Уголок (225)",
+            ),
+            (
+                "Межэтажный турнир по волейболу",
+                Event.Category.SPORT,
+                -36,
+                8,
+                "Спортплощадка",
+            ),
+            (
+                "Киновечер и вечер настольных игр",
+                Event.Category.CULTURAL,
+                -14,
+                5,
+                "Красный Уголок (225)",
+            ),
+            (
+                "Генеральный санитарный день",
+                Event.Category.SANITARY,
+                -5,
+                6,
+                "Все этажи",
+            ),
+            (
+                "Новогодний огонёк ДАС-2",
+                Event.Category.CULTURAL,
+                7,
+                10,
+                "Красный Уголок (225)",
+            ),
+            (
+                "Собрание актива и старост этажей",
+                Event.Category.GENERAL,
+                12,
+                5,
+                "Комната СС",
+            ),
         ]
         created_events = []
         for title, cat, delta_days, pts, loc in events_specs:
@@ -212,53 +374,106 @@ class Command(BaseCommand):
         posts_specs = [
             (
                 "Открыта запись на Новогодний огонёк ДАС-2!",
-                ("Друзья, совсем скоро главный зимний вечер нашего общежития!\n\n"
-                "Вас ждут конкурсы, живая музыка, розыгрыш фирменной раздатки среди всех пришедших по QR-отметке и сладкий стол. "
-                "Приходите в Красный уголок (комн. 225) в 19:00!"),
+                (
+                    "Друзья, совсем скоро главный зимний вечер нашего общежития!\n\n"
+                    "Вас ждут конкурсы, живая музыка, розыгрыш фирменной раздатки среди всех пришедших по QR-отметке и сладкий стол. "
+                    "Приходите в Красный уголок (комн. 225) в 19:00!"
+                ),
                 True,
             ),
             (
                 "Итоги квиза «Что? Где? ДАС?»",
-                ("В квизе приняли участие 7 команд со всех этажей. Первое место заняла сборная 4 этажа (правое крыло)! "
-                "Все участники получили баллы в аттестацию и памятные сувениры от Профкома."),
+                (
+                    "В квизе приняли участие 7 команд со всех этажей. Первое место заняла сборная 4 этажа (правое крыло)! "
+                    "Все участники получили баллы в аттестацию и памятные сувениры от Профкома."
+                ),
                 False,
             ),
             (
                 "Напоминание о продлении флюорографии",
-                ("Просим студентов, у которых в личном профиле появилась отметка о скором истечении флюорографии, "
-                "заранее пройти обследование и занести справку коменданту (Пн–Пт, 8:00–17:00)."),
+                (
+                    "Просим студентов, у которых в личном профиле появилась отметка о скором истечении флюорографии, "
+                    "заранее пройти обследование и занести справку коменданту (Пн–Пт, 8:00–17:00)."
+                ),
                 False,
             ),
         ]
         for title, content, pinned in posts_specs:
             NewsPost.objects.get_or_create(
                 title=title,
-                defaults={"content": content, "author": staff_user, "is_pinned": pinned},
+                defaults={
+                    "content": content,
+                    "author": staff_user,
+                    "is_pinned": pinned,
+                },
             )
 
         # ------------------------------------------------------------------
         # 5. Заявки на ремонт (все 4 категории и статуса для Chart.js)
         # ------------------------------------------------------------------
         repairs_specs = [
-            (RepairRequest.Category.PLUMBING, "Подтекает смеситель в раковине, нужна замена прокладки.", RepairRequest.Status.NEW),
-            (RepairRequest.Category.ELECTRICITY, "Мигает верхний светильник, перегорела лампа.", RepairRequest.Status.IN_PROGRESS),
-            (RepairRequest.Category.FURNITURE, "Расшаталась ножка у письменного стола.", RepairRequest.Status.DONE),
-            (RepairRequest.Category.PLUMBING, "Слабый напор горячей воды в душевой 1 этажа.", RepairRequest.Status.IN_PROGRESS),
-            (RepairRequest.Category.FURNITURE, "Сломался замок на дверце шкафа.", RepairRequest.Status.NEW),
-            (RepairRequest.Category.ELECTRICITY, "Не работает розетка у окна.", RepairRequest.Status.DONE),
-            (RepairRequest.Category.OTHER, "Плохо закрывается форточка, сквозит.", RepairRequest.Status.DONE),
-            (RepairRequest.Category.OTHER, "Просьба выдать дополнительный стул.", RepairRequest.Status.REJECTED),
+            (
+                RepairRequest.Category.PLUMBING,
+                "Подтекает смеситель в раковине, нужна замена прокладки.",
+                RepairRequest.Status.NEW,
+            ),
+            (
+                RepairRequest.Category.ELECTRICITY,
+                "Мигает верхний светильник, перегорела лампа.",
+                RepairRequest.Status.IN_PROGRESS,
+            ),
+            (
+                RepairRequest.Category.FURNITURE,
+                "Расшаталась ножка у письменного стола.",
+                RepairRequest.Status.DONE,
+            ),
+            (
+                RepairRequest.Category.PLUMBING,
+                "Слабый напор горячей воды в душевой 1 этажа.",
+                RepairRequest.Status.IN_PROGRESS,
+            ),
+            (
+                RepairRequest.Category.FURNITURE,
+                "Сломался замок на дверце шкафа.",
+                RepairRequest.Status.NEW,
+            ),
+            (
+                RepairRequest.Category.ELECTRICITY,
+                "Не работает розетка у окна.",
+                RepairRequest.Status.DONE,
+            ),
+            (
+                RepairRequest.Category.OTHER,
+                "Плохо закрывается форточка, сквозит.",
+                RepairRequest.Status.DONE,
+            ),
+            (
+                RepairRequest.Category.OTHER,
+                "Просьба выдать дополнительный стул.",
+                RepairRequest.Status.REJECTED,
+            ),
         ]
         for idx, (cat, desc, st) in enumerate(repairs_specs):
-            author_u = active_students[idx % len(active_students)].user if active_students else staff_user
+            author_u = (
+                active_students[idx % len(active_students)].user
+                if active_students
+                else staff_user
+            )
             room_obj = (
                 active_students[idx % len(active_students)].room
-                if (active_students and active_students[idx % len(active_students)].room)
+                if (
+                    active_students and active_students[idx % len(active_students)].room
+                )
                 else rooms[idx % len(rooms)]
             )
             RepairRequest.objects.get_or_create(
                 description=desc,
-                defaults={"author": author_u, "room": room_obj, "category": cat, "status": st},
+                defaults={
+                    "author": author_u,
+                    "room": room_obj,
+                    "category": cat,
+                    "status": st,
+                },
             )
 
         # ------------------------------------------------------------------
@@ -271,7 +486,9 @@ class Command(BaseCommand):
                     student=sp,
                     sets_count=1,
                     is_returned=returned,
-                    returned_date=(today - timedelta(days=idx + 2)) if returned else None,
+                    returned_date=(today - timedelta(days=idx + 2))
+                    if returned
+                    else None,
                     issued_by=staff_user,
                 )
 
@@ -283,7 +500,9 @@ class Command(BaseCommand):
                     date=check_date,
                     defaults={
                         "score": random.choice([3, 4, 4, 5, 5, 5]),
-                        "comment": random.choice(["", "", "Всё отлично", "Вынести мусор", "Протереть стол"]),
+                        "comment": random.choice(
+                            ["", "", "Всё отлично", "Вынести мусор", "Протереть стол"]
+                        ),
                         "checked_by": staff_user,
                     },
                 )
@@ -324,16 +543,59 @@ class Command(BaseCommand):
         )
         if wp_new or wp.items.count() == 0:
             wp_items = [
-                (WorkPlanItem.Section.ORG, "Отчётно-выборная конференция (ОВК) ДАС № 2", "Октябрь", "Красный Уголок, ДАС №2", "Председатель СС, секретарь"),
-                (WorkPlanItem.Section.SOCIAL, "Адаптационная встреча с первокурсниками", "Сентябрь", "Красный Уголок, ДАС №2", "Старосты этажей, профорг"),
-                (WorkPlanItem.Section.PREVENTIVE, "Ежемесячные санитарные обходы комнат", "В течение года", "Этажи 1–4, ДАС №2", "Сансектор, старосты"),
-                (WorkPlanItem.Section.PATRIOTIC, "Акция ко Дню Победы и возложение цветов", "Май", "Территория КНИТУ", "Культорг, актив СС"),
-                (WorkPlanItem.Section.CULTURAL, "Новогодний огонёк и киновечера", "Декабрь", "Красный Уголок, ДАС №2", "Культорг, медийщик"),
-                (WorkPlanItem.Section.SPORT, "Турнир ДАС-2 по настольному теннису и волейболу", "Ноябрь – Апрель", "Спортзал ДАС №2", "Спорторг"),
+                (
+                    WorkPlanItem.Section.ORG,
+                    "Отчётно-выборная конференция (ОВК) ДАС № 2",
+                    "Октябрь",
+                    "Красный Уголок, ДАС №2",
+                    "Председатель СС, секретарь",
+                ),
+                (
+                    WorkPlanItem.Section.SOCIAL,
+                    "Адаптационная встреча с первокурсниками",
+                    "Сентябрь",
+                    "Красный Уголок, ДАС №2",
+                    "Старосты этажей, профорг",
+                ),
+                (
+                    WorkPlanItem.Section.PREVENTIVE,
+                    "Ежемесячные санитарные обходы комнат",
+                    "В течение года",
+                    "Этажи 1–4, ДАС №2",
+                    "Сансектор, старосты",
+                ),
+                (
+                    WorkPlanItem.Section.PATRIOTIC,
+                    "Акция ко Дню Победы и возложение цветов",
+                    "Май",
+                    "Территория КНИТУ",
+                    "Культорг, актив СС",
+                ),
+                (
+                    WorkPlanItem.Section.CULTURAL,
+                    "Новогодний огонёк и киновечера",
+                    "Декабрь",
+                    "Красный Уголок, ДАС №2",
+                    "Культорг, медийщик",
+                ),
+                (
+                    WorkPlanItem.Section.SPORT,
+                    "Турнир ДАС-2 по настольному теннису и волейболу",
+                    "Ноябрь – Апрель",
+                    "Спортзал ДАС №2",
+                    "Спорторг",
+                ),
             ]
             for order_i, (sec, t, tf, loc, resp) in enumerate(wp_items, start=1):
                 WorkPlanItem.objects.create(
-                    plan=wp, section=sec, title=t, timeframe=tf, location=loc, responsible=resp, order=order_i, created_by=staff_user
+                    plan=wp,
+                    section=sec,
+                    title=t,
+                    timeframe=tf,
+                    location=loc,
+                    responsible=resp,
+                    order=order_i,
+                    created_by=staff_user,
                 )
 
         # ------------------------------------------------------------------
@@ -341,7 +603,11 @@ class Command(BaseCommand):
         # ------------------------------------------------------------------
         poll, poll_new = DashboardPoll.objects.get_or_create(
             title="Какой фильм смотрим в пятницу в Красном уголке?",
-            defaults={"description": "Среди проголосовавших разыграем стикерпак ДАС-2!", "is_active": True, "created_by": staff_user},
+            defaults={
+                "description": "Среди проголосовавших разыграем стикерпак ДАС-2!",
+                "is_active": True,
+                "created_by": staff_user,
+            },
         )
         if poll_new:
             opts = [
@@ -349,7 +615,9 @@ class Command(BaseCommand):
                 for txt in ("Интерстеллар", "Начало", "Один дома", "Шрек 2")
             ]
             for sp in active_students[:18]:
-                DashboardPollVote.objects.get_or_create(poll=poll, user=sp.user, defaults={"option": random.choice(opts)})
+                DashboardPollVote.objects.get_or_create(
+                    poll=poll, user=sp.user, defaults={"option": random.choice(opts)}
+                )
 
         if active_students and RoomTransferRequest.objects.count() < 2:
             RoomTransferRequest.objects.create(
@@ -412,37 +680,91 @@ class Command(BaseCommand):
         # 9. Предложка инициатив + Анонимное обращение + Барахолка + Аудит
         # ------------------------------------------------------------------
         ideas_specs = [
-            ("Поставить кулер с водой в Красный уголок", "Во время квизов и киновечеров очень не хватает питьевой воды.", Initiative.Status.IN_PROGRESS, "Включили в заявку профорга на следующий месяц.", False),
-            ("Добавить ещё 2 гантели в спортзал", "В вечернее время на гантели 12–16 кг очередь.", Initiative.Status.DONE, "Инвентарь закуплен и уже находится в спортзале!", False),
-            ("Провести турнир по FIFA / настолкам на выходных", "Много желающих с 2 и 3 этажей.", Initiative.Status.NEW, "", False),
-            ("Шумная компания на 3 этаже после 23:00", "Просим старосту 3 этажа провести беседу с комнатой в конце коридора — регулярно включают колонку ночью.", Initiative.Status.NEW, "", True),
+            (
+                "Поставить кулер с водой в Красный уголок",
+                "Во время квизов и киновечеров очень не хватает питьевой воды.",
+                Initiative.Status.IN_PROGRESS,
+                "Включили в заявку профорга на следующий месяц.",
+                False,
+            ),
+            (
+                "Добавить ещё 2 гантели в спортзал",
+                "В вечернее время на гантели 12–16 кг очередь.",
+                Initiative.Status.DONE,
+                "Инвентарь закуплен и уже находится в спортзале!",
+                False,
+            ),
+            (
+                "Провести турнир по FIFA / настолкам на выходных",
+                "Много желающих с 2 и 3 этажей.",
+                Initiative.Status.NEW,
+                "",
+                False,
+            ),
+            (
+                "Шумная компания на 3 этаже после 23:00",
+                "Просим старосту 3 этажа провести беседу с комнатой в конце коридора — регулярно включают колонку ночью.",
+                Initiative.Status.NEW,
+                "",
+                True,
+            ),
         ]
         for idx, (t, desc, st, reply, is_anon) in enumerate(ideas_specs):
             idea, created = Initiative.objects.get_or_create(
                 title=t,
                 defaults={
                     "description": desc,
-                    "author": None if is_anon else (active_students[idx % len(active_students)].user if active_students else staff_user),
+                    "author": None
+                    if is_anon
+                    else (
+                        active_students[idx % len(active_students)].user
+                        if active_students
+                        else staff_user
+                    ),
                     "is_anonymous_appeal": is_anon,
                     "status": st,
                     "staff_reply": reply,
                 },
             )
             if created and not is_anon:
-                for sp in random.sample(active_students, min(len(active_students), random.randint(4, 14))):
+                for sp in random.sample(
+                    active_students, min(len(active_students), random.randint(4, 14))
+                ):
                     InitiativeVote.objects.get_or_create(initiative=idea, user=sp.user)
 
         board_specs = [
-            (BoardPost.Category.FOUND, "Найдена связка ключей с синим брелоком", "Лежали на подоконнике у входа на 2 этаж. Забрать можно у меня в комнате.", ""),
-            (BoardPost.Category.LOST, "Потерян пропуск КНИТУ в районе прачечной", "Если кто-то нашёл пропуск — напишите, пожалуйста, в ЛС!", ""),
-            (BoardPost.Category.GIVEAWAY, "Отдам конспекты по матанализу и линейке (1–2 курс)", "Аккуратные тетради + шпаргалки к экзаменам, мне уже не нужны.", ""),
-            (BoardPost.Category.SELL, "Продам настольную LED-лампу с регулировкой яркости", "Состояние отличное, использовалась 1 семестр.", "850 ₽"),
+            (
+                BoardPost.Category.FOUND,
+                "Найдена связка ключей с синим брелоком",
+                "Лежали на подоконнике у входа на 2 этаж. Забрать можно у меня в комнате.",
+                "",
+            ),
+            (
+                BoardPost.Category.LOST,
+                "Потерян пропуск КНИТУ в районе прачечной",
+                "Если кто-то нашёл пропуск — напишите, пожалуйста, в ЛС!",
+                "",
+            ),
+            (
+                BoardPost.Category.GIVEAWAY,
+                "Отдам конспекты по матанализу и линейке (1–2 курс)",
+                "Аккуратные тетради + шпаргалки к экзаменам, мне уже не нужны.",
+                "",
+            ),
+            (
+                BoardPost.Category.SELL,
+                "Продам настольную LED-лампу с регулировкой яркости",
+                "Состояние отличное, использовалась 1 семестр.",
+                "850 ₽",
+            ),
         ]
         for idx, (cat, t, desc, price) in enumerate(board_specs):
             BoardPost.objects.get_or_create(
                 title=t,
                 defaults={
-                    "author": active_students[idx % len(active_students)].user if active_students else staff_user,
+                    "author": active_students[idx % len(active_students)].user
+                    if active_students
+                    else staff_user,
                     "category": cat,
                     "description": desc,
                     "price": price,

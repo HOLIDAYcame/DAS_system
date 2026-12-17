@@ -19,13 +19,15 @@ def send_vk_message(vk_user_id, text):
     if not token or not vk_user_id:
         return False
 
-    params = urllib.parse.urlencode({
-        "user_id": int(vk_user_id),
-        "random_id": random.randint(1, 2_147_483_647),
-        "message": text[:4000],
-        "access_token": token,
-        "v": "5.199",
-    }).encode("utf-8")
+    params = urllib.parse.urlencode(
+        {
+            "user_id": int(vk_user_id),
+            "random_id": random.randint(1, 2_147_483_647),
+            "message": text[:4000],
+            "access_token": token,
+            "v": "5.199",
+        }
+    ).encode("utf-8")
 
     try:
         req = urllib.request.Request(

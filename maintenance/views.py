@@ -27,7 +27,11 @@ def repair_list(request):
             category = request.POST.get("category", RepairRequest.Category.OTHER)
             description = request.POST.get("description", "").strip()
             room_id = request.POST.get("room")
-            room = Room.objects.filter(id=room_id).first() if room_id else (profile.room if profile else None)
+            room = (
+                Room.objects.filter(id=room_id).first()
+                if room_id
+                else (profile.room if profile else None)
+            )
 
             if description:
                 RepairRequest.objects.create(
@@ -50,7 +54,9 @@ def repair_list(request):
     if can_manage:
         requests_qs = RepairRequest.objects.select_related("author", "room").all()
     else:
-        requests_qs = RepairRequest.objects.select_related("room").filter(author=request.user)
+        requests_qs = RepairRequest.objects.select_related("room").filter(
+            author=request.user
+        )
 
     return render(
         request,
@@ -64,6 +70,7 @@ def repair_list(request):
             "can_manage": can_manage,
         },
     )
+
 
 @login_required
 def linen_list(request):
@@ -82,7 +89,9 @@ def linen_list(request):
                     sets_count=sets_count,
                     issued_by=request.user,
                 )
-                messages.success(request, f"Выдача белья записана: {student.user.full_name}.")
+                messages.success(
+                    request, f"Выдача белья записана: {student.user.full_name}."
+                )
         elif action == "toggle_return":
             record = get_object_or_404(LinenRecord, id=request.POST.get("record_id"))
             record.is_returned = not record.is_returned
@@ -96,7 +105,9 @@ def linen_list(request):
     q = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "all")
 
-    records_qs = LinenRecord.objects.select_related("student__user", "student__room").all()
+    records_qs = LinenRecord.objects.select_related(
+        "student__user", "student__room"
+    ).all()
     if status_filter == "active":
         records_qs = records_qs.filter(is_returned=False)
     elif status_filter == "returned":
@@ -105,15 +116,19 @@ def linen_list(request):
     if q:
         q_lower = q.lower()
         records = [
-            r for r in records_qs
-            if q_lower in f"{r.student.user.full_name} {r.student.room.number if r.student.room else ''} {r.student.group_number}".lower()
+            r
+            for r in records_qs
+            if q_lower
+            in f"{r.student.user.full_name} {r.student.room.number if r.student.room else ''} {r.student.group_number}".lower()
         ]
     else:
         records = list(records_qs)
 
     students = (
         StudentProfile.objects.select_related("user", "room")
-        .filter(is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED)
+        .filter(
+            is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED
+        )
         .order_by("room__number", "user__last_name")
     )
 
@@ -131,6 +146,7 @@ def linen_list(request):
             "status_filter": status_filter,
         },
     )
+
 
 @login_required
 def laundry_view(request):

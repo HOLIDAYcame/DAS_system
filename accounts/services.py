@@ -71,7 +71,10 @@ def recommend_rooms_for_student(profile, rooms=None, residents_map=None, top_n=3
             near_course = 0
 
             for r in residents:
-                if student_group and (r.group_number or "").strip().lower() == student_group:
+                if (
+                    student_group
+                    and (r.group_number or "").strip().lower() == student_group
+                ):
                     same_group += 1
                 if student_inst and (r.institute or "").strip().lower() == student_inst:
                     same_inst += 1
@@ -99,13 +102,15 @@ def recommend_rooms_for_student(profile, rooms=None, residents_map=None, top_n=3
         if not reasons:
             reasons.append(f"свободно мест: {free_beds}")
 
-        scored.append({
-            "room": room,
-            "free_beds": free_beds,
-            "occupied": len(residents),
-            "score": score,
-            "reasons": ", ".join(reasons),
-        })
+        scored.append(
+            {
+                "room": room,
+                "free_beds": free_beds,
+                "occupied": len(residents),
+                "score": score,
+                "reasons": ", ".join(reasons),
+            }
+        )
 
     scored.sort(key=lambda x: (-x["score"], x["room"].floor, x["room"].number))
     return scored[:top_n]

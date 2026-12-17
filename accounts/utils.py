@@ -40,6 +40,7 @@ def compress_uploaded_image(field_file, max_side=1280, quality=82):
         # Если файл повреждён или нестандартный — сохраняем как есть
         return
 
+
 def log_audit(request, category, action, details="", notify_vk=None):
     """Записывает действие в журнал аудита; в ВК дублирует только критичные события."""
     from .models import AuditLog, User
@@ -73,19 +74,16 @@ def log_audit(request, category, action, details="", notify_vk=None):
         from community.gateway import send_external_notification
 
         who = actor.full_name if actor else "Система"
-        leaders = (
-            User.objects.filter(
-                is_active=True,
-                notify_audit_alerts=True,
-                vk_id__isnull=False,
-                role__in=[User.Role.CHAIRMAN, User.Role.COMMANDANT],
-            )
-            | User.objects.filter(
-                is_active=True,
-                is_superuser=True,
-                notify_audit_alerts=True,
-                vk_id__isnull=False,
-            )
+        leaders = User.objects.filter(
+            is_active=True,
+            notify_audit_alerts=True,
+            vk_id__isnull=False,
+            role__in=[User.Role.CHAIRMAN, User.Role.COMMANDANT],
+        ) | User.objects.filter(
+            is_active=True,
+            is_superuser=True,
+            notify_audit_alerts=True,
+            vk_id__isnull=False,
         )
         for leader in leaders.distinct():
             send_external_notification(

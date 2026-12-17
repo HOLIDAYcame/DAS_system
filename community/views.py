@@ -85,6 +85,7 @@ def _check_merch_milestone(student, actor=None):
                 ),
             )
             from .gateway import send_external_notification
+
             send_external_notification(
                 student.user,
                 f"Вы заработали подарок! ({milestone} мероприятий)",
@@ -92,8 +93,12 @@ def _check_merch_milestone(student, actor=None):
                 category=Notification.Category.EVENT,
             )
 
+
 def _can_create_event(user):
-    return user.role in {"cultural", "sport", "sanitary", "chairman", "commandant"} or user.is_superuser
+    return (
+        user.role in {"cultural", "sport", "sanitary", "chairman", "commandant"}
+        or user.is_superuser
+    )
 
 
 def _can_create_post(user):
@@ -139,7 +144,9 @@ def media_list(request):
             post = get_object_or_404(NewsPost, id=request.POST.get("post_id"))
             post.is_pinned = not post.is_pinned
             post.save()
-            messages.info(request, "Пост закреплён." if post.is_pinned else "Пост откреплён.")
+            messages.info(
+                request, "Пост закреплён." if post.is_pinned else "Пост откреплён."
+            )
         return redirect("media_list")
 
     posts = NewsPost.objects.select_related("author").all()
@@ -223,12 +230,16 @@ def event_attendance(request, event_id):
 
     if request.method == "POST":
         # Обрабатываем только видимые в таблице строки, чтобы фильтр не стирал чужие отметки
-        visible_ids = [int(x) for x in request.POST.getlist("visible_students") if x.isdigit()]
+        visible_ids = [
+            int(x) for x in request.POST.getlist("visible_students") if x.isdigit()
+        ]
         checked_ids = {int(x) for x in request.POST.getlist("students") if x.isdigit()}
 
         existing_map = {
             a.student_id: a
-            for a in EventAttendance.objects.filter(event=event, student_id__in=visible_ids)
+            for a in EventAttendance.objects.filter(
+                event=event, student_id__in=visible_ids
+            )
         }
 
         for sid in visible_ids:
@@ -293,21 +304,35 @@ def event_attendance(request, event_id):
         if status_filter == "absent" and is_present:
             continue
 
-        rows.append({
-            "student": s,
-            "is_present": is_present,
-            "points": pts,
-            "via_qr": via_qr,
-        })
+        rows.append(
+            {
+                "student": s,
+                "is_present": is_present,
+                "points": pts,
+                "via_qr": via_qr,
+            }
+        )
 
     if sort_by == "name":
         rows.sort(key=lambda r: r["student"].user.full_name.lower())
     elif sort_by == "present_first":
-        rows.sort(key=lambda r: (not r["is_present"], r["student"].user.full_name.lower()))
+        rows.sort(
+            key=lambda r: (not r["is_present"], r["student"].user.full_name.lower())
+        )
     elif sort_by == "points":
-        rows.sort(key=lambda r: (-r["points"] if r["is_present"] else 1, r["student"].user.full_name.lower()))
+        rows.sort(
+            key=lambda r: (
+                -r["points"] if r["is_present"] else 1,
+                r["student"].user.full_name.lower(),
+            )
+        )
     else:
-        rows.sort(key=lambda r: (r["student"].room.number if r["student"].room else "9999", r["student"].user.full_name.lower()))
+        rows.sort(
+            key=lambda r: (
+                r["student"].room.number if r["student"].room else "9999",
+                r["student"].user.full_name.lower(),
+            )
+        )
 
     return render(
         request,
@@ -341,6 +366,7 @@ def info_page(request):
         },
     )
 
+
 def _can_manage_budget(user):
     return user.role in {"proforg", "chairman", "commandant"} or user.is_superuser
 
@@ -349,7 +375,9 @@ def _can_manage_budget(user):
 def budget_list(request):
     """Список всех смет и создание новой сметы."""
     if not _can_manage_budget(request.user):
-        return HttpResponseForbidden("Доступ только для профорга, председателя и коменданта.")
+        return HttpResponseForbidden(
+            "Доступ только для профорга, председателя и коменданта."
+        )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -398,9 +426,13 @@ def budget_list(request):
 def budget_detail(request, budget_id):
     """Позиции конкретной сметы + Ч/Б печать бланка."""
     if not _can_manage_budget(request.user):
-        return HttpResponseForbidden("Доступ только для профорга, председателя и коменданта.")
+        return HttpResponseForbidden(
+            "Доступ только для профорга, председателя и коменданта."
+        )
 
-    budget = get_object_or_404(Budget.objects.select_related("created_by", "event"), id=budget_id)
+    budget = get_object_or_404(
+        Budget.objects.select_related("created_by", "event"), id=budget_id
+    )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -413,7 +445,9 @@ def budget_detail(request, budget_id):
             except ValueError:
                 quantity = 1
             try:
-                unit_price = Decimal(str(request.POST.get("unit_price") or "0").replace(",", "."))
+                unit_price = Decimal(
+                    str(request.POST.get("unit_price") or "0").replace(",", ".")
+                )
             except InvalidOperation:
                 unit_price = Decimal(0)
 
@@ -430,14 +464,18 @@ def budget_detail(request, budget_id):
                 messages.success(request, "Позиция добавлена в смету.")
 
         elif action == "update_item_status":
-            item = get_object_or_404(BudgetItem, id=request.POST.get("item_id"), budget=budget)
+            item = get_object_or_404(
+                BudgetItem, id=request.POST.get("item_id"), budget=budget
+            )
             new_status = request.POST.get("status")
             if new_status in dict(BudgetItem.Status.choices):
                 item.status = new_status
                 item.save()
 
         elif action == "delete_item":
-            BudgetItem.objects.filter(id=request.POST.get("item_id"), budget=budget).delete()
+            BudgetItem.objects.filter(
+                id=request.POST.get("item_id"), budget=budget
+            ).delete()
             messages.info(request, "Позиция удалена.")
 
         elif action == "update_budget":
@@ -469,6 +507,7 @@ def budget_detail(request, budget_id):
         },
     )
 
+
 def _can_broadcast(user):
     return user.role not in {"student", "watchman"} or user.is_superuser
 
@@ -481,12 +520,16 @@ def messages_hub(request):
         action = request.POST.get("action")
 
         if action == "mark_all_read":
-            Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+            Notification.objects.filter(recipient=request.user, is_read=False).update(
+                is_read=True
+            )
             return redirect("messages_hub")
 
         if action == "mark_read":
             notif_id = request.POST.get("notif_id")
-            Notification.objects.filter(id=notif_id, recipient=request.user).update(is_read=True)
+            Notification.objects.filter(id=notif_id, recipient=request.user).update(
+                is_read=True
+            )
             return redirect("messages_hub")
 
         if action == "broadcast" and can_broadcast:
@@ -498,7 +541,9 @@ def messages_hub(request):
             if title and text:
                 recipients = User.objects.none()
                 if target == "all":
-                    recipients = User.objects.filter(is_active=True).exclude(id=request.user.id)
+                    recipients = User.objects.filter(is_active=True).exclude(
+                        id=request.user.id
+                    )
                 elif target == "sector":
                     sector_id = request.POST.get("sector_id")
                     if sector_id:
@@ -523,17 +568,28 @@ def messages_hub(request):
                 ]
                 Notification.objects.bulk_create(notifs)
                 from .gateway import send_external_notification
+
                 vk_sent = 0
                 for u in recipients:
-                    if u.vk_id and send_external_notification(u, title, text, category=category):
+                    if u.vk_id and send_external_notification(
+                        u, title, text, category=category
+                    ):
                         vk_sent += 1
                 extra = f", продублировано в ВК: {vk_sent}" if vk_sent else ""
-                messages.success(request, f"Рассылка отправлена ({len(notifs)} чел.{extra}).")
+                messages.success(
+                    request, f"Рассылка отправлена ({len(notifs)} чел.{extra})."
+                )
             return redirect("messages_hub")
 
-    notifications = Notification.objects.select_related("sender").filter(recipient=request.user)[:50]
+    notifications = Notification.objects.select_related("sender").filter(
+        recipient=request.user
+    )[:50]
     sectors = Sector.objects.all()
-    all_users = User.objects.filter(is_active=True).exclude(id=request.user.id).order_by("last_name", "first_name")
+    all_users = (
+        User.objects.filter(is_active=True)
+        .exclude(id=request.user.id)
+        .order_by("last_name", "first_name")
+    )
 
     return render(
         request,
@@ -551,11 +607,16 @@ def messages_hub(request):
 @login_required
 def direct_messages(request, user_id=None):
     # Собираем список всех, с кем уже есть переписка
-    all_my_msgs = DirectMessage.objects.filter(
-        Q(sender=request.user) | Q(recipient=request.user)
-    ).select_related(
-        "sender", "recipient", "sender__student_profile__room", "recipient__student_profile__room"
-    ).order_by("-created_at")
+    all_my_msgs = (
+        DirectMessage.objects.filter(Q(sender=request.user) | Q(recipient=request.user))
+        .select_related(
+            "sender",
+            "recipient",
+            "sender__student_profile__room",
+            "recipient__student_profile__room",
+        )
+        .order_by("-created_at")
+    )
 
     dialogs_map = {}
     for msg in all_my_msgs:
@@ -617,6 +678,7 @@ def direct_messages(request, user_id=None):
         },
     )
 
+
 def guest_home(request):
     """Гостевая страница: Гид первокурсника, картинки, контакты и ссылки на сообщества."""
     guide_articles = InfoArticle.objects.filter(is_guide=True)
@@ -636,6 +698,7 @@ def guest_home(request):
             "guide_images": guide_images,
         },
     )
+
 
 def _ensure_event_qr_credentials(event):
     changed = False
@@ -665,7 +728,9 @@ def event_qr_panel(request, event_id):
             event.save(update_fields=["qr_checkin_open"])
             messages.info(
                 request,
-                "QR-регистрация открыта." if event.qr_checkin_open else "QR-регистрация закрыта.",
+                "QR-регистрация открыта."
+                if event.qr_checkin_open
+                else "QR-регистрация закрыта.",
             )
         elif action == "new_pin":
             event.checkin_pin = f"{random.randint(1000, 9999)}"
@@ -720,11 +785,13 @@ def event_qr_stats(request, event_id):
         }
         for a in attendances[:15]
     ]
-    return JsonResponse({
-        "total_count": attendances.count(),
-        "qr_count": attendances.filter(via_qr=True).count(),
-        "recent": recent,
-    })
+    return JsonResponse(
+        {
+            "total_count": attendances.count(),
+            "qr_count": attendances.filter(via_qr=True).count(),
+            "recent": recent,
+        }
+    )
 
 
 @login_required
@@ -739,10 +806,16 @@ def event_qr_checkin(request, event_id, token):
 
     if not event.checkin_token or event.checkin_token != token:
         error = "QR-код устарел или недействителен. Отсканируйте актуальный код у организатора."
-    elif not profile or profile.is_evicted or profile.approval_status != StudentProfile.ApprovalStatus.APPROVED:
+    elif (
+        not profile
+        or profile.is_evicted
+        or profile.approval_status != StudentProfile.ApprovalStatus.APPROVED
+    ):
         error = "Отметка доступна только одобренным проживающим студентам."
     else:
-        already_marked = EventAttendance.objects.filter(event=event, student=profile).exists()
+        already_marked = EventAttendance.objects.filter(
+            event=event, student=profile
+        ).exists()
         if not already_marked:
             if not event.qr_checkin_open:
                 error = "Регистрация на это мероприятие сейчас закрыта организатором."
@@ -795,7 +868,9 @@ def event_raffle(request, event_id):
                 quantity = 1
 
             won_ids = set(
-                EventRaffleWinner.objects.filter(event=event).values_list("student_id", flat=True)
+                EventRaffleWinner.objects.filter(event=event).values_list(
+                    "student_id", flat=True
+                )
             )
             eligible = list(
                 EventAttendance.objects.filter(event=event)
@@ -803,7 +878,9 @@ def event_raffle(request, event_id):
                 .select_related("student__user", "student__room")
             )
             if not eligible:
-                return JsonResponse({"error": "Нет доступных участников для розыгрыша."}, status=400)
+                return JsonResponse(
+                    {"error": "Нет доступных участников для розыгрыша."}, status=400
+                )
 
             chosen = random.choice(eligible)
             win = EventRaffleWinner.objects.create(
@@ -814,20 +891,24 @@ def event_raffle(request, event_id):
                 quantity=quantity,
                 drawn_by=request.user,
             )
-            return JsonResponse({
-                "id": win.id,
-                "name": chosen.student.user.full_name,
-                "room": chosen.student.room.number if chosen.student.room else "—",
-                "group": chosen.student.group_number or "—",
-                "prize": win.prize,
-                "quantity": win.quantity,
-                "award_label": win.get_award_type_display(),
-                "remaining": len(eligible) - 1,
-            })
+            return JsonResponse(
+                {
+                    "id": win.id,
+                    "name": chosen.student.user.full_name,
+                    "room": chosen.student.room.number if chosen.student.room else "—",
+                    "group": chosen.student.group_number or "—",
+                    "prize": win.prize,
+                    "quantity": win.quantity,
+                    "award_label": win.get_award_type_display(),
+                    "remaining": len(eligible) - 1,
+                }
+            )
 
         elif action == "add_manual":
             student_id = request.POST.get("student_id")
-            award_type = request.POST.get("award_type", EventRaffleWinner.AwardType.PLACE)
+            award_type = request.POST.get(
+                "award_type", EventRaffleWinner.AwardType.PLACE
+            )
             prize_preset = request.POST.get("prize_preset", "").strip()
             prize_custom = request.POST.get("prize_custom", "").strip()
             prize = prize_custom or prize_preset or "Раздатка от студсовета"
@@ -846,13 +927,18 @@ def event_raffle(request, event_id):
                     quantity=quantity,
                     drawn_by=request.user,
                 )
-                messages.success(request, f"Награда оформлена: {student.user.full_name} — {prize} ({quantity} шт.).")
+                messages.success(
+                    request,
+                    f"Награда оформлена: {student.user.full_name} — {prize} ({quantity} шт.).",
+                )
             return redirect("event_raffle", event_id=event.id)
 
         elif action == "export_to_budget":
             winners_qs = EventRaffleWinner.objects.filter(event=event)
             if not winners_qs.exists():
-                messages.warning(request, "Нет записей о выданной раздатке для переноса в смету.")
+                messages.warning(
+                    request, "Нет записей о выданной раздатке для переноса в смету."
+                )
                 return redirect("event_raffle", event_id=event.id)
 
             summary = defaultdict(int)
@@ -877,11 +963,16 @@ def event_raffle(request, event_id):
                     status=BudgetItem.Status.PURCHASED,
                     created_by=request.user,
                 )
-            messages.success(request, "Ведомость перенесена в «Сметы» — осталось при желании указать цены за единицу.")
+            messages.success(
+                request,
+                "Ведомость перенесена в «Сметы» — осталось при желании указать цены за единицу.",
+            )
             return redirect("budget_detail", budget_id=budget.id)
 
         elif action == "delete_winner":
-            EventRaffleWinner.objects.filter(id=request.POST.get("winner_id"), event=event).delete()
+            EventRaffleWinner.objects.filter(
+                id=request.POST.get("winner_id"), event=event
+            ).delete()
             messages.info(request, "Запись удалена.")
             return redirect("event_raffle", event_id=event.id)
 
@@ -890,7 +981,9 @@ def event_raffle(request, event_id):
             messages.info(request, "Список победителей очищен.")
             return redirect("event_raffle", event_id=event.id)
 
-    winners = EventRaffleWinner.objects.filter(event=event).select_related("student__user", "student__room")
+    winners = EventRaffleWinner.objects.filter(event=event).select_related(
+        "student__user", "student__room"
+    )
     attendees = (
         EventAttendance.objects.filter(event=event)
         .select_related("student__user", "student__room")
@@ -936,13 +1029,18 @@ def merch_rewards_list(request):
         action = request.POST.get("action")
         reward = get_object_or_404(MerchReward, id=request.POST.get("reward_id"))
         if action == "claim":
-            prize_given = request.POST.get("prize_given", "").strip() or "Раздатка ДАС-2"
+            prize_given = (
+                request.POST.get("prize_given", "").strip() or "Раздатка ДАС-2"
+            )
             reward.is_claimed = True
             reward.prize_given = prize_given
             reward.issued_by = request.user
             reward.claimed_at = timezone.now()
             reward.save()
-            messages.success(request, f"Раздатка выдана: {reward.student.user.full_name} ({prize_given}).")
+            messages.success(
+                request,
+                f"Раздатка выдана: {reward.student.user.full_name} ({prize_given}).",
+            )
         elif action == "unclaim":
             reward.is_claimed = False
             reward.prize_given = ""
@@ -953,7 +1051,9 @@ def merch_rewards_list(request):
         return redirect("merch_rewards_list")
 
     status_filter = request.GET.get("status", "pending")
-    rewards_qs = MerchReward.objects.select_related("student__user", "student__room", "issued_by").all()
+    rewards_qs = MerchReward.objects.select_related(
+        "student__user", "student__room", "issued_by"
+    ).all()
     pending_count = rewards_qs.filter(is_claimed=False).count()
 
     if status_filter == "pending":
@@ -972,6 +1072,7 @@ def merch_rewards_list(request):
         },
     )
 
+
 @login_required
 def work_plan_list(request):
     """Список планов работы студсовета по учебным годам."""
@@ -989,7 +1090,10 @@ def work_plan_list(request):
             messages.success(request, f"План работы на {academic_year} уч. год создан.")
             return redirect("work_plan_detail", plan_id=plan.id)
         elif action == "delete_plan":
-            if request.user.role in {"chairman", "commandant"} or request.user.is_superuser:
+            if (
+                request.user.role in {"chairman", "commandant"}
+                or request.user.is_superuser
+            ):
                 WorkPlan.objects.filter(id=request.POST.get("plan_id")).delete()
                 messages.info(request, "План работы удалён.")
         return redirect("work_plan_list")
@@ -997,7 +1101,9 @@ def work_plan_list(request):
     plans = WorkPlan.objects.select_related("created_by").annotate(
         items_count=Count("items")
     )
-    can_delete_plan = request.user.role in {"chairman", "commandant"} or request.user.is_superuser
+    can_delete_plan = (
+        request.user.role in {"chairman", "commandant"} or request.user.is_superuser
+    )
     return render(
         request,
         "community/work_plan_list.html",
@@ -1021,7 +1127,10 @@ def work_plan_detail(request, plan_id):
             title = request.POST.get("title", "").strip()
             timeframe = request.POST.get("timeframe", "").strip() or "В течение года"
             location = request.POST.get("location", "").strip() or "ДАС №2"
-            responsible = request.POST.get("responsible", "").strip() or request.user.get_role_display()
+            responsible = (
+                request.POST.get("responsible", "").strip()
+                or request.user.get_role_display()
+            )
             if title and section in dict(WorkPlanItem.Section.choices):
                 WorkPlanItem.objects.create(
                     plan=plan,
@@ -1035,15 +1144,26 @@ def work_plan_detail(request, plan_id):
                 messages.success(request, "Мероприятие добавлено в план работы.")
 
         elif action == "delete_item":
-            WorkPlanItem.objects.filter(id=request.POST.get("item_id"), plan=plan).delete()
+            WorkPlanItem.objects.filter(
+                id=request.POST.get("item_id"), plan=plan
+            ).delete()
             messages.info(request, "Пункт удалён из плана.")
 
         elif action == "update_header":
-            plan.academic_year = request.POST.get("academic_year", plan.academic_year).strip() or plan.academic_year
-            plan.left_approver_title = request.POST.get("left_approver_title", "").strip()
+            plan.academic_year = (
+                request.POST.get("academic_year", plan.academic_year).strip()
+                or plan.academic_year
+            )
+            plan.left_approver_title = request.POST.get(
+                "left_approver_title", ""
+            ).strip()
             plan.left_approver_name = request.POST.get("left_approver_name", "").strip()
-            plan.right_approver_title = request.POST.get("right_approver_title", "").strip()
-            plan.right_approver_name = request.POST.get("right_approver_name", "").strip()
+            plan.right_approver_title = request.POST.get(
+                "right_approver_title", ""
+            ).strip()
+            plan.right_approver_name = request.POST.get(
+                "right_approver_name", ""
+            ).strip()
             plan.signatories = request.POST.get("signatories", "").strip()
             plan.save()
             messages.success(request, "Реквизиты и подписи плана сохранены.")
@@ -1096,7 +1216,11 @@ def work_plan_export_docx(request, plan_id):
     plan = get_object_or_404(WorkPlan, id=plan_id)
     dorm_settings = DormSettings.get_solo()
     dorm_name = dorm_settings.dorm_name if dorm_settings else "ДАС №2"
-    year_start = plan.academic_year.split("-")[0].strip() if "-" in plan.academic_year else "2026"
+    year_start = (
+        plan.academic_year.split("-")[0].strip()
+        if "-" in plan.academic_year
+        else "2026"
+    )
 
     doc = Document()
     for sec in doc.sections:
@@ -1138,7 +1262,9 @@ def work_plan_export_docx(request, plan_id):
     title_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     title_p.paragraph_format.space_before = Pt(14)
     title_p.paragraph_format.space_after = Pt(10)
-    t_run = title_p.add_run(f"План работы Студенческого Совета {dorm_name} на {plan.academic_year} уч. год")
+    t_run = title_p.add_run(
+        f"План работы Студенческого Совета {dorm_name} на {plan.academic_year} уч. год"
+    )
     t_run.bold = True
     t_run.font.size = Pt(14)
 
@@ -1163,7 +1289,13 @@ def work_plan_export_docx(request, plan_id):
 
         table = doc.add_table(rows=1, cols=5)
         table.style = "Table Grid"
-        headers = ["№ п/п", "Наименование мероприятия", "Сроки проведения", "Место проведения", "Ответственные"]
+        headers = [
+            "№ п/п",
+            "Наименование мероприятия",
+            "Сроки проведения",
+            "Место проведения",
+            "Ответственные",
+        ]
         for i, text in enumerate(headers):
             cell = table.rows[0].cells[i]
             cell.width = col_widths[i]
@@ -1175,7 +1307,13 @@ def work_plan_export_docx(request, plan_id):
 
         for idx, item in enumerate(sec_items, start=1):
             row_cells = table.add_row().cells
-            values = [str(idx), item.title, item.timeframe, item.location, item.responsible]
+            values = [
+                str(idx),
+                item.title,
+                item.timeframe,
+                item.location,
+                item.responsible,
+            ]
             for i, val in enumerate(values):
                 row_cells[i].width = col_widths[i]
                 p = row_cells[i].paragraphs[0]
@@ -1187,7 +1325,9 @@ def work_plan_export_docx(request, plan_id):
     # 4. Примечание и подписи внизу
     note_p = doc.add_paragraph()
     note_p.paragraph_format.space_before = Pt(12)
-    n_run = note_p.add_run(f"*В плане работы Студенческого Совета {dorm_name} возможны изменения.")
+    n_run = note_p.add_run(
+        f"*В плане работы Студенческого Совета {dorm_name} возможны изменения."
+    )
     n_run.italic = True
     n_run.font.size = Pt(10)
 
@@ -1212,8 +1352,11 @@ def work_plan_export_docx(request, plan_id):
         buf.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
-    response["Content-Disposition"] = f'attachment; filename="Plan_raboty_{safe_year}.docx"'
+    response["Content-Disposition"] = (
+        f'attachment; filename="Plan_raboty_{safe_year}.docx"'
+    )
     return response
+
 
 def _can_manage_ovk(user):
     return user.role in {"chairman", "commandant", "secretary"} or user.is_superuser
@@ -1222,11 +1365,18 @@ def _can_manage_ovk(user):
 def _can_user_vote_in_poll(user, poll):
     """Проверяет, имеет ли пользователь право голосовать в конкретном бюллетене."""
     profile = getattr(user, "student_profile", None)
-    if not profile or profile.is_evicted or profile.approval_status != StudentProfile.ApprovalStatus.APPROVED:
+    if (
+        not profile
+        or profile.is_evicted
+        or profile.approval_status != StudentProfile.ApprovalStatus.APPROVED
+    ):
         return False, "Голосовать могут только одобренные проживающие студенты."
     if poll.sector_id:
         if not profile.room or profile.room.sector_id != poll.sector_id:
-            return False, f"Голосование только для избирателей участка «{poll.sector.name}»."
+            return (
+                False,
+                f"Голосование только для избирателей участка «{poll.sector.name}».",
+            )
     return True, ""
 
 
@@ -1257,15 +1407,21 @@ def ovk_hub(request):
     if not conference:
         if can_manage:
             return redirect("ovk_manage")
-        return HttpResponseForbidden("Отчётно-выборная конференция сейчас не проводится.")
+        return HttpResponseForbidden(
+            "Отчётно-выборная конференция сейчас не проводится."
+        )
 
     if request.method == "POST":
         if not conference.is_voting_open:
             messages.error(request, "Голосование сейчас закрыто.")
             return redirect("ovk_hub")
 
-        poll = get_object_or_404(ElectionPoll, id=request.POST.get("poll_id"), conference=conference)
-        candidate = get_object_or_404(ElectionCandidate, id=request.POST.get("candidate_id"), poll=poll)
+        poll = get_object_or_404(
+            ElectionPoll, id=request.POST.get("poll_id"), conference=conference
+        )
+        candidate = get_object_or_404(
+            ElectionCandidate, id=request.POST.get("candidate_id"), poll=poll
+        )
 
         if not poll.is_open:
             messages.error(request, "Этот бюллетень закрыт.")
@@ -1285,30 +1441,38 @@ def ovk_hub(request):
             ElectionVoter.objects.create(poll=poll, user=request.user)
             ElectionBallot.objects.create(poll=poll, candidate=candidate)
 
-        messages.success(request, f"Ваш анонимный голос по вопросу «{poll.title}» учтён!")
+        messages.success(
+            request, f"Ваш анонимный голос по вопросу «{poll.title}» учтён!"
+        )
         return redirect("ovk_hub")
 
     voted_poll_ids = set(
-        ElectionVoter.objects.filter(poll__conference=conference, user=request.user).values_list("poll_id", flat=True)
+        ElectionVoter.objects.filter(
+            poll__conference=conference, user=request.user
+        ).values_list("poll_id", flat=True)
     )
 
     polls_data = []
-    for poll in conference.polls.select_related("sector").prefetch_related("candidates").all():
+    for poll in (
+        conference.polls.select_related("sector").prefetch_related("candidates").all()
+    ):
         allowed, reason = _can_user_vote_in_poll(request.user, poll)
         already_voted = poll.id in voted_poll_ids
         results_rows, total_votes, winner = _build_poll_results(poll)
         show_results = conference.results_published or can_manage
 
-        polls_data.append({
-            "poll": poll,
-            "allowed": allowed,
-            "reason": reason,
-            "already_voted": already_voted,
-            "results": results_rows if show_results else [],
-            "total_votes": total_votes,
-            "winner": winner if show_results else None,
-            "show_results": show_results,
-        })
+        polls_data.append(
+            {
+                "poll": poll,
+                "allowed": allowed,
+                "reason": reason,
+                "already_voted": already_voted,
+                "results": results_rows if show_results else [],
+                "total_votes": total_votes,
+                "winner": winner if show_results else None,
+                "show_results": show_results,
+            }
+        )
 
     return render(
         request,
@@ -1325,7 +1489,9 @@ def ovk_hub(request):
 def ovk_manage(request, conf_id=None):
     """Панель управления ОВК: создание конференции, кворум 2/3, бюллетени, кандидаты и тумблеры."""
     if not _can_manage_ovk(request.user):
-        return HttpResponseForbidden("Доступ только для председателя, секретаря и коменданта.")
+        return HttpResponseForbidden(
+            "Доступ только для председателя, секретаря и коменданта."
+        )
 
     conferences = ElectionConference.objects.all()
     conference = (
@@ -1338,7 +1504,10 @@ def ovk_manage(request, conf_id=None):
         action = request.POST.get("action")
 
         if action == "create_conference":
-            title = request.POST.get("title", "").strip() or "Отчётно-выборная конференция ДАС № 2"
+            title = (
+                request.POST.get("title", "").strip()
+                or "Отчётно-выборная конференция ДАС № 2"
+            )
             conf_date = request.POST.get("date") or date.today()
             total_del = max(1, int(request.POST.get("total_delegates") or 30))
             new_conf = ElectionConference.objects.create(
@@ -1354,10 +1523,16 @@ def ovk_manage(request, conf_id=None):
             return redirect("ovk_manage")
 
         if action == "update_conference":
-            conference.title = request.POST.get("title", conference.title).strip() or conference.title
+            conference.title = (
+                request.POST.get("title", conference.title).strip() or conference.title
+            )
             conference.location = request.POST.get("location", "").strip()
-            conference.total_delegates = max(1, int(request.POST.get("total_delegates") or 1))
-            conference.present_delegates = max(0, int(request.POST.get("present_delegates") or 0))
+            conference.total_delegates = max(
+                1, int(request.POST.get("total_delegates") or 1)
+            )
+            conference.present_delegates = max(
+                0, int(request.POST.get("present_delegates") or 0)
+            )
             conference.guests = request.POST.get("guests", "").strip()
             conference.agenda = request.POST.get("agenda", "").strip()
             conference.save()
@@ -1366,7 +1541,9 @@ def ovk_manage(request, conf_id=None):
         elif action == "toggle_visible":
             if not conference.is_visible:
                 # Выключаем остальные, чтобы активной была только одна ОВК
-                ElectionConference.objects.exclude(id=conference.id).update(is_visible=False)
+                ElectionConference.objects.exclude(id=conference.id).update(
+                    is_visible=False
+                )
                 conference.is_visible = True
             else:
                 conference.is_visible = False
@@ -1382,12 +1559,16 @@ def ovk_manage(request, conf_id=None):
         elif action == "toggle_voting":
             conference.is_voting_open = not conference.is_voting_open
             if conference.is_voting_open and not conference.is_visible:
-                ElectionConference.objects.exclude(id=conference.id).update(is_visible=False)
+                ElectionConference.objects.exclude(id=conference.id).update(
+                    is_visible=False
+                )
                 conference.is_visible = True
             conference.save(update_fields=["is_visible", "is_voting_open"])
             messages.info(
                 request,
-                "Голосование ОТКРЫТО." if conference.is_voting_open else "Голосование ЗАКРЫТО.",
+                "Голосование ОТКРЫТО."
+                if conference.is_voting_open
+                else "Голосование ЗАКРЫТО.",
             )
 
         elif action == "toggle_results":
@@ -1405,7 +1586,9 @@ def ovk_manage(request, conf_id=None):
             sector_id = request.POST.get("sector_id") or None
             preset = request.POST.get("preset", "")
             if poll_title:
-                sector = Sector.objects.filter(id=sector_id).first() if sector_id else None
+                sector = (
+                    Sector.objects.filter(id=sector_id).first() if sector_id else None
+                )
                 poll = ElectionPoll.objects.create(
                     conference=conference,
                     title=poll_title,
@@ -1417,27 +1600,40 @@ def ovk_manage(request, conf_id=None):
                 messages.success(request, f"Бюллетень «{poll_title}» добавлен.")
 
         elif action == "delete_poll":
-            ElectionPoll.objects.filter(id=request.POST.get("poll_id"), conference=conference).delete()
+            ElectionPoll.objects.filter(
+                id=request.POST.get("poll_id"), conference=conference
+            ).delete()
             messages.info(request, "Бюллетень удалён.")
 
         elif action == "add_candidate":
-            poll = get_object_or_404(ElectionPoll, id=request.POST.get("poll_id"), conference=conference)
+            poll = get_object_or_404(
+                ElectionPoll, id=request.POST.get("poll_id"), conference=conference
+            )
             cand_name = request.POST.get("cand_name", "").strip()
             cand_desc = request.POST.get("cand_desc", "").strip()
             if cand_name:
-                ElectionCandidate.objects.create(poll=poll, name=cand_name, description=cand_desc)
+                ElectionCandidate.objects.create(
+                    poll=poll, name=cand_name, description=cand_desc
+                )
                 messages.success(request, f"Кандидат «{cand_name}» добавлен.")
 
         elif action == "delete_candidate":
-            ElectionCandidate.objects.filter(id=request.POST.get("candidate_id"), poll__conference=conference).delete()
+            ElectionCandidate.objects.filter(
+                id=request.POST.get("candidate_id"), poll__conference=conference
+            ).delete()
 
         elif action == "appoint_winner":
             if not _can_manage_council(request.user):
-                messages.error(request, "Назначать в студсовет могут только председатель и комендант.")
+                messages.error(
+                    request,
+                    "Назначать в студсовет могут только председатель и комендант.",
+                )
             else:
                 user_id = request.POST.get("user_id")
                 role_code = request.POST.get("role_code", User.Role.ELDER)
-                poll = get_object_or_404(ElectionPoll, id=request.POST.get("poll_id"), conference=conference)
+                poll = get_object_or_404(
+                    ElectionPoll, id=request.POST.get("poll_id"), conference=conference
+                )
                 target_user = User.objects.filter(id=user_id).first()
                 if target_user and role_code in COUNCIL_ROLE_CODES:
                     _assign_council_member(
@@ -1450,19 +1646,25 @@ def ovk_manage(request, conf_id=None):
                         f"По итогам ОВК {target_user.full_name} назначен(а): {target_user.get_role_display()}! Карточка в «Инфо» обновлена.",
                     )
             return redirect("ovk_manage_detail", conf_id=conference.id)
-        
+
         return redirect("ovk_manage_detail", conf_id=conference.id)
 
     polls_summary = []
     if conference:
-        for poll in conference.polls.select_related("sector").prefetch_related("candidates").all():
+        for poll in (
+            conference.polls.select_related("sector")
+            .prefetch_related("candidates")
+            .all()
+        ):
             results_rows, total_votes, winner = _build_poll_results(poll)
-            polls_summary.append({
-                "poll": poll,
-                "results": results_rows,
-                "total_votes": total_votes,
-                "winner": winner,
-            })
+            polls_summary.append(
+                {
+                    "poll": poll,
+                    "results": results_rows,
+                    "total_votes": total_votes,
+                    "winner": winner,
+                }
+            )
 
     all_students_users = list(
         User.objects.filter(is_active=True)
@@ -1475,7 +1677,9 @@ def ovk_manage(request, conf_id=None):
         if item["winner"]:
             w_name = item["winner"]["candidate"].name.strip().lower()
             for u in all_students_users:
-                if w_name and (w_name in u.full_name.lower() or u.full_name.lower() in w_name):
+                if w_name and (
+                    w_name in u.full_name.lower() or u.full_name.lower() in w_name
+                ):
                     matched_user_id = u.id
                     break
         item["matched_user_id"] = matched_user_id
@@ -1500,7 +1704,9 @@ def ovk_manage(request, conf_id=None):
 def ovk_protocol_docx(request, conf_id):
     """Автогенерация официального протокола ОВК в формате .docx."""
     if not _can_manage_ovk(request.user):
-        return HttpResponseForbidden("Доступ только для председателя, секретаря и коменданта.")
+        return HttpResponseForbidden(
+            "Доступ только для председателя, секретаря и коменданта."
+        )
 
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -1538,7 +1744,9 @@ def ovk_protocol_docx(request, conf_id):
 
     # Дата и место
     meta_table = doc.add_table(rows=1, cols=2)
-    meta_table.rows[0].cells[0].paragraphs[0].add_run(f"Место проведения: {conference.location}")
+    meta_table.rows[0].cells[0].paragraphs[0].add_run(
+        f"Место проведения: {conference.location}"
+    )
     p_dt = meta_table.rows[0].cells[1].paragraphs[0]
     p_dt.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p_dt.add_run(f"Дата: {conference.date.strftime('%d.%m.%Y')} г.")
@@ -1579,7 +1787,10 @@ def ovk_protocol_docx(request, conf_id):
     rr = p_res.add_run("Результаты закрытого (анонимного) электронного голосования:")
     rr.bold = True
 
-    for idx, poll in enumerate(conference.polls.select_related("sector").prefetch_related("candidates").all(), start=1):
+    for idx, poll in enumerate(
+        conference.polls.select_related("sector").prefetch_related("candidates").all(),
+        start=1,
+    ):
         results_rows, total_votes, winner = _build_poll_results(poll)
         scope = poll.sector.name if poll.sector else f"Весь {dorm_name}"
 
@@ -1622,14 +1833,20 @@ def ovk_protocol_docx(request, conf_id):
             p_dec.add_run("голосов не подано, решение не принято.")
 
     # Подписи
-    p_end = doc.add_paragraph("На этом повестка дня исчерпана. Отчётно-выборная конференция объявляется завершённой.")
+    p_end = doc.add_paragraph(
+        "На этом повестка дня исчерпана. Отчётно-выборная конференция объявляется завершённой."
+    )
     p_end.paragraph_format.space_before = Pt(14)
 
     sig_table = doc.add_table(rows=2, cols=2)
     sig_table.rows[0].cells[0].paragraphs[0].add_run("Председатель конференции:")
-    sig_table.rows[0].cells[1].paragraphs[0].add_run("______________ / ___________________")
+    sig_table.rows[0].cells[1].paragraphs[0].add_run(
+        "______________ / ___________________"
+    )
     sig_table.rows[1].cells[0].paragraphs[0].add_run("Секретарь конференции:")
-    sig_table.rows[1].cells[1].paragraphs[0].add_run("______________ / ___________________")
+    sig_table.rows[1].cells[1].paragraphs[0].add_run(
+        "______________ / ___________________"
+    )
 
     buf = BytesIO()
     doc.save(buf)
@@ -1646,9 +1863,12 @@ def ovk_protocol_docx(request, conf_id):
     response["Cache-Control"] = "no-store"
     return response
 
+
 def get_today_quiz_question():
     """Возвращает единый «Вопрос дня» для всего студсовета на сегодняшнюю дату."""
-    active_ids = list(QuizQuestion.objects.filter(is_active=True).values_list("id", flat=True))
+    active_ids = list(
+        QuizQuestion.objects.filter(is_active=True).values_list("id", flat=True)
+    )
     if not active_ids:
         return None
     idx = date.today().toordinal() % len(active_ids)
@@ -1659,16 +1879,21 @@ def get_today_quiz_question():
 def daily_quiz_answer(request):
     """Обработка ответа члена СС на «Вопрос дня» с Главной или из Правовухи."""
     if not _can_mark_attendance(request.user):
-        return HttpResponseForbidden("Тесты доступны только для студсовета и администрации.")
+        return HttpResponseForbidden(
+            "Тесты доступны только для студсовета и администрации."
+        )
 
     if request.method == "POST":
         today = date.today()
         question = get_object_or_404(QuizQuestion, id=request.POST.get("question_id"))
         selected = request.POST.get("selected_option", "").strip().upper()
 
-        if selected in {"A", "B", "C", "D"} and not QuizAnswer.objects.filter(
-            user=request.user, answered_date=today
-        ).exists():
+        if (
+            selected in {"A", "B", "C", "D"}
+            and not QuizAnswer.objects.filter(
+                user=request.user, answered_date=today
+            ).exists()
+        ):
             is_correct = selected == question.correct_option
             QuizAnswer.objects.create(
                 user=request.user,
@@ -1677,7 +1902,9 @@ def daily_quiz_answer(request):
                 is_correct=is_correct,
             )
             if is_correct:
-                messages.success(request, "Верно! +1 балл в месячный рейтинг знатоков Правовухи.")
+                messages.success(
+                    request, "Верно! +1 балл в месячный рейтинг знатоков Правовухи."
+                )
             else:
                 messages.warning(
                     request,
@@ -1694,7 +1921,10 @@ def pravovukha_hub(request):
     if not _can_mark_attendance(request.user):
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
-    can_edit = request.user.role in {"chairman", "commandant", "proforg", "secretary"} or request.user.is_superuser
+    can_edit = (
+        request.user.role in {"chairman", "commandant", "proforg", "secretary"}
+        or request.user.is_superuser
+    )
 
     if request.method == "POST" and can_edit:
         action = request.POST.get("action")
@@ -1748,7 +1978,8 @@ def pravovukha_hub(request):
     if q:
         q_lower = q.lower()
         docs = [
-            d for d in docs_qs
+            d
+            for d in docs_qs
             if q_lower in f"{d.title} {d.doc_number} {d.summary}".lower()
         ]
     else:
@@ -1772,12 +2003,18 @@ def pravovukha_hub(request):
 
     leaderboard = []
     for entry in stats_map.values():
-        entry["accuracy"] = round((entry["correct"] / entry["total"]) * 100) if entry["total"] else 0
+        entry["accuracy"] = (
+            round((entry["correct"] / entry["total"]) * 100) if entry["total"] else 0
+        )
         leaderboard.append(entry)
-    leaderboard.sort(key=lambda x: (x["correct"], x["accuracy"], x["total"]), reverse=True)
+    leaderboard.sort(
+        key=lambda x: (x["correct"], x["accuracy"], x["total"]), reverse=True
+    )
 
     today_q = get_today_quiz_question()
-    today_answer = QuizAnswer.objects.filter(user=request.user, answered_date=today).first()
+    today_answer = QuizAnswer.objects.filter(
+        user=request.user, answered_date=today
+    ).first()
 
     return render(
         request,
@@ -1802,7 +2039,9 @@ def dashboard_poll_vote(request, poll_id):
     """Голосование студента в опросе прямо с Главной страницы."""
     if request.method == "POST":
         poll = get_object_or_404(DashboardPoll, id=poll_id, is_active=True)
-        option = get_object_or_404(DashboardPollOption, id=request.POST.get("option_id"), poll=poll)
+        option = get_object_or_404(
+            DashboardPollOption, id=request.POST.get("option_id"), poll=poll
+        )
         _, created = DashboardPollVote.objects.get_or_create(
             poll=poll,
             user=request.user,
@@ -1829,7 +2068,9 @@ def polls_manage(request):
             title = request.POST.get("title", "").strip()
             description = request.POST.get("description", "").strip()
             raw_options = request.POST.get("options", "")
-            options_list = [line.strip() for line in raw_options.splitlines() if line.strip()]
+            options_list = [
+                line.strip() for line in raw_options.splitlines() if line.strip()
+            ]
             if title and len(options_list) >= 2:
                 poll = DashboardPoll.objects.create(
                     title=title,
@@ -1840,7 +2081,9 @@ def polls_manage(request):
                     DashboardPollOption.objects.create(poll=poll, text=text)
                 messages.success(request, f"Опрос «{title}» опубликован на Главной.")
             else:
-                messages.warning(request, "Укажите заголовок и минимум 2 варианта ответа.")
+                messages.warning(
+                    request, "Укажите заголовок и минимум 2 варианта ответа."
+                )
             return redirect("polls_manage")
 
         elif action == "toggle_active":
@@ -1857,13 +2100,16 @@ def polls_manage(request):
         elif action == "pick_winner":
             poll = get_object_or_404(DashboardPoll, id=request.POST.get("poll_id"))
             voters = list(
-                DashboardPollVote.objects.filter(poll=poll).select_related("user__student_profile__room", "option")
+                DashboardPollVote.objects.filter(poll=poll).select_related(
+                    "user__student_profile__room", "option"
+                )
             )
             if voters:
                 chosen = random.choice(voters)
                 room_num = (
                     chosen.user.student_profile.room.number
-                    if hasattr(chosen.user, "student_profile") and chosen.user.student_profile.room
+                    if hasattr(chosen.user, "student_profile")
+                    and chosen.user.student_profile.room
                     else "—"
                 )
                 messages.success(
@@ -1894,6 +2140,7 @@ def polls_manage(request):
         "community/polls_manage.html",
         {"polls_data": polls_data, "lucky_winner": lucky_winner},
     )
+
 
 COUNCIL_ROLE_CHOICES = [
     (User.Role.CHAIRMAN, "Председатель студсовета"),
@@ -1940,7 +2187,9 @@ def _assign_council_member(
         if role_code == User.Role.ELDER and sector:
             role_title = f"Староста ({sector.name})"
         else:
-            role_title = dict(COUNCIL_ROLE_CHOICES).get(role_code, user.get_role_display())
+            role_title = dict(COUNCIL_ROLE_CHOICES).get(
+                role_code, user.get_role_display()
+            )
 
     profile = getattr(user, "student_profile", None)
     room_str = f"комн. {profile.room.number}" if (profile and profile.room) else ""
@@ -1974,17 +2223,26 @@ def _collect_council_sheet_rows():
     seen_user_ids = set()
 
     # Сначала карточки из CouncilMember (в заданном порядке)
-    for card in CouncilMember.objects.select_related("user__student_profile__room").all():
+    for card in CouncilMember.objects.select_related(
+        "user__student_profile__room"
+    ).all():
         if card.user_id:
             seen_user_ids.add(card.user_id)
         room = card.room_number
-        if not room and card.user and hasattr(card.user, "student_profile") and card.user.student_profile.room:
+        if (
+            not room
+            and card.user
+            and hasattr(card.user, "student_profile")
+            and card.user.student_profile.room
+        ):
             room = f"комн. {card.user.student_profile.room.number}"
-        rows.append({
-            "full_name": card.user.full_name if card.user else card.full_name,
-            "role_title": card.role_title,
-            "room": room or "—",
-        })
+        rows.append(
+            {
+                "full_name": card.user.full_name if card.user else card.full_name,
+                "role_title": card.role_title,
+                "room": room or "—",
+            }
+        )
 
     # Добавляем пользователей с ролями СС, у которых ещё нет карточки в Инфо
     extra_users = (
@@ -1999,11 +2257,13 @@ def _collect_council_sheet_rows():
             if hasattr(u, "student_profile") and u.student_profile.room
             else "—"
         )
-        rows.append({
-            "full_name": u.full_name,
-            "role_title": u.get_role_display(),
-            "room": room,
-        })
+        rows.append(
+            {
+                "full_name": u.full_name,
+                "role_title": u.get_role_display(),
+                "room": room,
+            }
+        )
 
     return rows
 
@@ -2012,7 +2272,9 @@ def _collect_council_sheet_rows():
 def council_manage(request):
     """Веб-раздел управления составом студсовета (роли + карточки в Инфо)."""
     if not _can_manage_council(request.user):
-        return HttpResponseForbidden("Доступ только для председателя студсовета и коменданта.")
+        return HttpResponseForbidden(
+            "Доступ только для председателя студсовета и коменданта."
+        )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -2043,13 +2305,24 @@ def council_manage(request):
                     photo=photo,
                     order=order,
                 )
-                messages.success(request, f"{target_user.full_name} назначен(а) на должность ({target_user.get_role_display()}).")
-                log_audit(request, AuditLog.Category.ROLE, "Назначение в студсовет", f"{target_user.full_name} → {target_user.get_role_display()}")
+                messages.success(
+                    request,
+                    f"{target_user.full_name} назначен(а) на должность ({target_user.get_role_display()}).",
+                )
+                log_audit(
+                    request,
+                    AuditLog.Category.ROLE,
+                    "Назначение в студсовет",
+                    f"{target_user.full_name} → {target_user.get_role_display()}",
+                )
             return redirect("council_manage")
 
         elif action == "update_card":
             card = get_object_or_404(CouncilMember, id=request.POST.get("card_id"))
-            card.role_title = request.POST.get("role_title", card.role_title).strip() or card.role_title
+            card.role_title = (
+                request.POST.get("role_title", card.role_title).strip()
+                or card.role_title
+            )
             card.room_number = request.POST.get("room_number", card.room_number).strip()
             card.phone = request.POST.get("phone", card.phone).strip()
             card.vk_url = request.POST.get("vk_url", "").strip()
@@ -2061,7 +2334,11 @@ def council_manage(request):
             if request.FILES.get("photo"):
                 card.photo = request.FILES["photo"]
             new_role = request.POST.get("role_code")
-            if card.user and new_role in COUNCIL_ROLE_CODES and card.user.role != new_role:
+            if (
+                card.user
+                and new_role in COUNCIL_ROLE_CODES
+                and card.user.role != new_role
+            ):
                 card.user.role = new_role
                 card.user.save(update_fields=["role"])
             card.save()
@@ -2076,8 +2353,12 @@ def council_manage(request):
                 card.user.role = User.Role.STUDENT
                 card.user.save(update_fields=["role"])
             card.delete()
-            messages.info(request, f"{name} снят(а) с должности, роль возвращена в «Студент».")
-            log_audit(request, AuditLog.Category.ROLE, "Снятие с должности СС", name)  # или u.full_name
+            messages.info(
+                request, f"{name} снят(а) с должности, роль возвращена в «Студент»."
+            )
+            log_audit(
+                request, AuditLog.Category.ROLE, "Снятие с должности СС", name
+            )  # или u.full_name
             return redirect("council_manage")
 
         elif action == "demote_user":
@@ -2087,7 +2368,9 @@ def council_manage(request):
             u.role = User.Role.STUDENT
             u.save(update_fields=["role"])
             messages.info(request, f"Полномочия пользователя {u.full_name} сняты.")
-            log_audit(request, AuditLog.Category.ROLE, "Снятие с должности СС", name)  # или u.full_name
+            log_audit(
+                request, AuditLog.Category.ROLE, "Снятие с должности СС", name
+            )  # или u.full_name
             return redirect("council_manage")
 
     cards = CouncilMember.objects.select_related("user__student_profile__room").all()
@@ -2129,7 +2412,9 @@ def council_attendance_sheet(request):
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
     meeting_date = request.GET.get("date") or date.today().isoformat()
-    location = request.GET.get("location", "Комната Студенческого Совета, ДАС № 2").strip()
+    location = request.GET.get(
+        "location", "Комната Студенческого Совета, ДАС № 2"
+    ).strip()
     agenda = request.GET.get("agenda", "").strip()
     rows = _collect_council_sheet_rows()
 
@@ -2162,7 +2447,9 @@ def council_attendance_sheet_docx(request):
         meeting_date_fmt = date.fromisoformat(meeting_date_raw).strftime("%d.%m.%Y")
     except ValueError:
         meeting_date_fmt = meeting_date_raw
-    location = request.GET.get("location", "Комната Студенческого Совета, ДАС № 2").strip()
+    location = request.GET.get(
+        "location", "Комната Студенческого Совета, ДАС № 2"
+    ).strip()
     agenda = request.GET.get("agenda", "").strip()
 
     dorm_settings = DormSettings.get_solo()
@@ -2187,11 +2474,15 @@ def council_attendance_sheet_docx(request):
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_title.paragraph_format.space_before = Pt(6)
     p_title.paragraph_format.space_after = Pt(8)
-    r_title = p_title.add_run(f"ЯВОЧНЫЙ ЛИСТ\nзаседания Студенческого Совета {dorm_name}")
+    r_title = p_title.add_run(
+        f"ЯВОЧНЫЙ ЛИСТ\nзаседания Студенческого Совета {dorm_name}"
+    )
     r_title.bold = True
     r_title.font.size = Pt(14)
 
-    p_meta = doc.add_paragraph(f"Дата проведения: {meeting_date_fmt} г.   |   Место проведения: {location}")
+    p_meta = doc.add_paragraph(
+        f"Дата проведения: {meeting_date_fmt} г.   |   Место проведения: {location}"
+    )
     if agenda:
         p_ag = doc.add_paragraph()
         r_ag = p_ag.add_run("Повестка дня: ")
@@ -2224,7 +2515,9 @@ def council_attendance_sheet_docx(request):
 
     p_sig = doc.add_paragraph()
     p_sig.paragraph_format.space_before = Pt(16)
-    p_sig.add_run("Председатель Студенческого Совета: ___________________ / _______________________")
+    p_sig.add_run(
+        "Председатель Студенческого Совета: ___________________ / _______________________"
+    )
 
     buf = BytesIO()
     doc.save(buf)
@@ -2241,11 +2534,17 @@ def council_attendance_sheet_docx(request):
     response["Cache-Control"] = "no-store"
     return response
 
+
 @login_required
 def media_edit(request, post_id):
     """Редактирование поста в Медиа без Админки."""
-    if request.user.role not in {"media", "chairman", "commandant"} and not request.user.is_superuser:
-        return HttpResponseForbidden("Редактировать посты могут только медийщик, председатель и комендант.")
+    if (
+        request.user.role not in {"media", "chairman", "commandant"}
+        and not request.user.is_superuser
+    ):
+        return HttpResponseForbidden(
+            "Редактировать посты могут только медийщик, председатель и комендант."
+        )
 
     post = get_object_or_404(NewsPost, id=post_id)
     if request.method == "POST":
@@ -2265,7 +2564,11 @@ def media_edit(request, post_id):
     paginator = Paginator(posts, 10)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    return render(request, "community/media_edit.html", {"posts": page_obj.object_list, "page_obj": page_obj})
+    return render(
+        request,
+        "community/media_edit.html",
+        {"posts": page_obj.object_list, "page_obj": page_obj},
+    )
 
 
 @login_required
@@ -2299,10 +2602,13 @@ def event_edit(request, event_id):
         {"event": event, "categories": Event.Category.choices},
     )
 
+
 @login_required
 def initiatives_hub(request):
     """Предложка инициатив ДАС (с лайками) + анонимные обращения к руководству."""
-    can_manage = request.user.role in {"chairman", "commandant"} or request.user.is_superuser
+    can_manage = (
+        request.user.role in {"chairman", "commandant"} or request.user.is_superuser
+    )
     can_moderate = request.user.role != "student" or request.user.is_superuser
 
     if request.method == "POST":
@@ -2320,14 +2626,21 @@ def initiatives_hub(request):
                     is_anonymous_appeal=is_anon,
                 )
                 if is_anon:
-                    messages.success(request, "Анонимное обращение отправлено председателю и коменданту.")
+                    messages.success(
+                        request,
+                        "Анонимное обращение отправлено председателю и коменданту.",
+                    )
                 else:
                     messages.success(request, "Инициатива опубликована в Предложке!")
             return redirect("initiatives_hub")
 
         elif action == "toggle_vote":
-            idea = get_object_or_404(Initiative, id=request.POST.get("idea_id"), is_anonymous_appeal=False)
-            vote, created = InitiativeVote.objects.get_or_create(initiative=idea, user=request.user)
+            idea = get_object_or_404(
+                Initiative, id=request.POST.get("idea_id"), is_anonymous_appeal=False
+            )
+            vote, created = InitiativeVote.objects.get_or_create(
+                initiative=idea, user=request.user
+            )
             if not created:
                 vote.delete()
             return redirect("initiatives_hub")
@@ -2335,7 +2648,9 @@ def initiatives_hub(request):
         elif action == "update_status" and can_moderate:
             idea = get_object_or_404(Initiative, id=request.POST.get("idea_id"))
             if idea.is_anonymous_appeal and not can_manage:
-                return HttpResponseForbidden("Анонимные обращения могут обрабатывать только председатель и комендант.")
+                return HttpResponseForbidden(
+                    "Анонимные обращения могут обрабатывать только председатель и комендант."
+                )
             new_status = request.POST.get("status", idea.status)
             if new_status in dict(Initiative.Status.choices):
                 idea.status = new_status
@@ -2360,7 +2675,9 @@ def initiatives_hub(request):
         ideas_qs = ideas_qs.filter(status=status_filter)
 
     user_voted_ids = set(
-        InitiativeVote.objects.filter(user=request.user).values_list("initiative_id", flat=True)
+        InitiativeVote.objects.filter(user=request.user).values_list(
+            "initiative_id", flat=True
+        )
     )
     anon_tab = request.GET.get("anon", "active")
     anon_appeals = []
@@ -2369,7 +2686,9 @@ def initiatives_hub(request):
     anon_active = []
     anon_archive = []
     if can_manage:
-        base_anon = Initiative.objects.filter(is_anonymous_appeal=True).order_by("-created_at")
+        base_anon = Initiative.objects.filter(is_anonymous_appeal=True).order_by(
+            "-created_at"
+        )
         active_statuses = [Initiative.Status.NEW, Initiative.Status.IN_PROGRESS]
         anon_active = list(base_anon.filter(status__in=active_statuses))
         anon_archive = list(base_anon.exclude(status__in=active_statuses))
@@ -2397,7 +2716,10 @@ def initiatives_hub(request):
 @login_required
 def board_list(request):
     """Бюро находок и Барахолка ДАС."""
-    can_moderate = request.user.role in {"chairman", "commandant", "media"} or request.user.is_superuser
+    can_moderate = (
+        request.user.role in {"chairman", "commandant", "media"}
+        or request.user.is_superuser
+    )
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -2443,13 +2765,15 @@ def board_list(request):
     if q:
         q_low = q.lower()
         posts = [
-            p for p in posts_qs
+            p
+            for p in posts_qs
             if q_low in f"{p.title} {p.description} {p.author.full_name}".lower()
         ]
     else:
         posts = list(posts_qs)
 
     from django.core.paginator import Paginator
+
     paginator = Paginator(posts, 12)
     page_obj = paginator.get_page(request.GET.get("page"))
 
@@ -2488,8 +2812,18 @@ def pwa_manifest(request):
         "theme_color": primary,
         "lang": "ru",
         "icons": [
-            {"src": icon_src, "sizes": "192x192", "type": "image/jpeg", "purpose": "any"},
-            {"src": icon_src, "sizes": "512x512", "type": "image/jpeg", "purpose": "any"},
+            {
+                "src": icon_src,
+                "sizes": "192x192",
+                "type": "image/jpeg",
+                "purpose": "any",
+            },
+            {
+                "src": icon_src,
+                "sizes": "512x512",
+                "type": "image/jpeg",
+                "purpose": "any",
+            },
         ],
     }
     return JsonResponse(data, content_type="application/manifest+json; charset=utf-8")

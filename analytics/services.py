@@ -44,9 +44,8 @@ def calculate_activity_rating(sector_id=None):
     # Посещения обычных мероприятий и сан. дней
     event_stats = {}
     sanitary_stats = {}
-    for row in (
-        EventAttendance.objects.values("student_id", "event__category")
-        .annotate(cnt=Count("id"), pts=Sum("points_awarded"))
+    for row in EventAttendance.objects.values("student_id", "event__category").annotate(
+        cnt=Count("id"), pts=Sum("points_awarded")
     ):
         sid = row["student_id"]
         if row["event__category"] == Event.Category.SANITARY:
@@ -100,14 +99,10 @@ def calculate_activity_rating(sector_id=None):
     total_acts = sum(r["acts_cnt"] for r in rating_rows)
 
     activity_percent = (
-        round((active_students_cnt / total_students) * 100, 1)
-        if total_students
-        else 0
+        round((active_students_cnt / total_students) * 100, 1) if total_students else 0
     )
     avg_events_per_student = (
-        round(total_event_visits / total_students, 2)
-        if total_students
-        else 0
+        round(total_event_visits / total_students, 2) if total_students else 0
     )
     avg_score = (
         round(sum(r["total_score"] for r in rating_rows) / total_students, 1)
@@ -137,16 +132,20 @@ def calculate_activity_rating(sector_id=None):
             visits = sum(r["events_cnt"] for r in sec_rows)
             acts = sum(r["acts_cnt"] for r in sec_rows)
             pct = round((act_cnt / cnt) * 100, 1) if cnt else 0
-            avg_sc = round(sum(r["total_score"] for r in sec_rows) / cnt, 1) if cnt else 0
-            sector_comparison.append({
-                "sector": sec,
-                "students_cnt": cnt,
-                "active_cnt": act_cnt,
-                "visits_cnt": visits,
-                "activity_pct": pct,
-                "acts_cnt": acts,
-                "avg_score": avg_sc,
-            })
+            avg_sc = (
+                round(sum(r["total_score"] for r in sec_rows) / cnt, 1) if cnt else 0
+            )
+            sector_comparison.append(
+                {
+                    "sector": sec,
+                    "students_cnt": cnt,
+                    "active_cnt": act_cnt,
+                    "visits_cnt": visits,
+                    "activity_pct": pct,
+                    "acts_cnt": acts,
+                    "avg_score": avg_sc,
+                }
+            )
         sector_comparison.sort(key=lambda x: x["activity_pct"], reverse=True)
 
     dorm_stats = {

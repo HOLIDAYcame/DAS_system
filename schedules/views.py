@@ -29,7 +29,9 @@ def schedule_list(request):
 
     selected_sector = None
     if sector_id:
-        selected_sector = Sector.objects.select_related("elder").filter(id=sector_id).first()
+        selected_sector = (
+            Sector.objects.select_related("elder").filter(id=sector_id).first()
+        )
     elif hasattr(request.user, "student_profile") and request.user.student_profile.room:
         selected_sector = request.user.student_profile.room.sector
     if not selected_sector:
@@ -41,10 +43,14 @@ def schedule_list(request):
         action = request.POST.get("action")
 
         if action == "generate":
-            res = generate_monthly_schedule(selected_sector, year, month, user=request.user)
+            res = generate_monthly_schedule(
+                selected_sector, year, month, user=request.user
+            )
             msg = f"График на {month:02d}.{year} сгенерирован ({res['created']} дн.)."
             if res["skipped_away"]:
-                msg += f" Алгоритм учёл и обошёл {res['skipped_away']} комн.-дн. отъезда."
+                msg += (
+                    f" Алгоритм учёл и обошёл {res['skipped_away']} комн.-дн. отъезда."
+                )
             messages.success(request, msg)
 
         elif action == "toggle_cell":
@@ -54,7 +60,9 @@ def schedule_list(request):
             room = Room.objects.filter(id=room_id, sector=selected_sector).first()
 
             if room:
-                entry = DutyEntry.objects.filter(sector=selected_sector, date=target_date).first()
+                entry = DutyEntry.objects.filter(
+                    sector=selected_sector, date=target_date
+                ).first()
                 if entry and entry.room_id == room.id:
                     # Если кликнули по уже назначенной ячейке — переключаем статус "Выполнено"
                     entry.is_completed = not entry.is_completed
@@ -65,10 +73,16 @@ def schedule_list(request):
                     DutyEntry.objects.update_or_create(
                         sector=selected_sector,
                         date=target_date,
-                        defaults={"room": room, "is_completed": False, "updated_by": request.user},
+                        defaults={
+                            "room": room,
+                            "is_completed": False,
+                            "updated_by": request.user,
+                        },
                     )
 
-        return redirect(f"/schedules/?sector={selected_sector.id}&year={year}&month={month}")
+        return redirect(
+            f"/schedules/?sector={selected_sector.id}&year={year}&month={month}"
+        )
 
     _, days_in_month = calendar.monthrange(year, month)
     days = list(range(1, days_in_month + 1))
@@ -89,18 +103,29 @@ def schedule_list(request):
             for d in days:
                 entry = entries_by_day.get(d)
                 is_duty = bool(entry and entry.room_id == room.id)
-                cells.append({
-                    "day": d,
-                    "is_duty": is_duty,
-                    "is_completed": entry.is_completed if is_duty else False,
-                    "is_away": d in room_away,
-                })
+                cells.append(
+                    {
+                        "day": d,
+                        "is_duty": is_duty,
+                        "is_completed": entry.is_completed if is_duty else False,
+                        "is_away": d in room_away,
+                    }
+                )
             matrix_rows.append({"index": idx, "room": room, "cells": cells})
 
     months = [
-        (1, "Январь"), (2, "Февраль"), (3, "Март"), (4, "Апрель"),
-        (5, "Май"), (6, "Июнь"), (7, "Июль"), (8, "Август"),
-        (9, "Сентябрь"), (10, "Октябрь"), (11, "Ноябрь"), (12, "Декабрь"),
+        (1, "Январь"),
+        (2, "Февраль"),
+        (3, "Март"),
+        (4, "Апрель"),
+        (5, "Май"),
+        (6, "Июнь"),
+        (7, "Июль"),
+        (8, "Август"),
+        (9, "Сентябрь"),
+        (10, "Октябрь"),
+        (11, "Ноябрь"),
+        (12, "Декабрь"),
     ]
     month_name = dict(months).get(month, "").upper()
 
@@ -120,8 +145,12 @@ def schedule_list(request):
         },
     )
 
+
 def _can_edit_sanitary(user):
-    return user.role in {"sanitary", "elder", "chairman", "commandant"} or user.is_superuser
+    return (
+        user.role in {"sanitary", "elder", "chairman", "commandant"}
+        or user.is_superuser
+    )
 
 
 @login_required
@@ -133,7 +162,9 @@ def sanitary_log(request):
     date_str = request.GET.get("date") or request.POST.get("date")
 
     try:
-        selected_date = datetime.strptime(date_str, "%Y-%m-%d").date() if date_str else today
+        selected_date = (
+            datetime.strptime(date_str, "%Y-%m-%d").date() if date_str else today
+        )
     except ValueError:
         selected_date = today
 
@@ -165,8 +196,13 @@ def sanitary_log(request):
                     },
                 )
                 saved_cnt += 1
-        messages.success(request, f"Обход за {selected_date:%d.%m.%Y} сохранён (оценено комнат: {saved_cnt}).")
-        return redirect(f"/schedules/sanitary/?sector={selected_sector.id}&date={selected_date.isoformat()}")
+        messages.success(
+            request,
+            f"Обход за {selected_date:%d.%m.%Y} сохранён (оценено комнат: {saved_cnt}).",
+        )
+        return redirect(
+            f"/schedules/sanitary/?sector={selected_sector.id}&date={selected_date.isoformat()}"
+        )
 
     # Собираем матрицу: даты сверху (последние 10 обходов в хронологическом порядке), комнаты слева
     matrix_dates = []
@@ -192,7 +228,9 @@ def sanitary_log(request):
 
         selected_existing = {
             c.room_id: c
-            for c in SanitaryCheck.objects.filter(room__sector=selected_sector, date=selected_date)
+            for c in SanitaryCheck.objects.filter(
+                room__sector=selected_sector, date=selected_date
+            )
         }
 
         for r in rooms:
@@ -202,24 +240,30 @@ def sanitary_log(request):
                 chk = checks_map.get((r.id, d))
                 if chk:
                     scores.append(chk.score)
-                cells.append({
-                    "date": d,
-                    "score": chk.score if chk else None,
-                    "comment": chk.comment if chk else "",
-                })
+                cells.append(
+                    {
+                        "date": d,
+                        "score": chk.score if chk else None,
+                        "comment": chk.comment if chk else "",
+                    }
+                )
             avg_score = round(sum(scores) / len(scores), 1) if scores else None
-            matrix_rows.append({
-                "room": r,
-                "cells": cells,
-                "avg_score": avg_score,
-            })
+            matrix_rows.append(
+                {
+                    "room": r,
+                    "cells": cells,
+                    "avg_score": avg_score,
+                }
+            )
 
             sel_chk = selected_existing.get(r.id)
-            room_rows.append({
-                "room": r,
-                "score": sel_chk.score if sel_chk else None,
-                "comment": sel_chk.comment if sel_chk else "",
-            })
+            room_rows.append(
+                {
+                    "room": r,
+                    "score": sel_chk.score if sel_chk else None,
+                    "comment": sel_chk.comment if sel_chk else "",
+                }
+            )
 
     month_leaders = list(
         SanitaryCheck.objects.filter(
@@ -245,6 +289,7 @@ def sanitary_log(request):
             "room_rows": room_rows,
             "can_edit": can_edit,
             "score_choices": [5, 4, 3, 2, 1],
-            "month_leaders": month_leaders, "today": today,
+            "month_leaders": month_leaders,
+            "today": today,
         },
     )

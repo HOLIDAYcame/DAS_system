@@ -18,6 +18,7 @@ def _shift_years(d, years):
     except ValueError:
         return d.replace(month=2, day=28, year=d.year + years)
 
+
 class User(AbstractUser):
     class Role(models.TextChoices):
         STUDENT = "student", "Студент"
@@ -47,8 +48,9 @@ class User(AbstractUser):
     vk_id = models.BigIntegerField("VK ID", null=True, blank=True, unique=True)
     vk_link_code = models.CharField("Код привязки VK", max_length=16, blank=True)
     notify_vk_enabled = models.BooleanField("Уведомления в ВК включены", default=True)
-    notify_audit_alerts = models.BooleanField("Аудит-алерты в ВК (для руководства)", default=True)
-    
+    notify_audit_alerts = models.BooleanField(
+        "Аудит-алерты в ВК (для руководства)", default=True
+    )
 
     class Meta:
         verbose_name = "Пользователь"
@@ -77,17 +79,18 @@ class User(AbstractUser):
     def can_view_activity_score(self):
         """Закрытый рейтинг активности видят все, кроме обычных студентов и вахтёров."""
         return self.role not in {self.Role.STUDENT, self.Role.WATCHMAN}
-    
+
     @property
     def can_manage_schedules(self):
         return self.role in {self.Role.ELDER, self.Role.SANITARY, self.Role.CHAIRMAN}
-    
+
     def __str__(self):
         return f"{self.full_name} ({self.get_role_display()})"
 
 
 class Sector(models.Model):
     """Универсальная зона ответственности старосты (этаж, крыло, блок и т.д.)."""
+
     name = models.CharField("Название участка", max_length=100, unique=True)
     elder = models.ForeignKey(
         User,
@@ -132,6 +135,7 @@ class Room(models.Model):
 
 class StudentProfile(models.Model):
     """Карточка проживающего (есть у обычных студентов и у членов студсовета)."""
+
     class FundingType(models.TextChoices):
         BUDGET = "budget", "Госбюджет"
         TARGET = "target", "Целевик"
@@ -169,15 +173,29 @@ class StudentProfile(models.Model):
     dorm_number = models.PositiveSmallIntegerField("Номер ДАС", default=2)
 
     # Сканы документов при заселении
-    photo = models.ImageField("Фото 3×4", upload_to="student_docs/photos/", blank=True, null=True)
-    doc_med_086 = models.FileField("Справка 086/у", upload_to="student_docs/086/", blank=True, null=True)
-    doc_payment_receipt = models.FileField("Чек об оплате", upload_to="student_docs/payment/", blank=True, null=True)
-    doc_passport = models.FileField("Ксерокопия паспорта", upload_to="student_docs/passport/", blank=True, null=True)
-    doc_fluorography = models.FileField("Флюорография", upload_to="student_docs/fluro/", blank=True, null=True)
-    doc_snils = models.FileField("СНИЛС", upload_to="student_docs/snils/", blank=True, null=True)
-    doc_dermatologist = models.FileField("Справка от дерматолога", upload_to="student_docs/derma/", blank=True, null=True)
+    photo = models.ImageField(
+        "Фото 3×4", upload_to="student_docs/photos/", blank=True, null=True
+    )
+    doc_med_086 = models.FileField(
+        "Справка 086/у", upload_to="student_docs/086/", blank=True, null=True
+    )
+    doc_payment_receipt = models.FileField(
+        "Чек об оплате", upload_to="student_docs/payment/", blank=True, null=True
+    )
+    doc_passport = models.FileField(
+        "Ксерокопия паспорта", upload_to="student_docs/passport/", blank=True, null=True
+    )
+    doc_fluorography = models.FileField(
+        "Флюорография", upload_to="student_docs/fluro/", blank=True, null=True
+    )
+    doc_snils = models.FileField(
+        "СНИЛС", upload_to="student_docs/snils/", blank=True, null=True
+    )
+    doc_dermatologist = models.FileField(
+        "Справка от дерматолога", upload_to="student_docs/derma/", blank=True, null=True
+    )
     pass_valid_until = models.DateField("Пропуск действует до", null=True, blank=True)
-    
+
     approval_status = models.CharField(
         "Статус проверки",
         max_length=15,
@@ -212,7 +230,9 @@ class StudentProfile(models.Model):
     )
 
     # Личные данные и документы
-    passport_number = models.CharField("Серия и номер паспорта", max_length=30, blank=True)
+    passport_number = models.CharField(
+        "Серия и номер паспорта", max_length=30, blank=True
+    )
     snils = models.CharField("СНИЛС", max_length=20, blank=True)
     origin = models.CharField("Регион / страна", max_length=150, blank=True)
     birth_date = models.DateField("Дата рождения", null=True, blank=True)
@@ -234,12 +254,18 @@ class StudentProfile(models.Model):
     )
     eviction_date = models.DateField("Дата выселения", null=True, blank=True)
     eviction_reason = models.CharField("Причина выселения", max_length=200, blank=True)
-    evicted_from_room = models.CharField("Комната до выселения", max_length=20, blank=True)
+    evicted_from_room = models.CharField(
+        "Комната до выселения", max_length=20, blank=True
+    )
 
     # Медицина
     med_086_date = models.DateField("Справка 086/у (от числа)", null=True, blank=True)
-    fluorography_date = models.DateField("Дата прохождения флюорографии", null=True, blank=True)
-    fluorography_until = models.DateField("Флюорография действительна до", null=True, blank=True)
+    fluorography_date = models.DateField(
+        "Дата прохождения флюорографии", null=True, blank=True
+    )
+    fluorography_until = models.DateField(
+        "Флюорография действительна до", null=True, blank=True
+    )
     has_dermatologist = models.BooleanField("Справка от дерматолога", default=False)
 
     # Финансы и статус
@@ -273,7 +299,9 @@ class StudentProfile(models.Model):
             "doc_snils",
             "doc_dermatologist",
         ):
-            compress_uploaded_image(getattr(self, doc_attr, None), max_side=1200, quality=84)
+            compress_uploaded_image(
+                getattr(self, doc_attr, None), max_side=1200, quality=84
+            )
         super().save(*args, **kwargs)
 
     @property
@@ -296,6 +324,7 @@ class StudentProfile(models.Model):
 
 class ViolationAct(models.Model):
     """Акты о правонарушениях (мусор, шум и т.д.)."""
+
     student = models.ForeignKey(
         StudentProfile,
         on_delete=models.CASCADE,
@@ -332,9 +361,13 @@ class ViolationAct(models.Model):
     def __str__(self):
         return f"Акт от {self.date} — {self.student.user.full_name} ({self.reason})"
 
+
 class DormSettings(models.Model):
     """Настройки брендинга общежития (White-label)."""
-    dorm_name = models.CharField("Название общежития", max_length=100, default="ДАС № 2")
+
+    dorm_name = models.CharField(
+        "Название общежития", max_length=100, default="ДАС № 2"
+    )
     university_name = models.CharField(
         "Название вуза (для бланков)",
         max_length=255,
@@ -383,8 +416,10 @@ class DormSettings(models.Model):
             obj = cls.objects.create()
         return obj
 
+
 class AuditLog(models.Model):
     """Журнал аудита критичных действий (безопасность и контроль 11 ролей)."""
+
     class Category(models.TextChoices):
         ROLE = "role", "Роли и студсовет"
         EVICTION = "eviction", "Заселение / выселение"
@@ -423,6 +458,7 @@ class AuditLog(models.Model):
 
 class RoomTransferRequest(models.Model):
     """Заявка на переселение или обмен комнатой (с историей переездов)."""
+
     class Status(models.TextChoices):
         PENDING = "pending", "На рассмотрении"
         APPROVED = "approved", "Одобрено (переселён)"
@@ -459,8 +495,12 @@ class RoomTransferRequest(models.Model):
         verbose_name="Назначенная комната",
     )
     reason = models.TextField("Причина переселения / пожелания по соседям")
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
-    decision_comment = models.CharField("Комментарий администрации", max_length=255, blank=True)
+    status = models.CharField(
+        "Статус", max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+    decision_comment = models.CharField(
+        "Комментарий администрации", max_length=255, blank=True
+    )
     reviewed_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -483,6 +523,7 @@ class RoomTransferRequest(models.Model):
 
 class GuestVisit(models.Model):
     """Электронный журнал гостей (для вахты)."""
+
     class Status(models.TextChoices):
         PENDING = "pending", "Ожидает одобрения"
         APPROVED = "approved", "Разрешён"
@@ -495,12 +536,16 @@ class GuestVisit(models.Model):
         verbose_name="Принимающий студент",
     )
     guest_name = models.CharField("ФИО гостя", max_length=150)
-    guest_doc = models.CharField("Документ (серия/номер или студбилет)", max_length=100, blank=True)
+    guest_doc = models.CharField(
+        "Документ (серия/номер или студбилет)", max_length=100, blank=True
+    )
     visit_date = models.DateField("Дата визита")
     time_from = models.TimeField("С какого времени", null=True, blank=True)
     time_to = models.TimeField("До какого времени", null=True, blank=True)
     purpose = models.CharField("Цель визита", max_length=200, blank=True)
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
+    status = models.CharField(
+        "Статус", max_length=20, choices=Status.choices, default=Status.PENDING
+    )
     approved_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -517,6 +562,7 @@ class GuestVisit(models.Model):
     def save(self, *args, **kwargs):
         if not self.pass_token:
             import secrets
+
             self.pass_token = secrets.token_hex(8)
         super().save(*args, **kwargs)
 
@@ -531,6 +577,7 @@ class GuestVisit(models.Model):
 
 class ProfileChangeRequest(models.Model):
     """Заявка студента на смену фото 3×4 или обновление важного документа (с модерацией)."""
+
     class FieldChoice(models.TextChoices):
         PHOTO = "photo", "Фото 3×4"
         FLUOROGRAPHY = "doc_fluorography", "Флюорография"
@@ -551,12 +598,20 @@ class ProfileChangeRequest(models.Model):
         related_name="change_requests",
         verbose_name="Студент",
     )
-    field_name = models.CharField("Что меняется", max_length=30, choices=FieldChoice.choices)
+    field_name = models.CharField(
+        "Что меняется", max_length=30, choices=FieldChoice.choices
+    )
     new_file = models.FileField("Новый файл", upload_to="student_docs/pending_changes/")
-    new_date = models.DateField("Новая дата справки (если применимо)", null=True, blank=True)
+    new_date = models.DateField(
+        "Новая дата справки (если применимо)", null=True, blank=True
+    )
     comment = models.CharField("Комментарий студента", max_length=255, blank=True)
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
-    decision_comment = models.CharField("Причина отклонения / комментарий", max_length=255, blank=True)
+    status = models.CharField(
+        "Статус", max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+    decision_comment = models.CharField(
+        "Причина отклонения / комментарий", max_length=255, blank=True
+    )
     reviewed_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -575,20 +630,30 @@ class ProfileChangeRequest(models.Model):
 
     def save(self, *args, **kwargs):
         from .utils import compress_uploaded_image
+
         compress_uploaded_image(self.new_file, max_side=1200, quality=84)
         super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.student.user.full_name} — {self.get_field_name_display()} ({self.get_status_display()})"
 
-    
+
 class FireAlarmZone(models.Model):
     """Справочник датчиков / шлейфов пожарной сигнализации (для вахты)."""
-    zone_code = models.CharField("Название / номер датчика (напр. Аврора 12)", max_length=80, unique=True)
-    location = models.CharField("Место расположения (напр. Комната 103 / Кухня ПК)", max_length=200)
+
+    zone_code = models.CharField(
+        "Название / номер датчика (напр. Аврора 12)", max_length=80, unique=True
+    )
+    location = models.CharField(
+        "Место расположения (напр. Комната 103 / Кухня ПК)", max_length=200
+    )
     floor = models.PositiveSmallIntegerField("Этаж", default=1)
-    sensor_type = models.CharField("Тип датчика", max_length=80, blank=True, default="Дымовой")
-    notes = models.CharField("Примечание (ключ, щиток и т.д.)", max_length=200, blank=True)
+    sensor_type = models.CharField(
+        "Тип датчика", max_length=80, blank=True, default="Дымовой"
+    )
+    notes = models.CharField(
+        "Примечание (ключ, щиток и т.д.)", max_length=200, blank=True
+    )
 
     class Meta:
         verbose_name = "Датчик пожарной сигнализации"
@@ -601,6 +666,7 @@ class FireAlarmZone(models.Model):
 
 class WatchmanShift(models.Model):
     """График смен вахтёров."""
+
     class ShiftType(models.TextChoices):
         FULL_DAY = "24h", "Сутки (08:00–08:00)"
         DAY = "day", "Дневная (08:00–20:00)"
@@ -617,7 +683,9 @@ class WatchmanShift(models.Model):
         verbose_name="Аккаунт вахтёра (необязательно)",
     )
     watchman_name = models.CharField("ФИО вахтёра", max_length=150)
-    shift_type = models.CharField("Смена", max_length=10, choices=ShiftType.choices, default=ShiftType.FULL_DAY)
+    shift_type = models.CharField(
+        "Смена", max_length=10, choices=ShiftType.choices, default=ShiftType.FULL_DAY
+    )
     notes = models.CharField("Примечание / телефон", max_length=150, blank=True)
 
     class Meta:

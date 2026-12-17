@@ -15,6 +15,7 @@ def dorm_branding(request):
     if getattr(request, "user", None) and request.user.is_authenticated:
         try:
             from community.models import DirectMessage, ElectionConference, Notification
+
             ovk_is_visible = ElectionConference.objects.filter(is_visible=True).exists()
 
             unread_notifications = Notification.objects.filter(
@@ -24,6 +25,7 @@ def dorm_branding(request):
                 recipient=request.user, is_read=False
             ).count()
             from .models import StudentProfile
+
             if request.user.role != "student" or request.user.is_superuser:
                 pending_reg_count = StudentProfile.objects.filter(
                     approval_status=StudentProfile.ApprovalStatus.PENDING

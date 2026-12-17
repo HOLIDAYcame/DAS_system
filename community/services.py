@@ -23,7 +23,9 @@ def run_automated_reminders(actor=None):
 
     # Чтобы не спамить: собираем уже отправленные за последние 7 дней (user_id, title)
     recent_sent = set(
-        Notification.objects.filter(created_at__gte=week_ago).values_list("recipient_id", "title")
+        Notification.objects.filter(created_at__gte=week_ago).values_list(
+            "recipient_id", "title"
+        )
     )
 
     def send_once(user, category, title, message):
@@ -38,6 +40,7 @@ def run_automated_reminders(actor=None):
             message=message,
         )
         from .gateway import send_external_notification
+
         send_external_notification(user, title, message, category=category)
         recent_sent.add(key)
         return True

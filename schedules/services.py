@@ -70,13 +70,13 @@ def generate_monthly_schedule(sector, year, month, user=None):
     _, days_in_month = calendar.monthrange(year, month)
 
     # Удаляем старый график на этот месяц до подсчёта исторической нагрузки
-    DutyEntry.objects.filter(
-        sector=sector, date__year=year, date__month=month
-    ).delete()
+    DutyEntry.objects.filter(sector=sector, date__year=year, date__month=month).delete()
 
     rooms = list(
         Room.objects.filter(sector=sector)
-        .annotate(past_duties=Count("duty_entries", filter=Q(duty_entries__sector=sector)))
+        .annotate(
+            past_duties=Count("duty_entries", filter=Q(duty_entries__sector=sector))
+        )
         .order_by("past_duties", "number")
     )
     if not rooms:
@@ -106,7 +106,9 @@ def generate_monthly_schedule(sector, year, month, user=None):
         pool = rested if rested else available
 
         # 3. Выбираем комнату с минимальной нагрузкой и самым давним дежурством
-        chosen = min(pool, key=lambda r: (current_load[r.id], last_duty_day[r.id], r.number))
+        chosen = min(
+            pool, key=lambda r: (current_load[r.id], last_duty_day[r.id], r.number)
+        )
 
         current_load[chosen.id] += 1
         last_duty_day[chosen.id] = day

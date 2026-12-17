@@ -53,10 +53,14 @@ class RepairRequest(models.Model):
 
     def __str__(self):
         room_str = f"комн. {self.room.number}" if self.room else "без комнаты"
-        return f"{self.get_category_display()} ({room_str}) — {self.get_status_display()}"
+        return (
+            f"{self.get_category_display()} ({room_str}) — {self.get_status_display()}"
+        )
+
 
 class LinenRecord(models.Model):
     """Журнал выдачи и сдачи постельного белья (завхоз)."""
+
     student = models.ForeignKey(
         StudentProfile,
         on_delete=models.CASCADE,

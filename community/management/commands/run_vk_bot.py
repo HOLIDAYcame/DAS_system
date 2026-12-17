@@ -29,10 +29,17 @@ def build_keyboard(user=None):
     kb.add_button("Карта активности", color=VkKeyboardColor.SECONDARY)
     kb.add_line()
     kb.add_button("Заявка на ремонт", color=VkKeyboardColor.NEGATIVE)
-    if user and (user.role in {"chairman", "commandant", "elder", "secretary"} or user.is_superuser):
+    if user and (
+        user.role in {"chairman", "commandant", "elder", "secretary"}
+        or user.is_superuser
+    ):
         kb.add_button("Сводка дня", color=VkKeyboardColor.PRIMARY)
     else:
-        toggle_lbl = "Уведомления: ВКЛ" if (not user or user.notify_vk_enabled) else "Уведомления: ВЫКЛ"
+        toggle_lbl = (
+            "Уведомления: ВКЛ"
+            if (not user or user.notify_vk_enabled)
+            else "Уведомления: ВЫКЛ"
+        )
         kb.add_button(toggle_lbl, color=VkKeyboardColor.SECONDARY)
     return kb.get_keyboard()
 
@@ -57,7 +64,9 @@ class Command(BaseCommand):
         group_id = getattr(settings, "VK_GROUP_ID", "")
 
         if not token or not group_id:
-            self.stderr.write(self.style.ERROR("Укажите VK_BOT_TOKEN и VK_GROUP_ID в файле .env!"))
+            self.stderr.write(
+                self.style.ERROR("Укажите VK_BOT_TOKEN и VK_GROUP_ID в файле .env!")
+            )
             return
 
         vk_session = vk_api.VkApi(token=token)
@@ -75,7 +84,11 @@ class Command(BaseCommand):
                 keyboard=kb if kb is not None else build_keyboard(user),
             )
 
-        self.stdout.write(self.style.SUCCESS("VK-бот ДАС (расширенная версия) запущен! Ожидание сообщений..."))
+        self.stdout.write(
+            self.style.SUCCESS(
+                "VK-бот ДАС (расширенная версия) запущен! Ожидание сообщений..."
+            )
+        )
 
         for event in longpoll.listen():
             if event.type != VkBotEventType.MESSAGE_NEW or not event.from_user:
@@ -91,9 +104,16 @@ class Command(BaseCommand):
             if low.startswith(("привязать", "das-")):
                 parts = text.split()
                 code = parts[-1].upper() if parts else ""
-                user = User.objects.filter(vk_link_code__iexact=code).exclude(vk_link_code="").first()
+                user = (
+                    User.objects.filter(vk_link_code__iexact=code)
+                    .exclude(vk_link_code="")
+                    .first()
+                )
                 if not user:
-                    reply(peer_id, "Код не найден или устарел. Сгенерируйте новый код в разделе «Мой профиль» на сайте.")
+                    reply(
+                        peer_id,
+                        "Код не найден или устарел. Сгенерируйте новый код в разделе «Мой профиль» на сайте.",
+                    )
                     continue
                 User.objects.filter(vk_id=vk_uid).exclude(id=user.id).update(vk_id=None)
                 user.vk_id = vk_uid
@@ -107,7 +127,11 @@ class Command(BaseCommand):
                 )
                 continue
 
-            user = User.objects.select_related("student_profile__room").filter(vk_id=vk_uid).first()
+            user = (
+                User.objects.select_related("student_profile__room")
+                .filter(vk_id=vk_uid)
+                .first()
+            )
             if not user:
                 reply(
                     peer_id,
@@ -132,10 +156,19 @@ class Command(BaseCommand):
                 if st["step"] == "cat":
                     cat_code = REPAIR_CATS.get(low)
                     if not cat_code:
-                        reply(peer_id, "Выберите категорию кнопкой ниже (или нажмите «Отмена»):", user=user, kb=build_repair_keyboard())
+                        reply(
+                            peer_id,
+                            "Выберите категорию кнопкой ниже (или нажмите «Отмена»):",
+                            user=user,
+                            kb=build_repair_keyboard(),
+                        )
                         continue
                     repair_state[vk_uid] = {"step": "desc", "category": cat_code}
-                    reply(peer_id, "Опишите проблему одним сообщением (например: «Течёт кран в раковине»):", user=user)
+                    reply(
+                        peer_id,
+                        "Опишите проблему одним сообщением (например: «Течёт кран в раковине»):",
+                        user=user,
+                    )
                     continue
 
                 if st["step"] == "desc":
@@ -146,7 +179,9 @@ class Command(BaseCommand):
                         description=text,
                     )
                     repair_state.pop(vk_uid, None)
-                    room_txt = f"комн. {req.room.number}" if req.room else "комната не указана"
+                    room_txt = (
+                        f"комн. {req.room.number}" if req.room else "комната не указана"
+                    )
                     reply(
                         peer_id,
                         f"✅ Заявка на ремонт №{req.id} принята!\n"
@@ -160,14 +195,23 @@ class Command(BaseCommand):
             # 3. Старт подачи заявки на ремонт
             if "ремонт" in low:
                 repair_state[vk_uid] = {"step": "cat"}
-                reply(peer_id, "Выберите категорию поломки:", user=user, kb=build_repair_keyboard())
+                reply(
+                    peer_id,
+                    "Выберите категорию поломки:",
+                    user=user,
+                    kb=build_repair_keyboard(),
+                )
                 continue
 
             # 4. Переключение уведомлений
             if "уведомлен" in low:
                 user.notify_vk_enabled = not user.notify_vk_enabled
                 user.save(update_fields=["notify_vk_enabled"])
-                status_txt = "ВКЛЮЧЕНЫ" if user.notify_vk_enabled else "ОТКЛЮЧЕНЫ (кроме вызовов в студсовет)"
+                status_txt = (
+                    "ВКЛЮЧЕНЫ"
+                    if user.notify_vk_enabled
+                    else "ОТКЛЮЧЕНЫ (кроме вызовов в студсовет)"
+                )
                 reply(peer_id, f"Рассылки в ВК теперь {status_txt}.", user=user)
                 continue
 
@@ -190,20 +234,32 @@ class Command(BaseCommand):
                             user=user,
                         )
                     else:
-                        reply(peer_id, f"В текущем графике дежурств комнаты {profile.room.number} пока нет.", user=user)
+                        reply(
+                            peer_id,
+                            f"В текущем графике дежурств комнаты {profile.room.number} пока нет.",
+                            user=user,
+                        )
                 continue
 
             # 6. Мои справки и пропуск
             if "справк" in low or "флюор" in low or "пропуск" in low:
                 if not profile:
-                    reply(peer_id, "Карточка проживающего не привязана к аккаунту.", user=user)
+                    reply(
+                        peer_id,
+                        "Карточка проживающего не привязана к аккаунту.",
+                        user=user,
+                    )
                 else:
                     fluro = (
                         f"до {profile.fluorography_until.strftime('%d.%m.%Y')}"
                         if profile.fluorography_until
                         else "нет данных"
                     )
-                    med = profile.med_086_date.strftime("%d.%m.%Y") if profile.med_086_date else "нет данных"
+                    med = (
+                        profile.med_086_date.strftime("%d.%m.%Y")
+                        if profile.med_086_date
+                        else "нет данных"
+                    )
                     pass_until = profile.effective_pass_valid_until.strftime("%d.%m.%Y")
                     reply(
                         peer_id,
@@ -220,7 +276,11 @@ class Command(BaseCommand):
             # 7. Карта активности (прогресс до раздатки)
             if "карта" in low or "активн" in low:
                 if not profile:
-                    reply(peer_id, "Карточка проживающего не привязана к аккаунту.", user=user)
+                    reply(
+                        peer_id,
+                        "Карточка проживающего не привязана к аккаунту.",
+                        user=user,
+                    )
                 else:
                     cfg = DormSettings.get_solo()
                     goal = getattr(cfg, "activity_card_goal", 5) or 5
@@ -239,7 +299,9 @@ class Command(BaseCommand):
 
             # 8. Мероприятия
             elif "мероприят" in low:
-                events = Event.objects.filter(date__gte=date.today()).order_by("date")[:5]
+                events = Event.objects.filter(date__gte=date.today()).order_by("date")[
+                    :5
+                ]
                 if not events:
                     reply(peer_id, "Предстоящих мероприятий пока нет.")
                 else:
@@ -256,13 +318,26 @@ class Command(BaseCommand):
                     reply(peer_id, "\n".join(lines))
 
             # 9. Сводка дня (для руководства и старост)
-            if "сводк" in low and (user.role in {"chairman", "commandant", "elder", "secretary"} or user.is_superuser):
+            if "сводк" in low and (
+                user.role in {"chairman", "commandant", "elder", "secretary"}
+                or user.is_superuser
+            ):
                 today = date.today()
-                duties_today = DutyEntry.objects.select_related("room", "sector").filter(date=today)
-                duty_lines = [f"• {d.sector.name}: комн. {d.room.number}" for d in duties_today] or ["• Дежурств на сегодня нет"]
-                new_repairs = RepairRequest.objects.filter(status=RepairRequest.Status.NEW).count()
-                pending_regs = StudentProfile.objects.filter(approval_status=StudentProfile.ApprovalStatus.PENDING).count()
-                guests_today = GuestVisit.objects.filter(visit_date=today, status=GuestVisit.Status.APPROVED).count()
+                duties_today = DutyEntry.objects.select_related(
+                    "room", "sector"
+                ).filter(date=today)
+                duty_lines = [
+                    f"• {d.sector.name}: комн. {d.room.number}" for d in duties_today
+                ] or ["• Дежурств на сегодня нет"]
+                new_repairs = RepairRequest.objects.filter(
+                    status=RepairRequest.Status.NEW
+                ).count()
+                pending_regs = StudentProfile.objects.filter(
+                    approval_status=StudentProfile.ApprovalStatus.PENDING
+                ).count()
+                guests_today = GuestVisit.objects.filter(
+                    visit_date=today, status=GuestVisit.Status.APPROVED
+                ).count()
                 reply(
                     peer_id,
                     f"📊 Сводка ДАС на {today.strftime('%d.%m.%Y')}:\n"

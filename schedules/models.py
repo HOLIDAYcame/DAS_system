@@ -37,8 +37,10 @@ class DutyEntry(models.Model):
     def __str__(self):
         return f"{self.date} — {self.sector.name}: комн. {self.room.number}"
 
+
 class SanitaryCheck(models.Model):
     """Журнал обходов сансектора (оценка чистоты комнат от 1 до 5)."""
+
     room = models.ForeignKey(
         Room,
         on_delete=models.CASCADE,
@@ -65,8 +67,10 @@ class SanitaryCheck(models.Model):
     def __str__(self):
         return f"{self.date} — комн. {self.room.number}: {self.score}/5"
 
+
 class StudentAbsence(models.Model):
     """Запись об отъезде студента (учитывается алгоритмом генерации дежурств)."""
+
     student = models.ForeignKey(
         StudentProfile,
         on_delete=models.CASCADE,
@@ -75,7 +79,9 @@ class StudentAbsence(models.Model):
     )
     start_date = models.DateField("Дата отъезда")
     end_date = models.DateField("Дата возвращения")
-    reason = models.CharField("Причина", max_length=150, blank=True, default="Отъезд домой")
+    reason = models.CharField(
+        "Причина", max_length=150, blank=True, default="Отъезд домой"
+    )
     created_at = models.DateTimeField("Создано", auto_now_add=True)
 
     class Meta:

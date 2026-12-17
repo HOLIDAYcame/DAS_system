@@ -17,7 +17,9 @@ from .models import (
 class OvkVotingTests(TestCase):
     def setUp(self):
         self.sector = Sector.objects.create(name="1 этаж")
-        self.room = Room.objects.create(number="101", floor=1, sector=self.sector, capacity=3)
+        self.room = Room.objects.create(
+            number="101", floor=1, sector=self.sector, capacity=3
+        )
         self.student = User.objects.create_user(
             username="voter1",
             password="password123",
@@ -58,10 +60,14 @@ class OvkVotingTests(TestCase):
 
         # Первое голосование
         self.client.post(url, {"poll_id": self.poll.id, "candidate_id": self.cand1.id})
-        self.assertEqual(ElectionVoter.objects.filter(poll=self.poll, user=self.student).count(), 1)
+        self.assertEqual(
+            ElectionVoter.objects.filter(poll=self.poll, user=self.student).count(), 1
+        )
         self.assertEqual(ElectionBallot.objects.filter(poll=self.poll).count(), 1)
 
         # Попытка проголосовать второй раз
         self.client.post(url, {"poll_id": self.poll.id, "candidate_id": self.cand2.id})
-        self.assertEqual(ElectionVoter.objects.filter(poll=self.poll, user=self.student).count(), 1)
+        self.assertEqual(
+            ElectionVoter.objects.filter(poll=self.poll, user=self.student).count(), 1
+        )
         self.assertEqual(ElectionBallot.objects.filter(poll=self.poll).count(), 1)
