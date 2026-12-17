@@ -157,9 +157,7 @@
                     <td class="text-end fw-bold fs-6">{{ row.total_score }}</td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="8" class="text-center text-body-secondary py-4">Нет данных для расчёта.</td>
-                </tr>
+                {% include 'includes/_empty_state.html' with colspan=8 icon='bi-inbox' title='Нет данных для расчёта.' compact=1 %}
                 {% endfor %}
             </tbody>
         </table>

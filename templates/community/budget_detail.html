@@ -44,11 +44,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small d-print-none">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Статус и параметры сметы (на экране) -->
 <form method="post" class="card shadow-sm mb-3 d-print-none">
@@ -157,9 +153,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="7" class="text-center text-body-secondary py-4">В смете пока нет позиций. Добавьте первую выше.</td>
-                </tr>
+                {% include 'includes/_empty_state.html' with colspan=7 icon='bi-calculator' title='В смете пока нет позиций. Добавьте первую выше.' compact=1 %}
                 {% endfor %}
             </tbody>
             <tfoot class="table-light">

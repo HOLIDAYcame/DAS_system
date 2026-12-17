@@ -25,11 +25,7 @@
 {% block content %}
 <h4 class="mb-3">Заявки на заселение (на проверке: {{ pending_list|length }})</h4>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 {% for p in pending_list %}
 <form method="post" class="card shadow-sm mb-4">
@@ -209,7 +205,7 @@
 </form>
 {% empty %}
 <div class="card shadow-sm">
-    <div class="card-body text-center text-body-secondary py-4">Новых заявок на заселение пока нет.</div>
+    {% include 'includes/_empty_state.html' with icon='bi-inbox' title='Новых заявок на заселение пока нет.' %}
 </div>
 {% endfor %}
 {% endblock %}

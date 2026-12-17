@@ -25,11 +25,7 @@
     {% endif %}
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     {% if can_broadcast %}
@@ -130,7 +126,7 @@
         </div>
         {% empty %}
         <div class="card shadow-sm">
-            <div class="card-body text-center text-body-secondary py-4">Уведомлений пока нет.</div>
+            {% include 'includes/_empty_state.html' with icon='bi-bell-slash' title='Уведомлений пока нет.' %}
         </div>
         {% endfor %}
     </div>

@@ -1,0 +1,15 @@
+{% comment %}
+Единый вывод flash-сообщений Django.
+Вариант алерта определяется по message.level_tag; системная ошибка (error) -> danger.
+{% endcomment %}
+{% if messages %}
+<div class="das-messages d-print-none" aria-live="polite">
+    {% for message in messages %}
+    <div class="alert alert-{% if message.level_tag == 'error' %}danger{% elif message.level_tag == 'warning' %}warning{% elif message.level_tag == 'success' %}success{% else %}info{% endif %} alert-dismissible fade show das-message mb-0 py-2 small" role="alert">
+        <i class="bi {% if message.level_tag == 'error' %}bi-exclamation-octagon-fill{% elif message.level_tag == 'warning' %}bi-exclamation-triangle-fill{% elif message.level_tag == 'success' %}bi-check-circle-fill{% else %}bi-info-circle-fill{% endif %} das-message-icon" aria-hidden="true"></i>
+        <span>{{ message }}</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}

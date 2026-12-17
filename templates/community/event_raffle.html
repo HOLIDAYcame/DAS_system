@@ -45,11 +45,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small d-print-none">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4 d-print-none mb-4">
     <!-- Левая колонка: Розыгрыш -->
@@ -211,9 +207,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr id="noWinnersRow">
-                    <td colspan="8" class="text-center text-body-secondary py-4">Пока никому не выданы призы.</td>
-                </tr>
+                {% include 'includes/_empty_state.html' with colspan=8 icon='bi-gift' title='Пока никому не выданы призы.' compact=1 row_id='noWinnersRow' %}
                 {% endfor %}
             </tbody>
         </table>

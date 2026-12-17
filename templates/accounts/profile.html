@@ -13,11 +13,7 @@
     <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">← На главную</a>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %} py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <!-- Левая колонка: Проживание, справки и документы -->
@@ -227,7 +223,7 @@
                     {% if a.via_qr %}<span class="badge bg-info text-dark">QR</span>{% endif %}
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary small py-3">Вы ещё не отмечены ни на одном мероприятии.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-inbox' title='Вы ещё не отмечены ни на одном мероприятии.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>
@@ -364,19 +360,216 @@
         <div class="card shadow-sm mt-3 mb-3">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
                 <span class="fw-bold small"><i class="bi bi-palette text-primary me-1"></i>Персонализация интерфейса</span>
-                <span class="badge bg-secondary" id="currentStyleBadge">Классика</span>
+                <span class="badge das-style-current-badge" id="currentStyleBadge">Нео (ДАС)</span>
             </div>
             <div class="card-body small">
-                <div class="d-grid gap-2 mb-3" style="grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));">
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="classic">🎨 Классика (ДАС)</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="scandi">🌿 Сканди</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="graphite">⬛ Графит (OLED)</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="cyber">⚡ Кибер (ИУАИТ)</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="tatarstan">🌙 Татарстан</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="sakura">🌸 Сакура</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="retro">🪟 Ретро 2010</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="pixel">👾 Пиксель</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-start" data-style-pick="winter">❄️ Зимняя</button>
+                <div class="das-style-grid" role="group" aria-label="Выбор стиля интерфейса">
+                    <button type="button" class="das-style-card das-style-card-featured" data-style-pick="neo" aria-pressed="false" style="--pv-accent: {{ dorm_settings.primary_color|default:'#dc3545' }};">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Нео (ДАС)</span>
+                                <span class="das-style-tag">2 темы</span>
+                            </span>
+                            <span class="das-style-desc">Современная классика ДАС: прежний классический стиль и новые компоненты</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="scandi" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Сканди</span>
+                                <span class="das-style-tag">2 темы</span>
+                            </span>
+                            <span class="das-style-desc">Спокойный шалфей и крем</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="latte" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Латте</span>
+                                <span class="das-style-tag">2 темы</span>
+                            </span>
+                            <span class="das-style-desc">Тёплый кофейный уют</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="graphite" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Графит</span>
+                                <span class="das-style-tag">Тёмная</span>
+                            </span>
+                            <span class="das-style-desc">Монохром для OLED</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="ocean" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Океан</span>
+                                <span class="das-style-tag">2 темы</span>
+                            </span>
+                            <span class="das-style-desc">Глубокий синий и бирюза</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="cyber" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Кибер (ИУАИТ)</span>
+                                <span class="das-style-tag">Тёмная</span>
+                            </span>
+                            <span class="das-style-desc">Неоновая сетка и HUD</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="tatarstan" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Татарстан</span>
+                                <span class="das-style-tag">Тёмная</span>
+                            </span>
+                            <span class="das-style-desc">Изумруд и золото КНИТУ</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="sakura" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Сакура</span>
+                                <span class="das-style-tag">Тёмная</span>
+                            </span>
+                            <span class="das-style-desc">Слива, роза и Playfair</span>
+                        </span>
+                    </button>
+
+                    <button type="button" class="das-style-card" data-style-pick="winter" aria-pressed="false">
+                        <span class="das-style-preview" aria-hidden="true">
+                            <span class="das-style-pane das-style-pane-a">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pane das-style-pane-b">
+                                <span class="das-style-pv-bar"></span>
+                                <span class="das-style-pv-line"></span>
+                                <span class="das-style-pv-line short"></span>
+                            </span>
+                            <span class="das-style-pv-dot"></span>
+                        </span>
+                        <span class="das-style-info">
+                            <span class="das-style-line1">
+                                <span class="das-style-name">Зимняя</span>
+                                <span class="das-style-tag">Тёмная</span>
+                            </span>
+                            <span class="das-style-desc">Ледяная сказка со снегом</span>
+                        </span>
+                    </button>
                 </div>
 
                 <div class="form-check form-switch">
@@ -386,7 +579,7 @@
                     </label>
                 </div>
                 <div class="text-body-secondary mt-1" style="font-size: 0.72rem;">
-                    Выбор сохраняется на этом устройстве. Печатные бланки всегда остаются чёрно-белыми.
+                    Выбор сохраняется на этом устройстве. Для стилей с пометкой «2 темы» светлая и тёмная тема переключаются кнопкой-луной/солнцем. Печатные бланки всегда остаются чёрно-белыми.
                 </div>
             </div>
         </div>

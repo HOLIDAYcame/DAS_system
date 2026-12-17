@@ -36,11 +36,7 @@
     </button>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small d-print-none">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Выбор участка и даты -->
 <form method="get" class="row g-2 align-items-end mb-4 d-print-none">
@@ -199,9 +195,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="12" class="text-center text-body-secondary py-4">В выбранном участке пока нет комнат.</td>
-                </tr>
+                {% include 'includes/_empty_state.html' with colspan=12 icon='bi-door-closed' title='В выбранном участке пока нет комнат.' compact=1 %}
                 {% endfor %}
             </tbody>
         </table>

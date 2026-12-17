@@ -20,11 +20,7 @@
     </button>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small d-print-none">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <!-- Форма создания новой сметы -->
@@ -106,9 +102,7 @@
                             </td>
                         </tr>
                         {% empty %}
-                        <tr>
-                            <td colspan="6" class="text-center text-body-secondary py-4">Смет пока нет. Создайте первую слева.</td>
-                        </tr>
+                        {% include 'includes/_empty_state.html' with colspan=6 icon='bi-calculator' title='Смет пока нет. Создайте первую слева.' compact=1 %}
                         {% endfor %}
                     </tbody>
                     {% if budgets %}

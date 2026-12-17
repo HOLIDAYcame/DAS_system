@@ -14,11 +14,7 @@
     {% endif %}
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <ul class="nav nav-pills mb-3" role="tablist">
     <li class="nav-item">
@@ -98,7 +94,7 @@
                             <td class="text-body-secondary">{{ item.ip_address|default:"—" }}</td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="5" class="text-center text-body-secondary py-4">Записей в журнале аудита пока нет.</td></tr>
+                        {% include 'includes/_empty_state.html' with colspan=5 icon='bi-journal-x' title='Записей в журнале аудита пока нет.' compact=1 %}
                         {% endfor %}
                     </tbody>
                 </table>
@@ -132,7 +128,7 @@
                     </form>
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary py-4">Удалённых актов нет.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-file-earmark-x' title='Удалённых актов нет.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>

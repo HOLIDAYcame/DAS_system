@@ -57,7 +57,7 @@
             </div>
         </div>
         {% empty %}
-            <p class="text-muted">Мероприятий пока нет.</p>
+            {% include 'includes/_empty_state.html' with icon='bi-calendar-x' title='Мероприятий пока нет.' compact=1 %}
         {% endfor %}
     </div>
 
@@ -89,7 +89,7 @@
             </div>
         </div>
         {% empty %}
-            <p class="text-muted">Новостей пока нет.</p>
+            {% include 'includes/_empty_state.html' with icon='bi-newspaper' title='Новостей пока нет.' compact=1 %}
         {% endfor %}
     </div>
 </div>

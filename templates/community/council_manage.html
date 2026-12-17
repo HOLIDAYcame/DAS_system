@@ -15,11 +15,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <!-- Левая колонка: Назначить нового члена СС -->
@@ -157,7 +153,7 @@
                     </form>
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary small py-4">Карточек состава пока нет.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-people' title='Карточек состава пока нет.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>

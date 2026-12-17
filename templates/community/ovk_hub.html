@@ -15,11 +15,7 @@
     {% endif %}
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Статус кворума и голосования -->
 <div class="card shadow-sm mb-4">
@@ -121,7 +117,7 @@
 </div>
 {% empty %}
 <div class="card shadow-sm">
-    <div class="card-body text-center text-body-secondary py-4">Бюллетени для голосования ещё не добавлены.</div>
+    {% include 'includes/_empty_state.html' with icon='bi-ui-checks' title='Бюллетени для голосования ещё не добавлены.' %}
 </div>
 {% endfor %}
 {% endblock %}

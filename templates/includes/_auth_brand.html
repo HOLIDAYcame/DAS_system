@@ -1,0 +1,31 @@
+<aside class="das-auth-brand" aria-label="О системе">
+    <div class="das-auth-brand-head">
+        {% if dorm_settings.logo_url %}
+            <img src="{{ dorm_settings.logo_url }}" alt="Логотип {{ dorm_settings.dorm_name|default:'ДАС' }}" class="das-auth-brand-logo">
+        {% else %}
+            <span class="das-auth-brand-mark" aria-hidden="true"><i class="bi bi-buildings"></i></span>
+        {% endif %}
+        <div class="min-w-0">
+            <div class="das-auth-brand-eyebrow">{{ dorm_settings.dorm_name|default:"ДАС № 2" }}</div>
+            <div class="das-auth-brand-univ">{{ dorm_settings.university_name|default:"КНИТУ" }}</div>
+        </div>
+    </div>
+
+    <div class="das-auth-brand-copy">
+        <span class="das-auth-brand-kicker"><i class="bi bi-stars" aria-hidden="true"></i>Личный кабинет проживающего</span>
+        <h2 class="das-auth-brand-title">Общежитие под рукой — от заселения до выпуска</h2>
+        <p class="das-auth-brand-desc">Пропуск, ремонт, дежурства, новости и связь со студсоветом в одном месте.</p>
+    </div>
+
+    <ul class="das-auth-brand-features">
+        <li><span aria-hidden="true"><i class="bi bi-qr-code"></i></span>Электронный пропуск и гости</li>
+        <li><span aria-hidden="true"><i class="bi bi-wrench-adjustable"></i></span>Заявки на ремонт и графики дежурств</li>
+        <li><span aria-hidden="true"><i class="bi bi-chat-square-text"></i></span>Сообщения, новости и мероприятия</li>
+        <li><span aria-hidden="true"><i class="bi bi-shield-check"></i></span>Заявки и документы под контролем</li>
+    </ul>
+
+    <div class="das-auth-brand-foot">
+        <i class="bi bi-lock" aria-hidden="true"></i>
+        <span>Доступ открыт только проживающим и сотрудникам общежития.</span>
+    </div>
+</aside>

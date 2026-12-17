@@ -5,11 +5,7 @@
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-5">
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-info py-2 small">{{ message }}</div>
-            {% endfor %}
-        {% endif %}
+        {% include 'includes/_messages.html' %}
 
         <!-- Карточка электронного пропуска -->
         <div class="card shadow border-0 overflow-hidden mb-3">

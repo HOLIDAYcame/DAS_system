@@ -19,11 +19,7 @@
     {% endif %}
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Выбор конференции или создание новой -->
 <div class="row g-3 mb-4">
@@ -65,7 +61,7 @@
                         </span>
                     </a>
                     {% empty %}
-                    <div class="small text-body-secondary">Конференций пока нет.</div>
+                    {% include 'includes/_empty_state.html' with icon='bi-people' title='Конференций пока нет.' compact=1 %}
                     {% endfor %}
                 </div>
             </div>
@@ -229,7 +225,7 @@
                 </form>
             </div>
             {% empty %}
-            <div class="small text-body-secondary">Кандидаты ещё не добавлены.</div>
+            {% include 'includes/_empty_state.html' with icon='bi-person-x' title='Кандидаты ещё не добавлены.' compact=1 %}
             {% endfor %}
         </div>
         {% if can_manage_council and item.winner %}

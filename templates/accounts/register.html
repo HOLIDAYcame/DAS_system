@@ -2,165 +2,207 @@
 {% block title %}Регистрация при заселении{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center my-4">
-    <div class="col-lg-8">
-        <div class="card shadow border-0 rounded-4">
-            <div class="card-body p-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div>
-                        <h4 class="fw-bold mb-0">Регистрация при заселении</h4>
-                        <small class="text-body-secondary">После проверки данных студсоветом вам откроется доступ к системе</small>
+<div class="das-auth-page">
+    <div class="das-auth-shell das-auth-shell-register">
+        {% include 'includes/_auth_brand.html' %}
+
+        <section class="das-auth-panel" aria-labelledby="registerTitle">
+            <div class="das-auth-topbar">
+                <span class="das-auth-kicker"><i class="bi bi-person-plus" aria-hidden="true"></i>Заселение в общежитие</span>
+                {% include 'includes/_theme_toggle.html' %}
+            </div>
+
+            <div class="das-auth-heading">
+                <div>
+                    <h1 class="das-auth-title" id="registerTitle">Регистрация при заселении</h1>
+                    <p class="das-auth-subtitle">Заполните карточку и приложите документы — студсовет проверит данные и откроет доступ к системе.</p>
+                </div>
+                <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-sm das-auth-back">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>Ко входу
+                </a>
+            </div>
+
+            {% if error %}
+                <div class="alert alert-danger das-auth-alert d-flex align-items-start gap-2" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+                    <span>{{ error }}</span>
+                </div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data" id="registerForm" class="das-auth-form das-register-form">
+                {% csrf_token %}
+
+                <div class="das-form-section">
+                    <div class="das-form-section-head">
+                        <span class="das-form-step" aria-hidden="true">1</span>
+                        <div>
+                            <h2 class="das-form-section-title">Данные для входа</h2>
+                            <p class="das-form-section-sub">Логин должен быть свободен, пароль — не короче 5 символов.</p>
+                        </div>
                     </div>
-                    <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-sm">Назад ко входу</a>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="regUsername" class="form-label">Логин *</label>
+                            <input type="text" id="regUsername" name="username" value="{{ post.username|default:'' }}" class="form-control form-control-sm" required autocomplete="username">
+                            <div id="usernameHint" class="small mt-1" aria-live="polite"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="regPass1" class="form-label">Пароль (от 5 символов) *</label>
+                            <input type="password" id="regPass1" name="password" minlength="5" class="form-control form-control-sm" required autocomplete="new-password">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="regPass2" class="form-label">Подтверждение пароля *</label>
+                            <input type="password" id="regPass2" name="password2" minlength="5" class="form-control form-control-sm" required autocomplete="new-password">
+                            <div id="passHint" class="small mt-1" aria-live="polite"></div>
+                        </div>
+                    </div>
                 </div>
 
-                {% if error %}
-                    <div class="alert alert-danger py-2 small">{{ error }}</div>
-                {% endif %}
-
-                <form method="post" enctype="multipart/form-data" id="registerForm">
-                    {% csrf_token %}
-
-                    <h6 class="text-primary fw-bold mt-3 mb-2">1. Данные для входа</h6>
-                    <div class="row g-2 mb-3">
+                <div class="das-form-section">
+                    <div class="das-form-section-head">
+                        <span class="das-form-step" aria-hidden="true">2</span>
+                        <div>
+                            <h2 class="das-form-section-title">Личная карточка</h2>
+                            <p class="das-form-section-sub">Эти данные попадут в базу проживающих и карточку студента.</p>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
                         <div class="col-md-4">
-                            <label class="form-label small mb-1">Логин *</label>
-                            <input type="text" id="regUsername" name="username" value="{{ post.username|default:'' }}" class="form-control form-control-sm" required>
-                            <div id="usernameHint" class="small mt-1"></div>
+                            <label for="regLastName" class="form-label">Фамилия *</label>
+                            <input id="regLastName" type="text" name="last_name" value="{{ post.last_name|default:'' }}" class="form-control form-control-sm" required autocomplete="family-name">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small mb-1">Пароль (от 5 символов) *</label>
-                            <input type="password" id="regPass1" name="password" minlength="5" class="form-control form-control-sm" required>
+                            <label for="regFirstName" class="form-label">Имя *</label>
+                            <input id="regFirstName" type="text" name="first_name" value="{{ post.first_name|default:'' }}" class="form-control form-control-sm" required autocomplete="given-name">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small mb-1">Подтверждение пароля *</label>
-                            <input type="password" id="regPass2" name="password2" minlength="5" class="form-control form-control-sm" required>
-                            <div id="passHint" class="small mt-1"></div>
+                            <label for="regPatronymic" class="form-label">Отчество</label>
+                            <input id="regPatronymic" type="text" name="patronymic" value="{{ post.patronymic|default:'' }}" class="form-control form-control-sm" autocomplete="additional-name">
                         </div>
                     </div>
 
-                    <h6 class="text-primary fw-bold mt-3 mb-2">2. Личная карточка</h6>
-                    <div class="row g-2 mb-2">
+                    <div class="row g-3 mb-3">
                         <div class="col-md-4">
-                            <label class="form-label small mb-1">Фамилия *</label>
-                            <input type="text" name="last_name" value="{{ post.last_name|default:'' }}" class="form-control form-control-sm" required>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small mb-1">Имя *</label>
-                            <input type="text" name="first_name" value="{{ post.first_name|default:'' }}" class="form-control form-control-sm" required>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small mb-1">Отчество</label>
-                            <input type="text" name="patronymic" value="{{ post.patronymic|default:'' }}" class="form-control form-control-sm">
-                        </div>
-                    </div>
-
-                    <div class="row g-2 mb-2">
-                        <div class="col-md-4">
-                            <label class="form-label small mb-1">Семейное положение *</label>
-                            <select name="marital_status" class="form-select form-select-sm">
+                            <label for="regMarital" class="form-label">Семейное положение *</label>
+                            <select id="regMarital" name="marital_status" class="form-select form-select-sm">
                                 {% for code, label in marital_choices %}
                                     <option value="{{ code }}" {% if post.marital_status == code %}selected{% endif %}>{{ label }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small mb-1">Пол *</label>
-                            <select name="gender" class="form-select form-select-sm" required>
+                            <label for="regGender" class="form-label">Пол *</label>
+                            <select id="regGender" name="gender" class="form-select form-select-sm" required>
                                 <option value="">— Выберите —</option>
                                 <option value="M" {% if post.gender == 'M' %}selected{% endif %}>Мужской</option>
                                 <option value="F" {% if post.gender == 'F' %}selected{% endif %}>Женский</option>
                             </select>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label small mb-1">Дата рождения *</label>
-                            <input type="date" name="birth_date" value="{{ post.birth_date|default:'' }}" class="form-control form-control-sm" required>
+                        <div class="col-md-5 col-lg-4">
+                            <label for="regBirthDate" class="form-label">Дата рождения *</label>
+                            <input id="regBirthDate" type="date" name="birth_date" value="{{ post.birth_date|default:'' }}" class="form-control form-control-sm" required autocomplete="bday">
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label small mb-1">Телефон *</label>
-                            <input type="text" name="phone" value="{{ post.phone|default:'' }}" placeholder="+7..." class="form-control form-control-sm" required>
+                        <div class="col-md-12 col-lg-4">
+                            <label for="regPhone" class="form-label">Телефон *</label>
+                            <input id="regPhone" type="tel" name="phone" value="{{ post.phone|default:'' }}" placeholder="+7..." class="form-control form-control-sm" required autocomplete="tel">
                         </div>
                     </div>
 
-                    <div class="row g-2 mb-2">
+                    <div class="row g-3 mb-3">
                         <div class="col-md-4">
-                            <label class="form-label small mb-1">Номер учебной группы *</label>
+                            <label for="regGroup" class="form-label">Номер учебной группы *</label>
                             <input type="text" id="regGroup" name="group_number" value="{{ post.group_number|default:'' }}" placeholder="Напр. 261-021" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-2">
-                            <label class="form-label small mb-1">Курс *</label>
+                            <label for="regCourse" class="form-label">Курс *</label>
                             <input type="number" id="regCourse" name="course" value="{{ post.course|default:1 }}" min="1" max="6" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small mb-1">Номер ДАС *</label>
+                            <label for="regDorm" class="form-label">Номер ДАС *</label>
                             <input type="number" id="regDorm" name="dorm_number" value="{{ post.dorm_number|default:2 }}" min="1" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label small mb-1">Дата вселения</label>
-                            <input type="text" value="{{ today|date:'d.m.Y' }}" class="form-control form-control-sm" disabled>
+                            <label for="regMoveIn" class="form-label">Дата вселения</label>
+                            <input id="regMoveIn" type="text" value="{{ today|date:'d.m.Y' }}" class="form-control form-control-sm" disabled>
                         </div>
                     </div>
 
-                    <div class="row g-2 mb-3">
+                    <div class="row g-3">
                         <div class="col-md-5">
-                            <label class="form-label small mb-1">Серия и номер паспорта *</label>
-                            <input type="text" name="passport_number" value="{{ post.passport_number|default:'' }}" placeholder="0000 000000" class="form-control form-control-sm" required>
+                            <label for="regPassport" class="form-label">Серия и номер паспорта *</label>
+                            <input id="regPassport" type="text" name="passport_number" value="{{ post.passport_number|default:'' }}" placeholder="0000 000000" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-7">
-                            <label class="form-label small mb-1">Домашний адрес *</label>
-                            <input type="text" name="home_address" value="{{ post.home_address|default:'' }}" class="form-control form-control-sm" required>
+                            <label for="regAddress" class="form-label">Домашний адрес *</label>
+                            <input id="regAddress" type="text" name="home_address" value="{{ post.home_address|default:'' }}" class="form-control form-control-sm" required autocomplete="street-address">
                         </div>
                     </div>
+                </div>
 
-                    <h6 class="text-primary fw-bold mt-3 mb-2">3. Документы (фото или PDF)</h6>
-                    <div class="row g-2 mb-3">
+                <div class="das-form-section">
+                    <div class="das-form-section-head">
+                        <span class="das-form-step" aria-hidden="true">3</span>
+                        <div>
+                            <h2 class="das-form-section-title">Документы</h2>
+                            <p class="das-form-section-sub">Загрузите фото или PDF — все поля обязательны.</p>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
                         <div class="col-md-6">
-                            <label class="form-label small mb-1">Справка 086/у *</label>
-                            <input type="file" name="doc_med_086" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                            <label for="regDocMed" class="form-label">Справка 086/у *</label>
+                            <input id="regDocMed" type="file" name="doc_med_086" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label small mb-0">Чек об оплате *</label>
-                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#paymentGuideModal">
-                                    <i class="bi bi-qr-code me-1"></i>Как оплатить?
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <label for="regDocPayment" class="form-label mb-0">Чек об оплате *</label>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold das-auth-link" data-bs-toggle="modal" data-bs-target="#paymentGuideModal">
+                                    <i class="bi bi-qr-code me-1" aria-hidden="true"></i>Как оплатить?
                                 </button>
                             </div>
-                            <input type="file" name="doc_payment_receipt" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                            <input id="regDocPayment" type="file" name="doc_payment_receipt" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small mb-1">Ксерокопия паспорта *</label>
-                            <input type="file" name="doc_passport" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                            <label for="regDocPassport" class="form-label">Ксерокопия паспорта *</label>
+                            <input id="regDocPassport" type="file" name="doc_passport" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small mb-1">Флюорография *</label>
-                            <input type="file" name="doc_fluorography" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                            <label for="regDocFluor" class="form-label">Флюорография *</label>
+                            <input id="regDocFluor" type="file" name="doc_fluorography" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small mb-1">СНИЛС *</label>
-                            <input type="file" name="doc_snils" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                            <label for="regDocSnils" class="form-label">СНИЛС *</label>
+                            <input id="regDocSnils" type="file" name="doc_snils" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small mb-1">Справка от дерматолога *</label>
-                            <input type="file" name="doc_dermatologist" accept=".pdf,image/*" class="form-control form-control-sm" required>
+                            <label for="regDocDerm" class="form-label">Справка от дерматолога *</label>
+                            <input id="regDocDerm" type="file" name="doc_dermatologist" accept=".pdf,image/*" class="form-control form-control-sm" required>
                         </div>
                     </div>
 
-                    <div class="row g-2 mb-4">
+                    <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label small mb-1">Дата справки 086/у *</label>
-                            <input type="date" name="med_086_date" value="{{ post.med_086_date|default:'' }}" class="form-control form-control-sm" required>
+                            <label for="regMedDate" class="form-label">Дата справки 086/у *</label>
+                            <input id="regMedDate" type="date" name="med_086_date" value="{{ post.med_086_date|default:'' }}" class="form-control form-control-sm" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small mb-1">Дата прохождения флюорографии *</label>
-                            <input type="date" name="fluorography_date" value="{{ post.fluorography_date|default:'' }}" class="form-control form-control-sm" required>
-                            <div class="form-text" style="font-size: 0.72rem;">Срок действия (1 год) рассчитается автоматически.</div>
+                            <label for="regFluorDate" class="form-label">Дата прохождения флюорографии *</label>
+                            <input id="regFluorDate" type="date" name="fluorography_date" value="{{ post.fluorography_date|default:'' }}" class="form-control form-control-sm" required>
+                            <div class="form-text">Срок действия (1 год) рассчитается автоматически.</div>
                         </div>
                     </div>
+                </div>
 
-                    <button type="submit" class="btn btn-primary w-100 fw-semibold">Отправить карточку на проверку</button>
-                </form>
-            </div>
-        </div>
+                <div class="das-register-submit">
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                        <i class="bi bi-send-check me-1" aria-hidden="true"></i>Отправить карточку на проверку
+                    </button>
+                    <p class="das-auth-legal mb-0">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                        <span>После проверки студсоветом вам откроется вход в личный кабинет.</span>
+                    </p>
+                </div>
+            </form>
+        </section>
     </div>
 </div>
 

@@ -9,11 +9,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 {% if can_manage %}
 <!-- Блок для вахты: Разрешённые гости на сегодня -->
@@ -66,7 +62,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="5" class="text-center text-body-secondary py-3">На сегодня одобренных визитов нет.</td></tr>
+                {% include 'includes/_empty_state.html' with colspan=5 icon='bi-door-open' title='На сегодня одобренных визитов нет.' compact=1 %}
                 {% endfor %}
             </tbody>
         </table>
@@ -157,7 +153,7 @@
                     </div>
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary py-4 small">Заявок на гостей пока нет.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-door-open' title='Заявок на гостей пока нет.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>

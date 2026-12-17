@@ -2,11 +2,7 @@
 {% block title %}Акты о нарушениях{% endblock %}
 
 {% block content %}
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 <div class="row g-4">
     <div class="col-md-4">
         <div class="card shadow-sm">
@@ -91,9 +87,7 @@
                                 </td>
                             </tr>
                             {% empty %}
-                            <tr>
-                                <td colspan="4" class="text-center text-body-secondary py-4">Актов по вашему запросу не найдено.</td>
-                            </tr>
+                            {% include 'includes/_empty_state.html' with colspan=4 icon='bi-search' title='Актов по вашему запросу не найдено.' compact=1 %}
                             {% endfor %}
                         </tbody>
                     </table>

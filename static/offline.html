@@ -16,8 +16,8 @@
             align-items: center;
             justify-content: center;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
-            background: #f3f5f9;
-            color: #1f2937;
+            background: #f4f6fb;
+            color: #0f172a;
             padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
             text-align: center;
             -webkit-text-size-adjust: 100%;
@@ -26,9 +26,10 @@
             width: 100%;
             max-width: 420px;
             background: #ffffff;
+            border: 1px solid #e2e8f0;
             border-radius: 20px;
             padding: 28px 20px;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 23, 42, 0.08);
         }
         .icon {
             width: 72px;
@@ -44,7 +45,7 @@
             line-height: 1;
         }
         h1 { font-size: 1.25rem; margin: 0 0 8px; }
-        p { margin: 0 0 20px; color: #6b7280; font-size: 0.95rem; line-height: 1.5; }
+        p { margin: 0 0 20px; color: #64748b; font-size: 0.95rem; line-height: 1.5; }
         .actions { display: flex; flex-direction: column; gap: 10px; }
         .btn {
             display: flex;
@@ -64,12 +65,12 @@
         }
         .btn-primary { background: #6366f1; color: #ffffff; }
         .btn-outline { background: #ffffff; color: #374151; border-color: #d1d5db; }
-        .hint { margin: 16px 0 0; font-size: 0.82rem; color: #9ca3af; }
+        .hint { margin: 16px 0 0; font-size: 0.82rem; color: #94a3b8; }
         @media (prefers-color-scheme: dark) {
-            body { background: #0f1117; color: #f3f4f6; }
-            .card { background: #1b1f2a; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
-            p { color: #9ca3af; }
-            .btn-outline { background: #1b1f2a; color: #e5e7eb; border-color: #374151; }
+            body { background: #0b1120; color: #f1f5f9; }
+            .card { background: #111827; border-color: rgba(148, 163, 184, 0.16); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42); }
+            p { color: #94a3b8; }
+            .btn-outline { background: #111827; color: #f1f5f9; border-color: rgba(148, 163, 184, 0.32); }
         }
     </style>
 </head>

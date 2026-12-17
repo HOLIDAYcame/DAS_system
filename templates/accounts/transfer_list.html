@@ -12,11 +12,7 @@
     {% endif %}
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     {% if profile %}
@@ -105,7 +101,7 @@
         </div>
         {% empty %}
         <div class="card shadow-sm">
-            <div class="card-body text-center text-body-secondary small py-4">Заявок на переселение пока нет.</div>
+            {% include 'includes/_empty_state.html' with icon='bi-inbox' title='Заявок на переселение пока нет.' %}
         </div>
         {% endfor %}
     </div>

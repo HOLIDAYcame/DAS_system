@@ -4,11 +4,7 @@
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-md-7 col-lg-5">
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-info py-2 small">{{ message }}</div>
-            {% endfor %}
-        {% endif %}
+        {% include 'includes/_messages.html' %}
 
         <div class="card shadow border-0 overflow-hidden">
             <div class="p-3 text-white text-center {% if is_valid_today %}bg-success{% elif visit.status == 'pending' %}bg-warning text-dark{% else %}bg-danger{% endif %}">

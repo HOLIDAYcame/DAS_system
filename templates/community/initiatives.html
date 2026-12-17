@@ -9,11 +9,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <!-- Форма подачи идеи / анонимного обращения -->
@@ -114,7 +110,7 @@
         </div>
         {% empty %}
         <div class="card shadow-sm">
-            <div class="card-body text-center text-body-secondary small py-4">Инициатив пока нет. Станьте первым!</div>
+            {% include 'includes/_empty_state.html' with icon='bi-lightbulb' title='Инициатив пока нет. Станьте первым!' %}
         </div>
         {% endfor %}
 
@@ -161,7 +157,7 @@
                         </form>
                     </div>
                     {% empty %}
-                    <div class="list-group-item text-center text-body-secondary small py-3">Новых анонимных обращений нет.</div>
+                    <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-chat-left-text' title='Новых анонимных обращений нет.' compact=1 %}</div>
                     {% endfor %}
                 </div>
 
@@ -176,7 +172,7 @@
                         {% if ap.staff_reply %}<div class="text-body-secondary">Пометка: {{ ap.staff_reply }}</div>{% endif %}
                     </div>
                     {% empty %}
-                    <div class="list-group-item text-center text-body-secondary small py-3">Решённых обращений пока нет.</div>
+                    <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-chat-left-text' title='Решённых обращений пока нет.' compact=1 %}</div>
                     {% endfor %}
                 </div>
             </div>

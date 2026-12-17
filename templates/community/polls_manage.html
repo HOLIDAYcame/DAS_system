@@ -8,11 +8,7 @@
     <small class="text-body-secondary">Интерактивные опросы для всех студентов + случайный выбор счастливчика для раздатки</small>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <div class="col-lg-4">
@@ -98,7 +94,7 @@
         </div>
         {% empty %}
         <div class="card shadow-sm">
-            <div class="card-body text-center text-body-secondary py-4">Опросов пока нет. Создайте первый слева.</div>
+            {% include 'includes/_empty_state.html' with icon='bi-ui-checks' title='Опросов пока нет. Создайте первый слева.' %}
         </div>
         {% endfor %}
     </div>

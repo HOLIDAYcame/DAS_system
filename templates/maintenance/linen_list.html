@@ -2,11 +2,7 @@
 {% block title %}Журнал белья{% endblock %}
 
 {% block content %}
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <div class="col-md-4">
@@ -96,7 +92,7 @@
                                 </td>
                             </tr>
                             {% empty %}
-                            <tr><td colspan="5" class="text-center text-body-secondary py-4">Записей не найдено.</td></tr>
+                            {% include 'includes/_empty_state.html' with colspan=5 icon='bi-search' title='Записей не найдено.' compact=1 %}
                             {% endfor %}
                         </tbody>
                     </table>

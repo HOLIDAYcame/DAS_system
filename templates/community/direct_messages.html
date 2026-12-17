@@ -35,7 +35,9 @@
                         </div>
                     </a>
                     {% endfor %}
-                    <div id="noUserFound" class="text-body-secondary small text-center py-2 d-none">Никого не найдено</div>
+                    <div id="noUserFound" class="das-empty-state das-empty-state-compact d-none">
+                        <div class="das-empty-title">Никого не найдено</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -62,7 +64,7 @@
                 {% endif %}
             </a>
             {% empty %}
-            <div class="list-group-item text-body-secondary small text-center py-3">Диалогов пока нет. Введите имя, роль или комнату выше.</div>
+            <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-chat-dots' title='Диалогов пока нет. Введите имя, роль или комнату выше.' compact=1 %}</div>
             {% endfor %}
         </div>
     </div>
@@ -88,7 +90,7 @@
                     <small class="text-body-secondary" style="font-size: 0.72rem;">{{ m.created_at|date:"d.m H:i" }}</small>
                 </div>
                 {% empty %}
-                <p class="text-center text-body-secondary small mt-5">Сообщений пока нет. Напишите первым!</p>
+                {% include 'includes/_empty_state.html' with icon='bi-chat-dots' title='Сообщений пока нет. Напишите первым!' compact=1 %}
                 {% endfor %}
             </div>
 

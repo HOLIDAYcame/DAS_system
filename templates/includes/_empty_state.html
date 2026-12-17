@@ -1,0 +1,31 @@
+{% comment %}
+Переиспользуемое пустое состояние.
+Параметры:
+  title        — основной текст (обязателен по смыслу, есть fallback);
+  text         — пояснение (необязательно);
+  icon         — класс Bootstrap Icons (например, bi-inbox);
+  colspan      — если задан, выводится как строка таблицы;
+  compact      — компактный вариант (1/True);
+  action_url   — ссылка кнопки действия (необязательно);
+  action_label — текст кнопки действия (необязательно);
+  row_id       — id для строки таблицы (необязательно).
+{% endcomment %}
+{% if colspan %}
+<tr class="das-empty-row"{% if row_id %} id="{{ row_id }}"{% endif %}>
+    <td colspan="{{ colspan }}">
+        <div class="das-empty-state{% if compact %} das-empty-state-compact{% endif %}">
+            <div class="das-empty-icon" aria-hidden="true"><i class="bi {{ icon|default:'bi-inbox' }}"></i></div>
+            <div class="das-empty-title">{{ title|default:"Пока пусто" }}</div>
+            {% if text %}<p class="das-empty-text">{{ text }}</p>{% endif %}
+            {% if action_url and action_label %}<a href="{{ action_url }}" class="btn btn-primary btn-sm mt-2">{{ action_label }}</a>{% endif %}
+        </div>
+    </td>
+</tr>
+{% else %}
+<div class="das-empty-state{% if compact %} das-empty-state-compact{% endif %}">
+    <div class="das-empty-icon" aria-hidden="true"><i class="bi {{ icon|default:'bi-inbox' }}"></i></div>
+    <div class="das-empty-title">{{ title|default:"Пока пусто" }}</div>
+    {% if text %}<p class="das-empty-text">{{ text }}</p>{% endif %}
+    {% if action_url and action_label %}<a href="{{ action_url }}" class="btn btn-primary btn-sm mt-2">{{ action_label }}</a>{% endif %}
+</div>
+{% endif %}

@@ -28,47 +28,58 @@
 </style>
 
 <!-- Шапка гостя -->
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-3 mb-4 border-bottom">
-    <div class="d-flex align-items-center gap-2">
+<header class="das-guest-header">
+    <div class="das-guest-brand">
         {% if dorm_settings.logo_url %}
-            <img src="{{ dorm_settings.logo_url }}" alt="Логотип" style="height: 56px; width: auto; object-fit: contain;">
+            <img src="{{ dorm_settings.logo_url }}" alt="Логотип" class="das-guest-logo">
         {% else %}
-            <i class="bi bi-building-fill fs-3 text-primary"></i>
+            <span class="das-guest-logo-mark" aria-hidden="true"><i class="bi bi-buildings"></i></span>
         {% endif %}
-        <div>
-            <h5 class="mb-0 fw-bold">{{ dorm_settings.dorm_name|default:"ДАС № 2" }}</h5>
-            <small class="text-body-secondary">Гостевой режим · Гид первокурсника</small>
+        <div class="min-w-0">
+            <div class="das-guest-dorm">{{ dorm_settings.dorm_name|default:"ДАС № 2" }}</div>
+            <div class="das-guest-sub">Гостевой режим · Гид первокурсника</div>
         </div>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <button id="themeToggle" type="button" class="btn btn-outline-secondary btn-sm" title="Сменить тему">
-            <i class="bi bi-moon-stars" id="themeIcon"></i>
+    <div class="das-guest-actions">
+        <button id="themeToggle" type="button" class="btn btn-sm theme-toggle" title="Сменить тему" aria-label="Сменить тему">
+            <i class="bi bi-moon-stars" id="themeIcon" aria-hidden="true"></i>
         </button>
         {% if user.is_authenticated %}
-            <a href="{% url 'dashboard' %}" class="btn btn-primary btn-sm">В личный кабинет</a>
+            <a href="{% url 'dashboard' %}" class="btn btn-primary btn-sm"><i class="bi bi-grid-1x2 me-1" aria-hidden="true"></i>В личный кабинет</a>
         {% else %}
-            <a href="{% url 'login' %}" class="btn btn-primary btn-sm">Войти в аккаунт</a>
+            <a href="{% url 'login' %}" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Войти в аккаунт</a>
         {% endif %}
     </div>
-</div>
+</header>
 
 <!-- Приветственный баннер -->
-<div class="card border-0 shadow-sm mb-4 overflow-hidden">
-    <img src="{% static 'img/guide/banner.jpg' %}" alt="Добро пожаловать" class="w-100" style="max-height: 280px; object-fit: cover;" onerror="this.style.display='none'">
-    <div class="card-body p-4">
-        <h3 class="fw-bold mb-1">Добро пожаловать в {{ dorm_settings.dorm_name|default:"ДАС № 2" }}!</h3>
-        <p class="text-body-secondary mb-0">
+<section class="das-guest-hero" aria-labelledby="guestHeroTitle">
+    <div class="das-guest-hero-body">
+        <span class="das-guest-hero-kicker"><i class="bi bi-stars" aria-hidden="true"></i>Гид первокурсника</span>
+        <h1 class="das-guest-hero-title" id="guestHeroTitle">Добро пожаловать в {{ dorm_settings.dorm_name|default:"ДАС № 2" }}!</h1>
+        <p class="das-guest-hero-text">
             Здесь собрано всё самое важное для заселения и первых недель в общежитии: документы, устройство этажей, правила и контакты.
         </p>
+        <div class="das-guest-hero-actions">
+            <a href="#guideGallery" class="btn btn-primary"><i class="bi bi-images me-1" aria-hidden="true"></i>Памятки в картинках</a>
+            <a href="#guideArticles" class="btn btn-outline-primary"><i class="bi bi-journal-text me-1" aria-hidden="true"></i>Документы и правила</a>
+        </div>
     </div>
-</div>
+    <div class="das-guest-hero-media">
+        <span class="das-guest-hero-placeholder" aria-hidden="true"><i class="bi bi-buildings"></i></span>
+        <img src="{% static 'img/guide/banner.jpg' %}" alt="Общежитие {{ dorm_settings.dorm_name|default:'ДАС № 2' }}" onerror="this.style.display='none'">
+    </div>
+</section>
 
 <!-- Галерея карточек-памяток -->
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <h4 class="mb-0">Памятки в картинках</h4>
+<div class="das-guest-section-head">
+    <div>
+        <span class="das-guest-section-eyebrow">Быстрый старт</span>
+        <h2 class="das-guest-section-title">Памятки в картинках</h2>
+    </div>
     <div class="d-flex gap-1">
-        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollGallery(-300)"><i class="bi bi-chevron-left"></i></button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollGallery(300)"><i class="bi bi-chevron-right"></i></button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollGallery(-300)" aria-label="Предыдущие памятки"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollGallery(300)" aria-label="Следующие памятки"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
     </div>
 </div>
 <div class="guide-gallery mb-4" id="guideGallery">
@@ -84,7 +95,12 @@
 
 <!-- Текстовые карточки Гида первокурсника -->
 {% include "community/_routes_card.html" %}
-<h4 class="mb-3">Гид первокурсника и документы</h4>
+<div id="guideArticles" class="das-guest-section-head mt-2 mb-3">
+    <div>
+        <span class="das-guest-section-eyebrow">Полезно знать</span>
+        <h2 class="das-guest-section-title">Гид первокурсника и документы</h2>
+    </div>
+</div>
 <div class="row g-3 mb-5">
     {% for item in guide_articles %}
     <div class="col-md-6">
@@ -96,12 +112,12 @@
         </div>
     </div>
     {% empty %}
-    <div class="col-12 text-body-secondary small">Материалы гида пока не добавлены.</div>
+    <div class="col-12">{% include 'includes/_empty_state.html' with icon='bi-book' title='Материалы гида пока не добавлены.' compact=1 %}</div>
     {% endfor %}
 </div>
 
 <!-- Нижний блок: контакты по всем вопросам и ссылка на сообщество -->
-<div class="card shadow-sm border-0 bg-body">
+<div class="card shadow-sm border-0 bg-body das-guest-contact mb-5">
     <div class="card-body p-4">
         <div class="row g-4 align-items-center">
             <div class="col-md-7">

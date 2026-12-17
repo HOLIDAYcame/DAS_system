@@ -23,6 +23,10 @@
   --sk-base: #242a33;
   --sk-hi: #343c48;
 }
+html[data-ui-style] .das-skeleton {
+  --sk-base: var(--das-surface-3);
+  --sk-hi: var(--das-surface-2);
+}
 @keyframes dasShimmer {
   0% { background-position: 100% 50%; }
   100% { background-position: 0 50%; }

@@ -7,11 +7,7 @@
     <small class="text-body-secondary">Совместное заполнение по 6 направлениям и выгрузка официального документа в .docx</small>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <div class="col-lg-4">
@@ -73,9 +69,7 @@
                             </td>
                         </tr>
                         {% empty %}
-                        <tr>
-                            <td colspan="4" class="text-center text-body-secondary py-4">Планов работы пока нет. Создайте первый слева.</td>
-                        </tr>
+                        {% include 'includes/_empty_state.html' with colspan=4 icon='bi-kanban' title='Планов работы пока нет. Создайте первый слева.' compact=1 %}
                         {% endfor %}
                     </tbody>
                 </table>

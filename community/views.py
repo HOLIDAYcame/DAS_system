@@ -2880,18 +2880,20 @@ def pwa_manifest(request):
 def pwa_service_worker(request):
     """Service Worker: оффлайн-доступ к пропуску, кэш статики и оффлайн-страница."""
     js_code = r"""
-const SW_VERSION = 'v6';
+const SW_VERSION = 'v11';
 const STATIC_CACHE = 'das-static-' + SW_VERSION;
 const RUNTIME_CACHE = 'das-runtime-' + SW_VERSION;
 const OFFLINE_URL = '/static/offline.html';
 
 // Оболочка, которая нужна для оффлайн-пропуска (QR рисуется локальным qrcode.min.js)
+// URL должны совпадать с версионированными ссылками в base.html,
+// иначе после обновления CSS/JS пользователь получит старую версию из кэша.
 const PRECACHE_URLS = [
     OFFLINE_URL,
-    '/static/css/themes.css',
-    '/static/css/mobile.css',
-    '/static/css/skeleton.css',
-    '/static/css/design-system.css',
+    '/static/css/themes.css?v=3',
+    '/static/css/mobile.css?v=2',
+    '/static/css/skeleton.css?v=3',
+    '/static/css/design-system.css?v=7',
     '/static/js/qrcode.min.js',
     '/static/img/pwa/icon-192.png',
     '/static/img/pwa/icon-512.png',
@@ -3022,10 +3024,12 @@ self.addEventListener('fetch', (event) => {
     if (url.origin !== self.location.origin) return;
     if (isNoCachePath(url.pathname)) return;
 
-    // Статика и прочие GET: stale-while-revalidate
+    // Статика и прочие GET: stale-while-revalidate.
+    // Для CSS/JS учитываем query-строку версии (?v=...), чтобы после
+    // обновления не отдавать старую версию файла из кэша.
     event.respondWith(
         caches.open(RUNTIME_CACHE).then((cache) =>
-            cache.match(request, { ignoreSearch: true }).then((cached) => {
+            cache.match(request).then((cached) => {
                 const network = fetch(request)
                     .then((response) => {
                         if (response && response.status === 200 && response.type === 'basic') {

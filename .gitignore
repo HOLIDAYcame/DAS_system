@@ -7,3 +7,5 @@ staticfiles/
 .vscode/
 .env
 logs/
+ruff.toml
+CHECKLIST.md

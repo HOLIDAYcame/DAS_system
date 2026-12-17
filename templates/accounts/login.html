@@ -2,52 +2,66 @@
 {% block title %}Вход в систему{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center das-auth-row">
-    <div class="col-12 col-sm-10 col-md-7 col-lg-5">
-        <div class="card das-auth-card border-0">
-            <div class="card-body p-4 p-md-5">
-                <div class="text-center mb-4">
-                    {% if dorm_settings.logo_url %}
-                        <img src="{{ dorm_settings.logo_url }}" alt="Логотип" class="das-auth-logo mb-2">
-                    {% else %}
-                        <i class="bi bi-building-fill fs-1 text-primary"></i>
-                    {% endif %}
-                    <h4 class="fw-bold mt-2 mb-0">{{ dorm_settings.dorm_name|default:"ДАС Система" }}</h4>
-                    <small class="text-body-secondary">Вход в личный кабинет</small>
+<div class="das-auth-page">
+    <div class="das-auth-shell">
+        {% include 'includes/_auth_brand.html' %}
+
+        <section class="das-auth-panel" aria-labelledby="loginTitle">
+            <div class="das-auth-topbar">
+                <span class="das-auth-kicker"><i class="bi bi-shield-lock" aria-hidden="true"></i>Безопасный вход</span>
+                {% include 'includes/_theme_toggle.html' %}
+            </div>
+
+            <h1 class="das-auth-title" id="loginTitle">Вход в систему</h1>
+            <p class="das-auth-subtitle">Введите логин или Email и пароль от личного кабинета.</p>
+
+            {% if form.errors %}
+                <div class="alert alert-danger das-auth-alert d-flex align-items-start gap-2" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+                    <span>Неверный логин или пароль. Проверьте раскладку клавиатуры и попробуйте снова.</span>
                 </div>
-                {% if form.errors %}
-                    <div class="alert alert-danger py-2 small">
-                        Неверный логин или пароль.
+            {% endif %}
+
+            <form method="post" class="das-auth-form">
+                {% csrf_token %}
+                <div class="das-auth-field">
+                    <label for="loginUsername" class="form-label">Логин или Email</label>
+                    <div class="das-input-wrap">
+                        <i class="bi bi-person das-auth-input-icon" aria-hidden="true"></i>
+                        <input id="loginUsername" type="text" name="username" class="form-control" required autofocus autocomplete="username" placeholder="Например, ivanov">
                     </div>
-                {% endif %}
-                <form method="post">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Логин или Email</label>
-                        <input type="text" name="username" class="form-control" required autofocus>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold">Пароль</label>
-                        <input type="password" name="password" class="form-control" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100 fw-semibold">Войти</button>
-                    <div class="text-center mt-2">
-                        <a href="{% url 'password_reset' %}" class="small text-decoration-none">Забыли пароль?</a>
-                    </div>
-                </form>
-                <div class="d-flex align-items-center my-3">
-                    <hr class="flex-grow-1">
-                    <span class="px-2 small text-body-secondary">или</span>
-                    <hr class="flex-grow-1">
                 </div>
-                <a href="{% url 'guest_home' %}" class="btn btn-outline-primary w-100 fw-semibold">
-                    <i class="bi bi-compass me-1"></i>Войти как гость (Гид первокурсника)
+                <div class="das-auth-field">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label for="loginPassword" class="form-label mb-0">Пароль</label>
+                        <a href="{% url 'password_reset' %}" class="das-auth-link small">Забыли пароль?</a>
+                    </div>
+                    <div class="das-input-wrap">
+                        <i class="bi bi-key das-auth-input-icon" aria-hidden="true"></i>
+                        <input id="loginPassword" type="password" name="password" class="form-control" required autocomplete="current-password" placeholder="Ваш пароль">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                    <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Войти
+                </button>
+            </form>
+
+            <div class="das-auth-divider"><span>или</span></div>
+
+            <div class="das-auth-alt">
+                <a href="{% url 'guest_home' %}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-compass" aria-hidden="true"></i>Гид первокурсника
                 </a>
-                <a href="{% url 'register_student' %}" class="btn btn-outline-secondary w-100 fw-semibold mt-2">
-                    <i class="bi bi-person-plus me-1"></i>Регистрация при заселении
+                <a href="{% url 'register_student' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-person-plus" aria-hidden="true"></i>Регистрация при заселении
                 </a>
             </div>
-        </div>
+
+            <p class="das-auth-legal">
+                <i class="bi bi-lock" aria-hidden="true"></i>
+                <span>Данные защищены и доступны только сотрудникам общежития.</span>
+            </p>
+        </section>
     </div>
 </div>
 {% endblock %}

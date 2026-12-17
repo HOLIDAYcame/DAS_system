@@ -89,7 +89,7 @@
                 </div>
             </div>
             {% empty %}
-            <div class="text-body-secondary small">Состав студсовета пока не заполнен.</div>
+            <div class="w-100">{% include 'includes/_empty_state.html' with icon='bi-people' title='Состав студсовета пока не заполнен.' compact=1 %}</div>
             {% endfor %}
         </div>
 
@@ -138,7 +138,7 @@
                 </div>
             </div>
             {% empty %}
-            <div class="col-12 text-body-secondary small">Раздел «Гид первокурсника» пока пуст.</div>
+            <div class="col-12">{% include 'includes/_empty_state.html' with icon='bi-journal-text' title='Раздел «Гид первокурсника» пока пуст.' compact=1 %}</div>
             {% endfor %}
         </div>
     </div>

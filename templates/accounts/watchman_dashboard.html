@@ -2,24 +2,26 @@
 {% block title %}Пост вахты — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h4 class="mb-0"><i class="bi bi-shield-shaded text-primary me-2"></i>Пост вахты ({{ today|date:"d.m.Y" }})</h4>
-        <small class="text-body-secondary">Проверка пропусков, одобренные гости на сегодня, пожарная сигнализация и график смен</small>
+<section class="das-hero mb-3" aria-label="Пост вахты">
+    <div class="das-hero-main">
+        <div class="das-hero-avatar das-hero-avatar-soft" aria-hidden="true"><i class="bi bi-shield-shaded"></i></div>
+        <div class="min-w-0">
+            <div class="das-hero-eyebrow">Пост вахты · {{ today|date:"d.m.Y" }}</div>
+            <h1 class="das-hero-title">Пост вахты</h1>
+            <p class="das-hero-desc">Проверка пропусков, одобренные гости на сегодня, пожарная сигнализация и график смен</p>
+        </div>
     </div>
-    <div class="d-flex gap-2">
+    <div class="das-hero-actions">
         <a href="{% url 'messages_hub' %}" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-chat-dots me-1"></i>Сообщения
+            <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Сообщения
         </a>
-        <a href="{% url 'guest_log' %}" class="btn btn-outline-secondary btn-sm">Весь журнал гостей</a>
+        <a href="{% url 'guest_log' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-person-vcard me-1" aria-hidden="true"></i>Журнал гостей
+        </a>
     </div>
-</div>
+</section>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Верхний ряд: Проверка пропуска + Пожарная сигнализация -->
 <div class="row g-4 mb-4">
@@ -60,7 +62,10 @@
                         <a href="{% url 'student_qr_pass' s.id %}" class="btn btn-outline-dark btn-sm">Открыть</a>
                     </div>
                     {% empty %}
-                        <div class="text-center text-body-secondary small py-2">По запросу «{{ q_pass }}» жильцов не найдено.</div>
+                    <div class="das-empty-state das-empty-state-compact">
+                        <div class="das-empty-icon" aria-hidden="true"><i class="bi bi-search"></i></div>
+                        <div class="das-empty-title">По запросу «{{ q_pass }}» жильцов не найдено.</div>
+                    </div>
                     {% endfor %}
                 {% else %}
                     <div class="small text-body-secondary">
@@ -104,7 +109,7 @@
                         </form>
                     </div>
                     {% empty %}
-                    <div class="text-center text-body-secondary py-3">На сегодня одобренных гостей нет.</div>
+                    <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-door-open' title='На сегодня одобренных гостей нет.' compact=1 %}</div>
                     {% endfor %}
                 </div>
             </div>
@@ -181,7 +186,7 @@
                         {% endif %}
                     </tr>
                     {% empty %}
-                    <tr><td colspan="6" class="text-center text-body-secondary py-3">Справочник датчиков АПС пока пуст. Администрация может добавить их формой выше.</td></tr>
+                    {% include 'includes/_empty_state.html' with colspan=6 icon='bi-broadcast' title='Справочник датчиков АПС пока пуст. Администрация может добавить их формой выше.' compact=1 %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -255,7 +260,7 @@
                         {% endif %}
                     </tr>
                     {% empty %}
-                    <tr><td colspan="5" class="text-center text-body-secondary py-3">Предстоящих смен в графике пока нет.</td></tr>
+                    {% include 'includes/_empty_state.html' with colspan=5 icon='bi-calendar-x' title='Предстоящих смен в графике пока нет.' compact=1 %}
                     {% endfor %}
                 </tbody>
             </table>

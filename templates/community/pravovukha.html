@@ -9,11 +9,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <ul class="nav nav-pills mb-4" role="tablist">
     <li class="nav-item">
@@ -85,7 +81,11 @@
                 </div>
                 {% empty %}
                 <div class="card shadow-sm">
-                    <div class="card-body text-center text-body-secondary py-4">Документов не найдено. Запустите <code>python manage.py seed_pravovukha</code>.</div>
+                    <div class="das-empty-state">
+                        <div class="das-empty-icon" aria-hidden="true"><i class="bi bi-journal-x"></i></div>
+                        <div class="das-empty-title">Документов не найдено.</div>
+                        <p class="das-empty-text">Запустите <code>python manage.py seed_pravovukha</code>.</p>
+                    </div>
                 </div>
                 {% endfor %}
             </div>
@@ -187,7 +187,7 @@
                                     <td class="text-center">{{ row.accuracy }}%</td>
                                 </tr>
                                 {% empty %}
-                                <tr><td colspan="4" class="text-center text-body-secondary py-3">В этом месяце ещё никто не отвечал на вопросы.</td></tr>
+                                {% include 'includes/_empty_state.html' with colspan=4 icon='bi-ui-checks' title='В этом месяце ещё никто не отвечал на вопросы.' compact=1 %}
                                 {% endfor %}
                             </tbody>
                         </table>

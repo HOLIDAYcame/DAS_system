@@ -1,5 +1,18 @@
 /* ==========================================================================
-   DAS System — Пользовательские темы оформления (data-ui-style)
+   DAS System — Стили оформления (data-ui-style)
+   Все стили используют единую систему токенов --das-* и общие компоненты
+   из design-system.css. Здесь задаются только палитры и лёгкие акценты.
+
+   Стили:
+     neo        — «Нео (ДАС)»: современная классика ДАС, 2 темы
+     scandi     — «Сканди»: спокойный шалфей, 2 темы
+     latte      — «Латте»: тёплый кофейный, 2 темы
+     graphite   — «Графит»: монохром для OLED, тёмная
+     ocean      — «Океан»: глубокий синий/бирюза, 2 темы
+     cyber      — «Кибер (ИУАИТ)»: sci-fi HUD, тёмная
+     tatarstan  — «Татарстан»: изумруд и золото, тёмная
+     sakura     — «Сакура»: слива и розовое золото, тёмная
+     winter     — «Зимняя»: ледяная сказка со снегом, тёмная
    ========================================================================== */
 
 /* Снег для зимней темы скрыт во всех остальных стилях */
@@ -13,419 +26,551 @@
 }
 
 /* ==========================================================================
-   1. СКАНДИ (Пастельная светлая)
+   1. НЕО (ДАС) — наша современная классика (светлая / тёмная)
+   --das-primary и --das-navbar берутся из настроек общежития (:root в base).
    ========================================================================== */
-[data-ui-style="scandi"] {
+html[data-ui-style="neo"],
+html[data-ui-style="classic"] {
+  --das-bg: #f4f6fb;
+  --das-surface: #ffffff;
+  --das-surface-2: #f8fafc;
+  --das-surface-3: #edf1f7;
+  --das-border: #e2e8f0;
+  --das-border-strong: #cbd5e1;
+  --das-text: #0f172a;
+  --das-text-soft: #334155;
+  --das-text-muted: #64748b;
+  --das-input-bg: #ffffff;
+  --das-hover-bg: #f1f5f9;
+  --das-on-primary: #ffffff;
+
+  --das-bg-rgb: 244, 246, 251;
+  --das-surface-2-rgb: 248, 250, 252;
+  --das-surface-3-rgb: 237, 241, 247;
+  --das-text-rgb: 15, 23, 42;
+  --das-text-muted-rgb: 100, 116, 139;
+
+  --das-navbar-bg: rgba(255, 255, 255, 0.88);
+  --das-navbar-text: #0f172a;
+  --das-navbar-hover: rgba(15, 23, 42, 0.06);
+  --das-navbar-border: rgba(15, 23, 42, 0.08);
+  --das-navbar-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  --das-navbar-control-bg: rgba(15, 23, 42, 0.05);
+  --das-navbar-control-bg-hover: rgba(15, 23, 42, 0.11);
+  --das-navbar-control-border: rgba(15, 23, 42, 0.16);
+
+  --das-bg-image:
+    radial-gradient(1100px 520px at 10% -12%, color-mix(in srgb, var(--das-primary) 14%, transparent), transparent 62%),
+    radial-gradient(900px 420px at 96% 0%, color-mix(in srgb, var(--das-primary) 8%, transparent), transparent 58%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: auto;
+}
+html[data-ui-style="neo"][data-bs-theme="dark"],
+html[data-ui-style="classic"][data-bs-theme="dark"] {
+  --das-bg: #0b1120;
+  --das-surface: #111827;
+  --das-surface-2: #172033;
+  --das-surface-3: #1f2a3d;
+  --das-border: rgba(148, 163, 184, 0.16);
+  --das-border-strong: rgba(148, 163, 184, 0.32);
+  --das-text: #f1f5f9;
+  --das-text-soft: #cbd5e1;
+  --das-text-muted: #94a3b8;
+  --das-input-bg: #0f172a;
+  --das-hover-bg: rgba(148, 163, 184, 0.1);
+  --das-on-primary: #ffffff;
+
+  --das-bg-rgb: 11, 17, 32;
+  --das-surface-2-rgb: 23, 32, 51;
+  --das-surface-3-rgb: 31, 42, 61;
+  --das-text-rgb: 241, 245, 249;
+  --das-text-muted-rgb: 148, 163, 184;
+
+  --das-navbar-bg: color-mix(in srgb, var(--das-navbar, #151823) 90%, transparent);
+  --das-navbar-text: #f8fafc;
+  --das-navbar-hover: rgba(255, 255, 255, 0.08);
+  --das-navbar-border: rgba(148, 163, 184, 0.16);
+  --das-navbar-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --das-navbar-control-bg: rgba(255, 255, 255, 0.08);
+  --das-navbar-control-bg-hover: rgba(255, 255, 255, 0.15);
+  --das-navbar-control-border: rgba(255, 255, 255, 0.22);
+
+  --das-bg-image:
+    radial-gradient(1100px 520px at 10% -12%, color-mix(in srgb, var(--das-primary) 12%, transparent), transparent 62%),
+    radial-gradient(900px 420px at 96% 0%, color-mix(in srgb, var(--das-primary) 7%, transparent), transparent 58%);
+}
+
+/* ==========================================================================
+   2. СКАНДИ — спокойный шалфей и тёплый крем (светлая / тёмная)
+   ========================================================================== */
+html[data-ui-style="scandi"] {
   --das-primary: #3b6e5c;
-  --das-navbar: #eef3f0;
-  --das-primary-soft: rgba(59, 110, 92, 0.16);
+  --das-on-primary: #ffffff;
+
+  --das-bg: #f4f7f4;
+  --das-surface: #fbfdfb;
+  --das-surface-2: #eef4ef;
+  --das-surface-3: #e3ece5;
+  --das-border: #d5e1d7;
+  --das-border-strong: #b7cbbd;
+  --das-text: #1f332b;
+  --das-text-soft: #3c554a;
+  --das-text-muted: #5f7669;
+  --das-input-bg: #ffffff;
+  --das-hover-bg: #eaf2ec;
+
+  --das-bg-rgb: 244, 247, 244;
+  --das-surface-2-rgb: 238, 244, 239;
+  --das-surface-3-rgb: 227, 236, 229;
+  --das-text-rgb: 31, 51, 43;
+  --das-text-muted-rgb: 95, 118, 105;
+
+  --das-navbar-bg: rgba(250, 253, 250, 0.9);
+  --das-navbar-text: #1f332b;
+  --das-navbar-hover: rgba(46, 90, 74, 0.08);
+  --das-navbar-border: rgba(46, 90, 74, 0.12);
+  --das-navbar-shadow: 0 10px 28px rgba(31, 51, 43, 0.06);
+  --das-navbar-control-bg: rgba(46, 90, 74, 0.06);
+  --das-navbar-control-bg-hover: rgba(46, 90, 74, 0.12);
+  --das-navbar-control-border: rgba(46, 90, 74, 0.2);
+
+  --das-bg-image:
+    radial-gradient(1000px 500px at 8% -10%, rgba(95, 146, 124, 0.13), transparent 62%),
+    radial-gradient(800px 400px at 95% 0%, rgba(214, 190, 140, 0.12), transparent 58%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: auto;
 }
-[data-ui-style="scandi"] body {
-  background-color: #f4f6f4 !important;
-  color: #24332d;
-}
-[data-ui-style="scandi"] .navbar-custom {
-  background-color: #e8efe9 !important;
-  border-bottom: 1px solid #d5e0d8;
-  box-shadow: none;
-}
-[data-ui-style="scandi"] .navbar-custom .navbar-brand,
-[data-ui-style="scandi"] .navbar-custom .nav-link,
-[data-ui-style="scandi"] .navbar-custom .text-white,
-[data-ui-style="scandi"] .navbar-custom .btn-outline-light,
-[data-ui-style="scandi"] .navbar-custom .btn-outline-secondary {
-  color: #24332d !important;
-  border-color: #b7c9be !important;
-}
-[data-ui-style="scandi"] .navbar-custom .nav-link.text-warning {
-  color: #8c5a18 !important;
-}
-[data-ui-style="scandi"] .navbar-custom .nav-link.text-info {
-  color: #2c6e7a !important;
-}
-[data-ui-style="scandi"] .navbar-custom .navbar-toggler-icon {
-  filter: invert(1);
-}
-[data-ui-style="scandi"] .card {
-  background-color: #fbfcfa;
-  border: 1px solid #dce5de !important;
-  border-left: 4px solid #7ca392 !important;
-  border-radius: 1rem;
-  box-shadow: 0 4px 14px rgba(36, 51, 45, 0.04) !important;
-}
-[data-ui-style="scandi"] .card-header {
-  background-color: #f1f5f2;
-  border-bottom-color: #dce5de;
-}
-[data-ui-style="scandi"] .btn {
-  border-radius: 999px;
+html[data-ui-style="scandi"][data-bs-theme="dark"] {
+  --das-primary: #7fb8a2;
+  --das-on-primary: #0f1f19;
+
+  --das-bg: #111b17;
+  --das-surface: #16241e;
+  --das-surface-2: #1c2e26;
+  --das-surface-3: #233a30;
+  --das-border: rgba(186, 214, 198, 0.16);
+  --das-border-strong: rgba(186, 214, 198, 0.3);
+  --das-text: #e8f2ec;
+  --das-text-soft: #c4d8cd;
+  --das-text-muted: #8fa99b;
+  --das-input-bg: #101a16;
+  --das-hover-bg: rgba(186, 214, 198, 0.08);
+
+  --das-bg-rgb: 17, 27, 23;
+  --das-surface-2-rgb: 28, 46, 38;
+  --das-surface-3-rgb: 35, 58, 48;
+  --das-text-rgb: 232, 242, 236;
+  --das-text-muted-rgb: 143, 169, 155;
+
+  --das-navbar-bg: rgba(15, 26, 21, 0.88);
+  --das-navbar-text: #e8f2ec;
+  --das-navbar-hover: rgba(186, 214, 198, 0.08);
+  --das-navbar-border: rgba(186, 214, 198, 0.14);
+  --das-navbar-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
+  --das-navbar-control-bg: rgba(186, 214, 198, 0.08);
+  --das-navbar-control-bg-hover: rgba(186, 214, 198, 0.15);
+  --das-navbar-control-border: rgba(186, 214, 198, 0.22);
+
+  --das-bg-image:
+    radial-gradient(1000px 500px at 8% -10%, rgba(127, 184, 162, 0.1), transparent 62%),
+    radial-gradient(800px 400px at 95% 0%, rgba(214, 190, 140, 0.06), transparent 58%);
 }
 
 /* ==========================================================================
-   2. ГРАФИТ (OLED Монохром)
+   3. ЛАТТЕ — тёплый кофейный уют (светлая / тёмная)
    ========================================================================== */
-[data-ui-style="graphite"] {
-  --das-primary: #a1a1aa;
-  --das-navbar: #09090b;
-  --das-primary-soft: rgba(161, 161, 170, 0.2);
+html[data-ui-style="latte"] {
+  --das-primary: #9a5b2c;
+  --das-on-primary: #ffffff;
+
+  --das-bg: #f7f2ea;
+  --das-surface: #fffdf9;
+  --das-surface-2: #f3ece1;
+  --das-surface-3: #e9dfd1;
+  --das-border: #e3d8c8;
+  --das-border-strong: #cbbba6;
+  --das-text: #32261e;
+  --das-text-soft: #544439;
+  --das-text-muted: #827164;
+  --das-input-bg: #fffdf9;
+  --das-hover-bg: #f1e8dc;
+
+  --das-bg-rgb: 247, 242, 234;
+  --das-surface-2-rgb: 243, 236, 225;
+  --das-surface-3-rgb: 233, 223, 209;
+  --das-text-rgb: 50, 38, 30;
+  --das-text-muted-rgb: 130, 113, 100;
+
+  --das-navbar-bg: rgba(255, 252, 247, 0.9);
+  --das-navbar-text: #32261e;
+  --das-navbar-hover: rgba(91, 57, 31, 0.07);
+  --das-navbar-border: rgba(91, 57, 31, 0.12);
+  --das-navbar-shadow: 0 10px 28px rgba(50, 38, 30, 0.07);
+  --das-navbar-control-bg: rgba(91, 57, 31, 0.06);
+  --das-navbar-control-bg-hover: rgba(91, 57, 31, 0.12);
+  --das-navbar-control-border: rgba(91, 57, 31, 0.2);
+
+  --das-bg-image:
+    radial-gradient(1000px 500px at 100% -10%, rgba(205, 150, 95, 0.18), transparent 60%),
+    radial-gradient(800px 400px at 0% 0%, rgba(154, 91, 44, 0.08), transparent 55%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: auto;
 }
-[data-ui-style="graphite"] body {
-  background-color: #09090b !important;
-  color: #e4e4e7;
-}
-[data-ui-style="graphite"] .navbar-custom {
-  background-color: #09090b !important;
-  border-bottom: 1px solid #27272a;
-}
-[data-ui-style="graphite"] .card,
-[data-ui-style="graphite"] .dropdown-menu {
-  background-color: #141417 !important;
-  border: 1px solid #27272a !important;
-  box-shadow: none !important;
-}
-[data-ui-style="graphite"] .card-header,
-[data-ui-style="graphite"] .card-footer {
-  background-color: #18181b !important;
-  border-color: #27272a !important;
-}
-[data-ui-style="graphite"] .btn-primary {
-  background-color: #27272a !important;
-  border-color: #52525b !important;
-  color: #fafafa !important;
-}
-[data-ui-style="graphite"] .btn-primary:hover {
-  background-color: #3f3f46 !important;
+html[data-ui-style="latte"][data-bs-theme="dark"] {
+  --das-primary: #d9a46a;
+  --das-on-primary: #24160c;
+
+  --das-bg: #1b1410;
+  --das-surface: #241b16;
+  --das-surface-2: #2d221b;
+  --das-surface-3: #3a2c23;
+  --das-border: rgba(236, 214, 190, 0.15);
+  --das-border-strong: rgba(236, 214, 190, 0.28);
+  --das-text: #f6eee4;
+  --das-text-soft: #dccaba;
+  --das-text-muted: #ad9887;
+  --das-input-bg: #19120e;
+  --das-hover-bg: rgba(236, 214, 190, 0.08);
+
+  --das-bg-rgb: 27, 20, 16;
+  --das-surface-2-rgb: 45, 34, 27;
+  --das-surface-3-rgb: 58, 44, 35;
+  --das-text-rgb: 246, 238, 228;
+  --das-text-muted-rgb: 173, 152, 135;
+
+  --das-navbar-bg: rgba(24, 18, 14, 0.9);
+  --das-navbar-text: #f6eee4;
+  --das-navbar-hover: rgba(236, 214, 190, 0.08);
+  --das-navbar-border: rgba(236, 214, 190, 0.14);
+  --das-navbar-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  --das-navbar-control-bg: rgba(236, 214, 190, 0.08);
+  --das-navbar-control-bg-hover: rgba(236, 214, 190, 0.15);
+  --das-navbar-control-border: rgba(236, 214, 190, 0.22);
+
+  --das-bg-image:
+    radial-gradient(1000px 500px at 100% -10%, rgba(217, 164, 106, 0.12), transparent 60%),
+    radial-gradient(800px 400px at 0% 0%, rgba(154, 91, 44, 0.08), transparent 55%);
 }
 
 /* ==========================================================================
-   3. КИБЕР (ИУАИТ / Sci-Fi HUD)
+   4. ГРАФИТ — монохром для OLED (тёмная)
    ========================================================================== */
-[data-ui-style="cyber"] {
-  --das-primary: #06b6d4;
-  --das-navbar: #06101c;
-  --das-primary-soft: rgba(6, 182, 212, 0.25);
-}
-[data-ui-style="cyber"] body {
-  background-color: #07121f !important;
-  background-image:
-    linear-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
-  background-size: 32px 32px;
-  color: #d8f3ff;
-}
-[data-ui-style="cyber"] .navbar-custom {
-  background-color: rgba(6, 16, 28, 0.92) !important;
-  border-bottom: 1px solid rgba(6, 182, 212, 0.4);
-  box-shadow: 0 0 18px rgba(6, 182, 212, 0.14);
-}
-[data-ui-style="cyber"] .card,
-[data-ui-style="cyber"] .dropdown-menu {
-  background-color: rgba(11, 24, 41, 0.88) !important;
-  border: 1px solid rgba(6, 182, 212, 0.35) !important;
-  border-left: 3px solid #06b6d4 !important;
-  box-shadow: 0 0 16px rgba(6, 182, 212, 0.08) !important;
-  backdrop-filter: blur(8px);
-}
-[data-ui-style="cyber"] .card-header {
-  background-color: rgba(6, 182, 212, 0.08) !important;
-  border-bottom-color: rgba(6, 182, 212, 0.25) !important;
-}
-[data-ui-style="cyber"] .btn-primary {
-  background-color: #0891b2 !important;
-  border-color: #22d3ee !important;
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.28);
-}
-[data-ui-style="cyber"] h1,
-[data-ui-style="cyber"] h2,
-[data-ui-style="cyber"] h3,
-[data-ui-style="cyber"] h4,
-[data-ui-style="cyber"] .navbar-brand {
-  font-family: "JetBrains Mono", "Inter", monospace;
-  letter-spacing: -0.02em;
+html[data-ui-style="graphite"] {
+  --das-primary: #e4e4e7;
+  --das-on-primary: #18181b;
+
+  --das-bg: #09090b;
+  --das-surface: #121214;
+  --das-surface-2: #18181b;
+  --das-surface-3: #222226;
+  --das-border: #2a2a2f;
+  --das-border-strong: #3f3f46;
+  --das-text: #f4f4f5;
+  --das-text-soft: #d4d4d8;
+  --das-text-muted: #a1a1aa;
+  --das-input-bg: #0f0f11;
+  --das-hover-bg: #1e1e22;
+
+  --das-bg-rgb: 9, 9, 11;
+  --das-surface-2-rgb: 24, 24, 27;
+  --das-surface-3-rgb: 34, 34, 38;
+  --das-text-rgb: 244, 244, 245;
+  --das-text-muted-rgb: 161, 161, 170;
+
+  --das-navbar-bg: rgba(9, 9, 11, 0.9);
+  --das-navbar-text: #f4f4f5;
+  --das-navbar-hover: rgba(255, 255, 255, 0.07);
+  --das-navbar-border: #222226;
+  --das-navbar-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --das-navbar-control-bg: rgba(255, 255, 255, 0.07);
+  --das-navbar-control-bg-hover: rgba(255, 255, 255, 0.13);
+  --das-navbar-control-border: rgba(255, 255, 255, 0.2);
+
+  --das-bg-image: radial-gradient(900px 400px at 50% -20%, rgba(255, 255, 255, 0.05), transparent 65%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: auto;
 }
 
 /* ==========================================================================
-   4. ТАТАРСТАН (Изумруд и Золото КНИТУ)
+   5. ОКЕАН — глубокий синий и бирюза (светлая / тёмная)
    ========================================================================== */
-[data-ui-style="tatarstan"] {
-  --das-primary: #c89b3c;
-  --das-navbar: #0b3b24;
-  --das-primary-soft: rgba(200, 155, 60, 0.25);
-}
-[data-ui-style="tatarstan"] body {
-  background-color: #092b1b !important;
-  background-image:
-    radial-gradient(
-      circle at 20% 20%,
-      rgba(200, 155, 60, 0.08),
-      transparent 45%
-    ),
-    radial-gradient(circle at 80% 0%, rgba(16, 120, 70, 0.22), transparent 50%);
-  color: #eef5f0;
-}
-[data-ui-style="tatarstan"] .navbar-custom {
-  background-color: #0a3520 !important;
-  border-bottom: 2px solid #c89b3c;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-}
-[data-ui-style="tatarstan"] .card,
-[data-ui-style="tatarstan"] .dropdown-menu {
-  background-color: #0f3d27 !important;
-  border: 1px solid rgba(200, 155, 60, 0.45) !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22) !important;
-}
-[data-ui-style="tatarstan"] .card-header {
-  background: linear-gradient(
-    90deg,
-    rgba(200, 155, 60, 0.14),
-    rgba(200, 155, 60, 0.03)
-  ) !important;
-  border-bottom: 1px dashed rgba(200, 155, 60, 0.45) !important;
-}
-[data-ui-style="tatarstan"] .btn-primary {
-  background-color: #b8892c !important;
-  border-color: #e2bd6b !important;
-  color: #ffffff !important;
-}
-[data-ui-style="tatarstan"] .text-primary {
-  color: #e6c26b !important;
-}
+html[data-ui-style="ocean"] {
+  --das-primary: #0e7490;
+  --das-on-primary: #ffffff;
 
-/* ==========================================================================
-   5. САКУРА (Тёмная роза и розовое золото)
-   ========================================================================== */
-[data-ui-style="sakura"] {
-  --das-primary: #e0829d;
-  --das-navbar: #24131e;
-  --das-primary-soft: rgba(224, 130, 157, 0.25);
-}
-[data-ui-style="sakura"] body {
-  background-color: #1c0f18 !important;
-  background-image:
-    radial-gradient(
-      circle at 85% 15%,
-      rgba(224, 130, 157, 0.14),
-      transparent 40%
-    ),
-    radial-gradient(
-      circle at 15% 85%,
-      rgba(212, 165, 116, 0.08),
-      transparent 45%
-    );
-  color: #f7e9ef;
-}
-[data-ui-style="sakura"] .navbar-custom {
-  background-color: #261420 !important;
-  border-bottom: 1px solid rgba(224, 130, 157, 0.35);
-}
-[data-ui-style="sakura"] .card,
-[data-ui-style="sakura"] .dropdown-menu {
-  background-color: rgba(44, 24, 37, 0.88) !important;
-  border: 1px solid rgba(224, 130, 157, 0.32) !important;
-  border-radius: 1rem;
-}
-[data-ui-style="sakura"] .card-header {
-  background-color: rgba(224, 130, 157, 0.09) !important;
-  border-bottom-color: rgba(224, 130, 157, 0.22) !important;
-}
-[data-ui-style="sakura"] h1,
-[data-ui-style="sakura"] h2,
-[data-ui-style="sakura"] h3,
-[data-ui-style="sakura"] h4,
-[data-ui-style="sakura"] h5 {
-  font-family: "Playfair Display", Georgia, serif;
-  color: #fce8ef;
-}
-[data-ui-style="sakura"] .btn-primary {
-  background: linear-gradient(135deg, #d97592, #c46384) !important;
-  border-color: #f2a7be !important;
-}
+  --das-bg: #eef6fb;
+  --das-surface: #ffffff;
+  --das-surface-2: #e8f2f9;
+  --das-surface-3: #d9e8f4;
+  --das-border: #cfe0ed;
+  --das-border-strong: #a9c5da;
+  --das-text: #0d2638;
+  --das-text-soft: #26485f;
+  --das-text-muted: #54738a;
+  --das-input-bg: #ffffff;
+  --das-hover-bg: #e3eff7;
 
-/* ==========================================================================
-   6. РЕТРО 2010 (Aero / старый ВК)
-   ========================================================================== */
-[data-ui-style="retro"] {
-  --das-primary: #4a76a8;
-  --das-navbar: #4a76a8;
-  --das-primary-soft: rgba(74, 118, 168, 0.22);
-}
-[data-ui-style="retro"] body {
-  background: linear-gradient(180deg, #dce6f0 0%, #edf2f7 100%) !important;
-  color: #1f2d3d;
-}
-[data-ui-style="retro"] .navbar-custom {
-  background: linear-gradient(
-    180deg,
-    #6b96c4 0%,
-    #4a76a8 52%,
-    #3d6491 100%
-  ) !important;
-  border-bottom: 1px solid #2b4c73;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.18);
-}
-[data-ui-style="retro"] .card {
-  background-color: #ffffff;
-  border: 1px solid #b8c9dc !important;
-  border-radius: 0.5rem;
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 2px 5px rgba(45, 76, 115, 0.1) !important;
-}
-[data-ui-style="retro"] .card-header {
-  background: linear-gradient(180deg, #f7fafd 0%, #e4edf6 100%);
-  border-bottom: 1px solid #c3d3e4;
-  color: #2b4c73;
-}
-[data-ui-style="retro"] .btn-primary {
-  background: linear-gradient(180deg, #6f9ecf 0%, #4a76a8 100%) !important;
-  border: 1px solid #355982 !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-[data-ui-style="retro"] .btn-outline-secondary,
-[data-ui-style="retro"] .btn-outline-primary {
-  background: linear-gradient(180deg, #ffffff 0%, #e9f0f7 100%);
-}
+  --das-bg-rgb: 238, 246, 251;
+  --das-surface-2-rgb: 232, 242, 249;
+  --das-surface-3-rgb: 217, 232, 244;
+  --das-text-rgb: 13, 38, 56;
+  --das-text-muted-rgb: 84, 115, 138;
 
-/* ==========================================================================
-   7. ПИКСЕЛЬ (8-bit / Ретро-игра)
-   ========================================================================== */
-[data-ui-style="pixel"] {
+  --das-navbar-bg: rgba(245, 251, 255, 0.9);
+  --das-navbar-text: #0d2638;
+  --das-navbar-hover: rgba(14, 116, 144, 0.07);
+  --das-navbar-border: rgba(14, 116, 144, 0.12);
+  --das-navbar-shadow: 0 10px 28px rgba(13, 38, 56, 0.07);
+  --das-navbar-control-bg: rgba(14, 116, 144, 0.06);
+  --das-navbar-control-bg-hover: rgba(14, 116, 144, 0.12);
+  --das-navbar-control-border: rgba(14, 116, 144, 0.2);
+
+  --das-bg-image:
+    radial-gradient(1000px 500px at 12% -12%, rgba(14, 116, 144, 0.13), transparent 62%),
+    radial-gradient(850px 420px at 96% 0%, rgba(56, 189, 248, 0.14), transparent 58%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: auto;
+}
+html[data-ui-style="ocean"][data-bs-theme="dark"] {
   --das-primary: #38bdf8;
-  --das-navbar: #152536;
-  --das-primary-soft: rgba(56, 189, 248, 0.25);
-}
-[data-ui-style="pixel"] body {
-  background-color: #162433 !important;
-  color: #e6f1ff;
-}
-[data-ui-style="pixel"] .navbar-custom {
-  background-color: #101c29 !important;
-  border-bottom: 3px solid #3c5d7d;
-}
-[data-ui-style="pixel"] .card,
-[data-ui-style="pixel"] .btn,
-[data-ui-style="pixel"] .form-control,
-[data-ui-style="pixel"] .form-select,
-[data-ui-style="pixel"] .badge,
-[data-ui-style="pixel"] .dropdown-menu,
-[data-ui-style="pixel"] .alert {
-  border-radius: 0 !important;
-}
-[data-ui-style="pixel"] .card {
-  background-color: #1e3145 !important;
-  border: 2px solid #486b8f !important;
-  box-shadow: 4px 4px 0 #0b131c !important;
-}
-[data-ui-style="pixel"] .btn {
-  border-width: 2px !important;
-  box-shadow: 2px 2px 0 #0b131c;
-}
-[data-ui-style="pixel"] h1,
-[data-ui-style="pixel"] h2,
-[data-ui-style="pixel"] h3,
-[data-ui-style="pixel"] h4,
-[data-ui-style="pixel"] .navbar-brand {
-  font-family: "Press Start 2P", monospace;
-  font-size: 0.95rem;
-  line-height: 1.5;
+  --das-on-primary: #06202f;
+
+  --das-bg: #071521;
+  --das-surface: #0d2131;
+  --das-surface-2: #122b3f;
+  --das-surface-3: #193850;
+  --das-border: rgba(148, 203, 233, 0.16);
+  --das-border-strong: rgba(148, 203, 233, 0.3);
+  --das-text: #e6f4fd;
+  --das-text-soft: #bdd9ec;
+  --das-text-muted: #84a9c2;
+  --das-input-bg: #091a28;
+  --das-hover-bg: rgba(148, 203, 233, 0.08);
+
+  --das-bg-rgb: 7, 21, 33;
+  --das-surface-2-rgb: 18, 43, 63;
+  --das-surface-3-rgb: 25, 56, 80;
+  --das-text-rgb: 230, 244, 253;
+  --das-text-muted-rgb: 132, 169, 194;
+
+  --das-navbar-bg: rgba(6, 19, 30, 0.9);
+  --das-navbar-text: #e6f4fd;
+  --das-navbar-hover: rgba(148, 203, 233, 0.08);
+  --das-navbar-border: rgba(148, 203, 233, 0.14);
+  --das-navbar-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --das-navbar-control-bg: rgba(148, 203, 233, 0.08);
+  --das-navbar-control-bg-hover: rgba(148, 203, 233, 0.15);
+  --das-navbar-control-border: rgba(148, 203, 233, 0.22);
+
+  --das-bg-image:
+    radial-gradient(1000px 520px at 10% -12%, rgba(56, 189, 248, 0.12), transparent 62%),
+    radial-gradient(850px 420px at 96% 0%, rgba(20, 184, 166, 0.1), transparent 58%);
 }
 
 /* ==========================================================================
-   8. ЗИМНЯЯ (Новогодний ДАС + лёгкий снег)
+   6. КИБЕР (ИУАИТ) — sci-fi HUD (тёмная)
    ========================================================================== */
-[data-ui-style="winter"] {
-  --das-primary: #eab308;
-  --das-navbar: #0d2230;
-  --das-primary-soft: rgba(234, 179, 8, 0.24);
+html[data-ui-style="cyber"] {
+  --das-primary: #22d3ee;
+  --das-on-primary: #04131d;
+  --das-font-display: "JetBrains Mono", "Inter", monospace;
+
+  --das-bg: #06111d;
+  --das-surface: #0b1a2b;
+  --das-surface-2: #102338;
+  --das-surface-3: #16304a;
+  --das-border: rgba(56, 189, 248, 0.2);
+  --das-border-strong: rgba(56, 189, 248, 0.4);
+  --das-text: #dff6ff;
+  --das-text-soft: #a9d8ef;
+  --das-text-muted: #6e9bb7;
+  --das-input-bg: #071725;
+  --das-hover-bg: rgba(56, 189, 248, 0.09);
+
+  --das-bg-rgb: 6, 17, 29;
+  --das-surface-2-rgb: 16, 35, 56;
+  --das-surface-3-rgb: 22, 48, 74;
+  --das-text-rgb: 223, 246, 255;
+  --das-text-muted-rgb: 110, 155, 183;
+
+  --das-navbar-bg: rgba(6, 17, 29, 0.92);
+  --das-navbar-text: #dff6ff;
+  --das-navbar-hover: rgba(56, 189, 248, 0.1);
+  --das-navbar-border: rgba(56, 189, 248, 0.28);
+  --das-navbar-shadow: 0 0 22px rgba(34, 211, 238, 0.12);
+  --das-navbar-control-bg: rgba(34, 211, 238, 0.08);
+  --das-navbar-control-bg-hover: rgba(34, 211, 238, 0.16);
+  --das-navbar-control-border: rgba(34, 211, 238, 0.3);
+
+  --das-bg-image:
+    linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.055) 1px, transparent 1px);
+  --das-bg-repeat: repeat;
+  --das-bg-size: 32px 32px;
 }
-[data-ui-style="winter"] body {
-  background: linear-gradient(
-    160deg,
-    #0d2333 0%,
-    #102a2e 50%,
-    #0b1b29 100%
-  ) !important;
-  background-attachment: fixed;
-  color: #ecf7ff;
+
+/* ==========================================================================
+   7. ТАТАРСТАН — изумруд и золото КНИТУ (тёмная)
+   ========================================================================== */
+html[data-ui-style="tatarstan"] {
+  --das-primary: #d4a853;
+  --das-on-primary: #1b2410;
+
+  --das-bg: #07251a;
+  --das-surface: #0c3223;
+  --das-surface-2: #103d2b;
+  --das-surface-3: #164d38;
+  --das-border: rgba(212, 168, 83, 0.24);
+  --das-border-strong: rgba(212, 168, 83, 0.46);
+  --das-text: #eef7f1;
+  --das-text-soft: #c8e1d1;
+  --das-text-muted: #8fb7a0;
+  --das-input-bg: #082a1e;
+  --das-hover-bg: rgba(212, 168, 83, 0.1);
+
+  --das-bg-rgb: 7, 37, 26;
+  --das-surface-2-rgb: 16, 61, 43;
+  --das-surface-3-rgb: 22, 77, 56;
+  --das-text-rgb: 238, 247, 241;
+  --das-text-muted-rgb: 143, 183, 160;
+
+  --das-navbar-bg: rgba(7, 35, 25, 0.92);
+  --das-navbar-text: #eef7f1;
+  --das-navbar-hover: rgba(212, 168, 83, 0.1);
+  --das-navbar-border: rgba(212, 168, 83, 0.32);
+  --das-navbar-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+  --das-navbar-control-bg: rgba(212, 168, 83, 0.1);
+  --das-navbar-control-bg-hover: rgba(212, 168, 83, 0.18);
+  --das-navbar-control-border: rgba(212, 168, 83, 0.35);
+
+  --das-bg-image:
+    radial-gradient(900px 460px at 12% -5%, rgba(212, 168, 83, 0.12), transparent 60%),
+    radial-gradient(900px 460px at 90% 0%, rgba(34, 197, 94, 0.12), transparent 58%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: auto;
 }
-[data-ui-style="winter"] .navbar-custom {
-  background-color: rgba(11, 30, 44, 0.9) !important;
-  border-bottom: 1px solid rgba(186, 230, 253, 0.25);
+
+/* ==========================================================================
+   8. САКУРА — тёмная слива и розовое золото (тёмная)
+   ========================================================================== */
+html[data-ui-style="sakura"] {
+  --das-primary: #f0a3bd;
+  --das-on-primary: #351222;
+  --das-font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+
+  --das-bg: #1a0f17;
+  --das-surface: #271823;
+  --das-surface-2: #31202c;
+  --das-surface-3: #3d2836;
+  --das-border: rgba(244, 173, 196, 0.18);
+  --das-border-strong: rgba(244, 173, 196, 0.34);
+  --das-text: #fceef3;
+  --das-text-soft: #e8cbd7;
+  --das-text-muted: #bd97a8;
+  --das-input-bg: #1f131b;
+  --das-hover-bg: rgba(244, 173, 196, 0.09);
+
+  --das-bg-rgb: 26, 15, 23;
+  --das-surface-2-rgb: 49, 32, 44;
+  --das-surface-3-rgb: 61, 40, 54;
+  --das-text-rgb: 252, 238, 243;
+  --das-text-muted-rgb: 189, 151, 168;
+
+  --das-navbar-bg: rgba(26, 15, 23, 0.9);
+  --das-navbar-text: #fceef3;
+  --das-navbar-hover: rgba(240, 163, 189, 0.09);
+  --das-navbar-border: rgba(244, 173, 196, 0.2);
+  --das-navbar-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --das-navbar-control-bg: rgba(240, 163, 189, 0.09);
+  --das-navbar-control-bg-hover: rgba(240, 163, 189, 0.16);
+  --das-navbar-control-border: rgba(240, 163, 189, 0.28);
+
+  --das-bg-image:
+    radial-gradient(900px 450px at 88% 0%, rgba(240, 163, 189, 0.16), transparent 60%),
+    radial-gradient(800px 400px at 8% 100%, rgba(216, 180, 135, 0.1), transparent 58%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: auto;
 }
-[data-ui-style="winter"] .card,
-[data-ui-style="winter"] .dropdown-menu {
-  background-color: rgba(18, 43, 58, 0.82) !important;
-  border: 1px solid rgba(186, 230, 253, 0.24) !important;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+
+/* ==========================================================================
+   9. ЗИМНЯЯ — ледяная сказка и золото праздника (тёмная, со снегом)
+   ========================================================================== */
+html[data-ui-style="winter"] {
+  --das-primary: #facc15;
+  --das-on-primary: #201a04;
+
+  --das-bg: #091c2c;
+  --das-surface: #102a3f;
+  --das-surface-2: #163449;
+  --das-surface-3: #1d4159;
+  --das-border: rgba(186, 230, 253, 0.2);
+  --das-border-strong: rgba(186, 230, 253, 0.38);
+  --das-text: #eef8ff;
+  --das-text-soft: #c5e3f7;
+  --das-text-muted: #8eb4cf;
+  --das-input-bg: #0b2133;
+  --das-hover-bg: rgba(186, 230, 253, 0.09);
+
+  --das-bg-rgb: 9, 28, 44;
+  --das-surface-2-rgb: 22, 52, 73;
+  --das-surface-3-rgb: 29, 65, 89;
+  --das-text-rgb: 238, 248, 255;
+  --das-text-muted-rgb: 142, 180, 207;
+
+  --das-navbar-bg: rgba(9, 26, 41, 0.9);
+  --das-navbar-text: #eef8ff;
+  --das-navbar-hover: rgba(186, 230, 253, 0.09);
+  --das-navbar-border: rgba(186, 230, 253, 0.22);
+  --das-navbar-shadow: 0 10px 32px rgba(0, 0, 0, 0.38);
+  --das-navbar-control-bg: rgba(186, 230, 253, 0.09);
+  --das-navbar-control-bg-hover: rgba(186, 230, 253, 0.16);
+  --das-navbar-control-border: rgba(186, 230, 253, 0.26);
+
+  --das-bg-image:
+    radial-gradient(900px 420px at 85% -10%, rgba(125, 211, 252, 0.18), transparent 62%),
+    linear-gradient(160deg, #0d2333 0%, #102a2e 50%, #0b1b29 100%);
+  --das-bg-repeat: no-repeat;
+  --das-bg-size: cover;
 }
-[data-ui-style="winter"] .card-header {
-  background-color: rgba(186, 230, 253, 0.07) !important;
-  border-bottom-color: rgba(186, 230, 253, 0.18) !important;
-}
-[data-ui-style="winter"] h1,
-[data-ui-style="winter"] h2,
-[data-ui-style="winter"] h3,
-[data-ui-style="winter"] h4 {
-  color: #fde68a;
-}
-[data-ui-style="winter"] .btn-primary {
-  background-color: #ca8a04 !important;
-  border-color: #facc15 !important;
-  color: #0b1b29 !important;
-  font-weight: 600;
-}
-[data-ui-style="winter"] .winter-snow {
+
+/* Лёгкий снег только в зимней теме */
+html[data-ui-style="winter"] .winter-snow {
   display: block;
 }
-[data-ui-style="winter"] .winter-snow::before,
-[data-ui-style="winter"] .winter-snow::after {
+html[data-ui-style="winter"] .winter-snow::before,
+html[data-ui-style="winter"] .winter-snow::after {
   content: "";
   position: absolute;
   inset: -200px 0 0 0;
   background-image:
-    radial-gradient(
-      2.5px 2.5px at 10% 20%,
-      rgba(255, 255, 255, 0.75) 50%,
-      transparent 100%
-    ),
-    radial-gradient(
-      2px 2px at 30% 60%,
-      rgba(255, 255, 255, 0.55) 50%,
-      transparent 100%
-    ),
-    radial-gradient(
-      3px 3px at 55% 30%,
-      rgba(255, 255, 255, 0.65) 50%,
-      transparent 100%
-    ),
-    radial-gradient(
-      2px 2px at 75% 80%,
-      rgba(255, 255, 255, 0.5) 50%,
-      transparent 100%
-    ),
-    radial-gradient(
-      2.5px 2.5px at 90% 45%,
-      rgba(255, 255, 255, 0.7) 50%,
-      transparent 100%
-    );
+    radial-gradient(2.5px 2.5px at 10% 20%, rgba(255, 255, 255, 0.75) 50%, transparent 100%),
+    radial-gradient(2px 2px at 30% 60%, rgba(255, 255, 255, 0.55) 50%, transparent 100%),
+    radial-gradient(3px 3px at 55% 30%, rgba(255, 255, 255, 0.65) 50%, transparent 100%),
+    radial-gradient(2px 2px at 75% 80%, rgba(255, 255, 255, 0.5) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 90% 45%, rgba(255, 255, 255, 0.7) 50%, transparent 100%);
   background-size: 360px 360px;
   animation: dasSnowFall 14s linear infinite;
 }
-[data-ui-style="winter"] .winter-snow::after {
+html[data-ui-style="winter"] .winter-snow::after {
   background-size: 240px 240px;
   opacity: 0.55;
   animation-duration: 22s;
 }
 @keyframes dasSnowFall {
-  0% {
-    transform: translateY(0);
+  0% { transform: translateY(0); }
+  100% { transform: translateY(360px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui-style="winter"] .winter-snow {
+    display: none;
   }
-  100% {
-    transform: translateY(360px);
-  }
+}
+
+/* ==========================================================================
+   ТИПОГРАФИКА СТИЛЕЙ (только там, где задан --das-font-display)
+   ========================================================================== */
+html[data-ui-style] :is(h1, h2, h3, h4, h5, h6, .navbar-brand) {
+  font-family: var(--das-font-display, inherit);
 }
 
 /* ==========================================================================

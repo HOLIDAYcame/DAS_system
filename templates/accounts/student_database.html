@@ -48,11 +48,7 @@
     }
 </style>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small no-print">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
     <h4 class="mb-0">База проживающих ({{ total_students }})</h4>
@@ -226,9 +222,7 @@
                     <td>{{ s.contract_number|default:"—" }}</td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="22" class="text-center text-body-secondary py-4">Студентов по вашему запросу не найдено.</td>
-                </tr>
+                {% include 'includes/_empty_state.html' with colspan=22 icon='bi-search' title='Студентов по вашему запросу не найдено.' compact=1 %}
                 {% endfor %}
             </tbody>
         </table>

@@ -12,11 +12,7 @@
     </button>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags|default:'info' }} py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Переключатель вкладок -->
 <ul class="nav nav-pills mb-4 d-print-none" role="tablist">
@@ -181,7 +177,7 @@
         </div>
         {% empty %}
         <div class="card shadow-sm">
-            <div class="card-body text-center text-body-secondary py-4">Нет активных обходных листов на выселение.</div>
+            {% include 'includes/_empty_state.html' with icon='bi-file-earmark-x' title='Нет активных обходных листов на выселение.' %}
         </div>
         {% endfor %}
     </div>
@@ -249,9 +245,7 @@
                             </td>
                         </tr>
                         {% empty %}
-                        <tr>
-                            <td colspan="7" class="text-center text-body-secondary py-4">Архив выселившихся пока пуст.</td>
-                        </tr>
+                        {% include 'includes/_empty_state.html' with colspan=7 icon='bi-inbox' title='Архив выселившихся пока пуст.' compact=1 %}
                         {% endfor %}
                     </tbody>
                 </table>

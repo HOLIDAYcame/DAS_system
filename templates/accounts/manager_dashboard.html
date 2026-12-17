@@ -2,67 +2,55 @@
 {% block title %}Хозчасть (Завхоз) — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h4 class="mb-0"><i class="bi bi-tools text-primary me-2"></i>Панель завхоза</h4>
-        <small class="text-body-secondary">Заявки на ремонт, выдача белья и инвентаря, приёмка при выселении</small>
+<section class="das-hero mb-3" aria-label="Панель завхоза">
+    <div class="das-hero-main">
+        <div class="das-hero-avatar das-hero-avatar-soft" aria-hidden="true"><i class="bi bi-tools"></i></div>
+        <div class="min-w-0">
+            <div class="das-hero-eyebrow">Хозяйственная часть</div>
+            <h1 class="das-hero-title">Панель завхоза</h1>
+            <p class="das-hero-desc">Заявки на ремонт, выдача белья и инвентаря, приёмка при выселении</p>
+        </div>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a href="{% url 'repair_list' %}" class="btn btn-primary btn-sm"><i class="bi bi-wrench me-1"></i>Все ремонты</a>
-        <a href="{% url 'linen_list' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-seam me-1"></i>Журнал белья</a>
-        <a href="{% url 'eviction_hub' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-door-open me-1"></i>Выселение</a>
+    <div class="das-hero-actions">
+        <a href="{% url 'repair_list' %}" class="btn btn-primary btn-sm"><i class="bi bi-wrench me-1" aria-hidden="true"></i>Все ремонты</a>
+        <a href="{% url 'linen_list' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-seam me-1" aria-hidden="true"></i>Журнал белья</a>
+        <a href="{% url 'eviction_hub' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-door-open me-1" aria-hidden="true"></i>Выселение</a>
     </div>
-</div>
+</section>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- KPI 2×2 на телефоне, 4 в ряд на ПК -->
-<div class="row g-2 g-md-3 mb-4">
-    <div class="col-6 col-md-3">
-        <a href="{% url 'repair_list' %}" class="text-decoration-none">
-            <div class="card shadow-sm h-100 border-start border-4 border-primary">
-                <div class="card-body py-2 px-3">
-                    <div class="small text-body-secondary">Новые ремонты</div>
-                    <div class="fs-3 fw-bold text-primary">{{ stats.new_repairs }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'repair_list' %}" class="text-decoration-none">
-            <div class="card shadow-sm h-100 border-start border-4 border-warning">
-                <div class="card-body py-2 px-3">
-                    <div class="small text-body-secondary">В работе</div>
-                    <div class="fs-3 fw-bold text-warning">{{ stats.in_progress_repairs }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'linen_list' %}" class="text-decoration-none">
-            <div class="card shadow-sm h-100 border-start border-4 border-info">
-                <div class="card-body py-2 px-3">
-                    <div class="small text-body-secondary">Бельё на руках</div>
-                    <div class="fs-3 fw-bold text-info">{{ stats.active_linen }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'eviction_hub' %}" class="text-decoration-none">
-            <div class="card shadow-sm h-100 border-start border-4 border-danger">
-                <div class="card-body py-2 px-3">
-                    <div class="small text-body-secondary">Выселяются</div>
-                    <div class="fs-3 fw-bold text-danger">{{ stats.evictions }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-</div>
+<section class="das-kpi-grid mb-4" aria-label="Сводка по хозяйственной части">
+    <a href="{% url 'repair_list' %}" class="das-kpi-card das-kpi-primary">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-wrench-adjustable"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Новые ремонты</span>
+            <span class="das-kpi-value">{{ stats.new_repairs }}</span>
+        </span>
+    </a>
+    <a href="{% url 'repair_list' %}" class="das-kpi-card das-kpi-warning">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">В работе</span>
+            <span class="das-kpi-value">{{ stats.in_progress_repairs }}</span>
+        </span>
+    </a>
+    <a href="{% url 'linen_list' %}" class="das-kpi-card das-kpi-info">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Бельё на руках</span>
+            <span class="das-kpi-value">{{ stats.active_linen }}</span>
+        </span>
+    </a>
+    <a href="{% url 'eviction_hub' %}" class="das-kpi-card das-kpi-danger">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-door-open"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Выселяются</span>
+            <span class="das-kpi-value">{{ stats.evictions }}</span>
+        </span>
+    </a>
+</section>
 
 <div class="row g-4">
     <!-- Активные заявки на ремонт -->
@@ -93,7 +81,7 @@
                     </form>
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary py-4">Активных заявок на ремонт нет.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-file-earmark-x' title='Активных заявок на ремонт нет.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>
@@ -115,7 +103,7 @@
                     <a href="{% url 'eviction_hub' %}" class="btn btn-outline-warning btn-sm py-0">Принять</a>
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary py-4">Сейчас никто не выселяется.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-inbox' title='Сейчас никто не выселяется.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>

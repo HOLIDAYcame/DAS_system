@@ -15,11 +15,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Форма добавления мероприятия в план -->
 <form method="post" class="card shadow-sm mb-3">
@@ -140,9 +136,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="6" class="text-center text-body-secondary py-3">В этом разделе пока нет мероприятий.</td>
-                </tr>
+                {% include 'includes/_empty_state.html' with colspan=6 icon='bi-inbox' title='В этом разделе пока нет мероприятий.' compact=1 %}
                 {% endfor %}
             </tbody>
         </table>

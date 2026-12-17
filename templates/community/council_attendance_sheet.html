@@ -86,9 +86,7 @@
                         <td></td>
                     </tr>
                     {% empty %}
-                    <tr>
-                        <td colspan="5" class="text-center text-body-secondary py-3">Состав студсовета пока пуст.</td>
-                    </tr>
+                    {% include 'includes/_empty_state.html' with colspan=5 icon='bi-people' title='Состав студсовета пока пуст.' compact=1 %}
                     {% endfor %}
                 </tbody>
             </table>

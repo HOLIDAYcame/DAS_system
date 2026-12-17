@@ -3,75 +3,72 @@
 {% block title %}Главная — {{ dorm_settings.dorm_name|default:"ДАС № 2" }}{% endblock %}
 
 {% block content %}
-<!-- Приветствие и быстрые кнопки -->
-<div class="quick-actions-scroll justify-content-between align-items-center gap-2 mb-4">
-    <div>
-        <h4 class="fw-bold mb-0">Добро пожаловать, {{ user.first_name|default:user.username }}!</h4>
-        <small class="text-body-secondary">
-            {% if user.is_superuser %}Администратор{% else %}{{ user.get_role_display }}{% endif %}
-            {% if profile and profile.room %} · Комната {{ profile.room.number }}{% endif %}
-        </small>
+<!-- Приветственный блок и быстрые действия -->
+<section class="das-hero mb-4" aria-label="Личный кабинет">
+    <div class="das-hero-main">
+        <div class="das-hero-avatar" aria-hidden="true"><i class="bi bi-person-circle"></i></div>
+        <div class="min-w-0">
+            <div class="das-hero-eyebrow">Личный кабинет</div>
+            <h1 class="das-hero-title">Добро пожаловать, {{ user.first_name|default:user.username }}!</h1>
+            <div class="das-hero-meta">
+                <span class="das-meta-chip">
+                    <i class="bi bi-person-badge" aria-hidden="true"></i>
+                    {% if user.is_superuser %}Администратор{% else %}{{ user.get_role_display }}{% endif %}
+                </span>
+                {% if profile and profile.room %}
+                <span class="das-meta-chip"><i class="bi bi-door-closed" aria-hidden="true"></i>Комната {{ profile.room.number }}</span>
+                {% endif %}
+            </div>
+        </div>
     </div>
-    <div class="quick-actions-scroll">
+    <div class="das-hero-actions quick-actions-scroll" aria-label="Быстрые действия">
         <a href="{% url 'repair_list' %}" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-wrench me-1"></i>Заявка на ремонт
+            <i class="bi bi-wrench me-1" aria-hidden="true"></i>Заявка на ремонт
         </a>
         {% if dorm_settings.laundry_url %}
         <a href="{% url 'laundry_view' %}" class="btn btn-outline-info btn-sm">
-            <i class="bi bi-droplet-half me-1"></i>Прачечная
+            <i class="bi bi-droplet-half me-1" aria-hidden="true"></i>Прачечная
         </a>
         {% endif %}
         <a href="{% url 'messages_hub' %}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-bell me-1"></i>Сообщения
+            <i class="bi bi-bell me-1" aria-hidden="true"></i>Сообщения
             {% if total_unread_count %}<span class="badge bg-danger ms-1">{{ total_unread_count }}</span>{% endif %}
         </a>
     </div>
-</div>
+</section>
 
 <!-- Блок «Требует внимания» только для студсовета и коменданта -->
 {% if staff_stats %}
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <a href="{% url 'pending_registrations' %}" class="text-decoration-none">
-            <div class="card shadow-sm border-0 h-100 {% if staff_stats.pending_regs %}border-start border-4 border-warning{% endif %}">
-                <div class="card-body py-3">
-                    <div class="small text-body-secondary">Заявки на заселение</div>
-                    <div class="fs-4 fw-bold text-body">{{ staff_stats.pending_regs }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'eviction_hub' %}" class="text-decoration-none">
-            <div class="card shadow-sm border-0 h-100 {% if staff_stats.active_evictions %}border-start border-4 border-info{% endif %}">
-                <div class="card-body py-3">
-                    <div class="small text-body-secondary">Выселяются сейчас</div>
-                    <div class="fs-4 fw-bold text-body">{{ staff_stats.active_evictions }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'repair_list' %}" class="text-decoration-none">
-            <div class="card shadow-sm border-0 h-100 {% if staff_stats.new_repairs %}border-start border-4 border-danger{% endif %}">
-                <div class="card-body py-3">
-                    <div class="small text-body-secondary">Новые заявки на ремонт</div>
-                    <div class="fs-4 fw-bold text-body">{{ staff_stats.new_repairs }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'student_database' %}" class="text-decoration-none">
-            <div class="card shadow-sm border-0 h-100 {% if staff_stats.med_issues %}border-start border-4 border-danger{% endif %}">
-                <div class="card-body py-3">
-                    <div class="small text-body-secondary">Просрочка мед. справок</div>
-                    <div class="fs-4 fw-bold text-danger">{{ staff_stats.med_issues }}</div>
-                </div>
-            </div>
-        </a>
-    </div>
-</div>
+<section class="das-kpi-grid mb-4" aria-label="Требует внимания">
+    <a href="{% url 'pending_registrations' %}" class="das-kpi-card das-kpi-warning{% if not staff_stats.pending_regs %} das-kpi-quiet{% endif %}">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-person-plus"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Заявки на заселение</span>
+            <span class="das-kpi-value">{{ staff_stats.pending_regs }}</span>
+        </span>
+    </a>
+    <a href="{% url 'eviction_hub' %}" class="das-kpi-card das-kpi-info{% if not staff_stats.active_evictions %} das-kpi-quiet{% endif %}">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Выселяются сейчас</span>
+            <span class="das-kpi-value">{{ staff_stats.active_evictions }}</span>
+        </span>
+    </a>
+    <a href="{% url 'repair_list' %}" class="das-kpi-card das-kpi-danger{% if not staff_stats.new_repairs %} das-kpi-quiet{% endif %}">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-wrench-adjustable"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Новые заявки на ремонт</span>
+            <span class="das-kpi-value">{{ staff_stats.new_repairs }}</span>
+        </span>
+    </a>
+    <a href="{% url 'student_database' %}" class="das-kpi-card das-kpi-danger{% if not staff_stats.med_issues %} das-kpi-quiet{% endif %}">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-file-medical"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Просрочка мед. справок</span>
+            <span class="das-kpi-value">{{ staff_stats.med_issues }}</span>
+        </span>
+    </a>
+</section>
 {% endif %}
 
 <div class="row g-4">
@@ -99,7 +96,7 @@
         </div>
         {% else %}
         <div class="card shadow-sm mb-4">
-            <div class="card-body text-center text-body-secondary py-4">Новостей пока нет.</div>
+            {% include 'includes/_empty_state.html' with icon='bi-inbox' title='Новостей пока нет.' %}
         </div>
         {% endif %}
 
@@ -119,7 +116,7 @@
                     <div class="small text-body-secondary">{{ n.message|truncatechars:120 }}</div>
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary small py-3">Уведомлений пока нет.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-bell-slash' title='Уведомлений пока нет.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>

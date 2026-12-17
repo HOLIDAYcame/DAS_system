@@ -14,11 +14,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="card shadow-sm">
     <div class="table-responsive">
@@ -66,9 +62,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="4" class="text-center text-body-secondary py-4">Записей пока нет.</td>
-                </tr>
+                {% include 'includes/_empty_state.html' with colspan=4 icon='bi-journal-x' title='Записей пока нет.' compact=1 %}
                 {% endfor %}
             </tbody>
         </table>

@@ -18,11 +18,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-info py-2 small">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <div class="row g-4">
     <!-- Левая колонка: QR-код, PIN и управление -->
@@ -113,7 +109,7 @@
                     </div>
                 </div>
                 {% empty %}
-                <div class="list-group-item text-center text-body-secondary small py-4">Пока никто не отметился.</div>
+                <div class="list-group-item p-0">{% include 'includes/_empty_state.html' with icon='bi-inbox' title='Пока никто не отметился.' compact=1 %}</div>
                 {% endfor %}
             </div>
         </div>
@@ -148,7 +144,7 @@
                 document.getElementById("qrCount").textContent = data.qr_count;
                 const list = document.getElementById("recentList");
                 if (data.recent.length === 0) {
-                    list.innerHTML = '<div class="list-group-item text-center text-body-secondary small py-4">Пока никто не отметился.</div>';
+                    list.innerHTML = '<div class="list-group-item p-0"><div class="das-empty-state das-empty-state-compact"><div class="das-empty-icon"><i class="bi bi-inbox"></i></div><div class="das-empty-title">Пока никто не отметился.</div></div></div>';
                 } else {
                     list.innerHTML = data.recent.map(item => `
                         <div class="list-group-item d-flex justify-between align-items-center py-2">

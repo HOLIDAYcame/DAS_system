@@ -75,11 +75,7 @@
     </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-        <div class="alert alert-success py-2 small no-print">{{ message }}</div>
-    {% endfor %}
-{% endif %}
+{% include 'includes/_messages.html' %}
 
 <!-- Фильтры (скрываются при печати) -->
 <form method="get" class="row g-2 mb-3 no-print">
