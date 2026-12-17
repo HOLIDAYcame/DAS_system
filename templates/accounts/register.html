@@ -178,6 +178,8 @@
     async function verifyUsername() {
         const val = (uInput.value || "").trim();
         if (!val) { uHint.textContent = ""; return; }
+        uHint.innerHTML = '<span class="das-inline-spinner" aria-hidden="true"></span>Проверяем логин…';
+        uHint.className = "small mt-1 text-body-secondary";
         try {
             const resp = await fetch(`{% url 'check_username_available' %}?username=${encodeURIComponent(val)}`);
             const data = await resp.json();
@@ -185,7 +187,10 @@
             uHint.textContent = data.message;
             uHint.className = "small mt-1 " + (data.available ? "text-success" : "text-danger fw-semibold");
             uInput.classList.toggle("is-invalid", !data.available);
-        } catch (e) {}
+        } catch (e) {
+            uHint.textContent = "Не удалось проверить логин — проверьте соединение.";
+            uHint.className = "small mt-1 text-warning";
+        }
     }
 
     function verifyPasswords() {

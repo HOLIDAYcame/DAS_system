@@ -68,7 +68,7 @@
             <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Импорт участков</button>
         </form>
         <button onclick="window.print()" class="btn btn-outline-secondary btn-sm">Печать</button>
-        <a href="{% url 'export_students_excel' %}" class="btn btn-success btn-sm">Скачать Excel (.xlsx)</a>
+        <a href="{% url 'export_students_excel' %}" class="btn btn-success btn-sm" data-no-progress>Скачать Excel (.xlsx)</a>
         <a href="{% url 'import_students_wizard' %}" class="btn btn-outline-primary btn-sm">
             <i class="bi bi-sliders me-1"></i>Мастер импорта (для любых ДАС)
         </a>

@@ -18,7 +18,7 @@
         </form>
         {% endif %}
         <a href="{% url 'rating_view' %}" class="btn btn-outline-primary btn-sm">Таблица аттестации</a>
-        <a href="{% url 'export_annual_report_docx' %}" class="btn btn-success btn-sm">
+        <a href="{% url 'export_annual_report_docx' %}" class="btn btn-success btn-sm" data-no-progress>
             <i class="bi bi-file-earmark-word me-1"></i>Годовой отчёт (.docx)
         </a>
     </div>
@@ -36,7 +36,10 @@
         <div class="card shadow-sm h-100">
             <div class="card-header py-2 fw-bold small">Активность (%) и количество актов по участкам</div>
             <div class="card-body">
-                <canvas id="sectorChart" height="220"></canvas>
+                <div class="chart-wrap">
+                    <div class="das-skeleton das-skeleton-chart" aria-hidden="true"></div>
+                    <canvas id="sectorChart" height="220"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -46,7 +49,10 @@
         <div class="card shadow-sm h-100">
             <div class="card-header py-2 fw-bold small">Заполненность комнат по этажам (заселено / свободно)</div>
             <div class="card-body">
-                <canvas id="floorsChart" height="220"></canvas>
+                <div class="chart-wrap">
+                    <div class="das-skeleton das-skeleton-chart" aria-hidden="true"></div>
+                    <canvas id="floorsChart" height="220"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -56,7 +62,10 @@
         <div class="card shadow-sm h-100">
             <div class="card-header py-2 fw-bold small">Динамика посещений мероприятий по месяцам</div>
             <div class="card-body">
-                <canvas id="monthsChart" height="200"></canvas>
+                <div class="chart-wrap">
+                    <div class="das-skeleton das-skeleton-chart" aria-hidden="true"></div>
+                    <canvas id="monthsChart" height="200"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -69,7 +78,8 @@
                 <span class="badge bg-secondary">Всего: {{ repairs_total }}</span>
             </div>
             <div class="card-body d-flex justify-content-center align-items-center">
-                <div style="max-width: 280px; width: 100%;">
+                <div class="chart-wrap" style="max-width: 280px; width: 100%;">
+                    <div class="das-skeleton das-skeleton-chart" aria-hidden="true"></div>
                     <canvas id="repairsChart"></canvas>
                 </div>
             </div>
@@ -80,7 +90,10 @@
     <div class="card shadow-sm">
         <div class="card-header py-2 fw-bold small">Посещаемость последних мероприятий (чел.)</div>
         <div class="card-body">
-            <canvas id="eventsBarChart" height="100"></canvas>
+            <div class="chart-wrap">
+                <div class="das-skeleton das-skeleton-chart" aria-hidden="true"></div>
+                <canvas id="eventsBarChart" height="100"></canvas>
+            </div>
         </div>
     </div>
 </div>
@@ -215,9 +228,20 @@
              scales: commonScales
          }
      }));
+
+     // Прячем skeleton-заглушки, когда графики отрисованы
+     document.querySelectorAll(".chart-wrap").forEach((wrap) => wrap.classList.add("is-ready"));
     }
 
     document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Chart === "undefined") {
+            document.querySelectorAll(".chart-wrap").forEach((wrap) => {
+                wrap.classList.add("is-error");
+                const sk = wrap.querySelector(".das-skeleton-chart");
+                if (sk) sk.textContent = "Не удалось загрузить график. Проверьте соединение и обновите страницу.";
+            });
+            return;
+        }
         renderAllCharts(true);
         new MutationObserver(() => setTimeout(() => renderAllCharts(false), 30)).observe(
             document.documentElement,

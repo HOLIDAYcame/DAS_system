@@ -51,7 +51,7 @@
                 <!-- QR-код для сканирования на вахте -->
                 <div class="text-center p-3 rounded-3 bg-body-tertiary border mb-3">
                     <div class="d-inline-block p-2 bg-white rounded-3 shadow-sm">
-                        <div id="passMainQr"></div>
+                        <div id="passMainQr" class="das-skeleton" style="width: 148px; height: 148px;" aria-label="Генерация QR-кода"></div>
                     </div>
                     <div class="small text-body-secondary mt-2">
                         Покажите этот экран вахтёру — QR ведёт на защищённую проверку статуса
@@ -124,6 +124,7 @@
                 height: 148,
                 correctLevel: QRCode.CorrectLevel.M
             });
+            qrEl.classList.remove("das-skeleton");
         }
 
         // Запоминаем URL пропуска для оффлайн-страницы

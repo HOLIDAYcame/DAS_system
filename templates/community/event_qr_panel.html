@@ -43,7 +43,7 @@
 
                 <!-- Контейнер для QR-кода (всегда на белом фоне для сканеров) -->
                 <div class="d-inline-block p-3 bg-white rounded-4 border shadow-sm mb-3">
-                    <div id="qrcode"></div>
+                    <div id="qrcode" class="das-skeleton" style="width: 240px; height: 240px; max-width: 100%;" aria-label="Генерация QR-кода"></div>
                 </div>
 
                 <div class="mb-3">
@@ -122,12 +122,14 @@
 
 <script src="/static/js/qrcode.min.js"></script>
 <script data-qr-checkin-open="{{ event.qr_checkin_open|yesno:'true,false' }}">
-    new QRCode(document.getElementById("qrcode"), {
+    var eventQrBox = document.getElementById("qrcode");
+    new QRCode(eventQrBox, {
         text: "{{ checkin_url|escapejs }}",
         width: 240,
         height: 240,
         correctLevel: QRCode.CorrectLevel.M
     });
+    eventQrBox.classList.remove("das-skeleton");
 
     function copyQrUrl() {
         const inp = document.getElementById("qrUrlInput");

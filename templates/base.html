@@ -268,7 +268,27 @@
         }
         .navbar-custom {
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            -webkit-backdrop-filter: blur(8px);
             backdrop-filter: blur(8px);
+            padding-top: calc(0.5rem + env(safe-area-inset-top));
+        }
+        /* Меню «Все сервисы»: высота с учётом динамической панели браузера и safe-area */
+        #mobileAppMenu {
+            height: 78vh;
+            height: 78dvh;
+        }
+        #mobileAppMenu .offcanvas-body {
+            padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        /* Убираем залипание :hover на тач-устройствах и 300ms-задержку */
+        a, button, .btn, .nav-tab, .nav-link, .dropdown-item, .form-control, .form-select {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        @media (hover: none) {
+            .btn-primary:hover { filter: none; }
         }
         .table > :not(caption) > * > * {
             padding-top: 0.6rem;
@@ -281,6 +301,8 @@
             left: 0;
             right: 0;
             z-index: 1030;
+            /* fallback для старых Safari/WebView без color-mix() */
+            background-color: var(--bs-body-bg);
             background-color: color-mix(in srgb, var(--bs-body-bg) 92%, transparent);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
@@ -322,7 +344,7 @@
         }
         @media (max-width: 991.98px) {
             body {
-                padding-bottom: 74px !important;
+                padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important;
             }
             .quick-actions-scroll {
                 flex-wrap: nowrap;
@@ -401,9 +423,12 @@
         }
     </style>
     <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/mobile.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/skeleton.css' %}?v=1">
 </head>
-<div class="winter-snow" aria-hidden="true"></div>
 <body class="bg-body-tertiary{% if user.is_authenticated %} has-mobile-nav{% endif %}">
+<div class="winter-snow" aria-hidden="true"></div>
+<div id="dasProgress" class="das-progress" aria-hidden="true"><span></span></div>
 
 {% if user.is_authenticated %}
 <nav class="navbar navbar-expand-lg navbar-dark navbar-custom mb-4">
@@ -579,10 +604,10 @@
     <div class="modal-dialog modal-dialog-centered modal-xl">
         <div class="modal-content bg-transparent border-0 shadow-none">
             <div class="modal-body text-center p-1 position-relative">
-                <button type="button" class="btn btn-dark btn-sm rounded-circle position-absolute top-0 end-0 m-2" data-bs-dismiss="modal" aria-label="Закрыть" style="width: 34px; height: 34px;">
+                <button type="button" class="btn btn-dark btn-sm rounded-circle position-absolute top-0 end-0 m-2 pwa-lightbox-close" data-bs-dismiss="modal" aria-label="Закрыть">
                     <i class="bi bi-x-lg"></i>
                 </button>
-                <img id="lightboxImg" src="" alt="" class="img-fluid rounded-3 shadow-lg" style="max-height: 85vh; object-fit: contain;">
+                <img id="lightboxImg" src="" alt="" class="img-fluid rounded-3 shadow-lg" style="max-height: 85vh; max-height: 85dvh; object-fit: contain;">
                 <div id="lightboxCaption" class="text-white small mt-2 bg-dark bg-opacity-75 d-inline-block px-3 py-1 rounded-pill d-none"></div>
             </div>
         </div>
@@ -606,9 +631,10 @@
 
 {% if user.is_authenticated %}
 {% with current_url=request.resolver_match.url_name %}
-<nav class="mobile-bottom-nav d-lg-none" aria-label="Мобильная навигация">
-    <!-- Мобильное меню-плитка «Сервисы» -->
-    <div class="offcanvas offcanvas-bottom rounded-top-4 d-lg-none" tabindex="-1" id="mobileAppMenu" style="height: 78vh;">
+<!-- Мобильное меню-плитка «Сервисы».
+     ВАЖНО: размещать ВНЕ .mobile-bottom-nav — у панели backdrop-filter,
+     который становится containing block для position: fixed и «сплющивает» offcanvas. -->
+<div class="offcanvas offcanvas-bottom rounded-top-4 d-lg-none" tabindex="-1" id="mobileAppMenu">
         <div class="offcanvas-header border-bottom py-2 px-3">
             <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-grid-fill text-primary"></i>
@@ -669,6 +695,8 @@
             </form>
         </div>
     </div>
+
+<nav class="mobile-bottom-nav d-lg-none" aria-label="Мобильная навигация">
     <div class="d-flex justify-content-around align-items-stretch">
         {% if user.role == 'watchman' %}
             <a href="{% url 'watchman_dashboard' %}" class="nav-tab {% if current_url == 'watchman_dashboard' %}active{% endif %}">
@@ -679,6 +707,7 @@
             </a>
             <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
                 <i class="bi bi-chat-dots"></i><span>Сообщения</span>
+                {% if total_unread_count %}<span class="nav-badge">{% if total_unread_count > 99 %}99+{% else %}{{ total_unread_count }}{% endif %}</span>{% endif %}
             </a>
             <a href="{% url 'user_profile' %}" class="nav-tab {% if current_url == 'user_profile' %}active{% endif %}">
                 <i class="bi bi-person-circle"></i><span>Профиль</span>
@@ -698,19 +727,21 @@
             </a>
             <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
                 <i class="bi bi-chat-dots"></i><span>Чат</span>
+                {% if total_unread_count %}<span class="nav-badge">{% if total_unread_count > 99 %}99+{% else %}{{ total_unread_count }}{% endif %}</span>{% endif %}
             </a>
         {% elif user.role == 'student' %}
             <a href="{% url 'dashboard' %}" class="nav-tab {% if current_url == 'dashboard' %}active{% endif %}">
                 <i class="bi bi-house-door"></i><span>Главная</span>
             </a>
-            <a href="{% url 'my_digital_pass' %}" class="nav-tab {% if current_url == 'my_digital_pass' or current_url == 'student_qr_pass' %}active{% endif %}">
-                <i class="bi bi-qr-code"></i><span>Пропуск</span>
-            </a>
             <a href="{% url 'laundry_view' %}" class="nav-tab {% if current_url == 'laundry_view' %}active{% endif %}">
                 <i class="bi bi-droplet-half"></i><span>Прачка</span>
             </a>
+            <a href="{% url 'my_digital_pass' %}" class="nav-tab nav-tab-fab {% if current_url == 'my_digital_pass' or current_url == 'student_qr_pass' %}active{% endif %}" aria-label="Мой пропуск">
+                <i class="bi bi-qr-code"></i><span>Пропуск</span>
+            </a>
             <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
                 <i class="bi bi-chat-dots"></i><span>Чат</span>
+                {% if total_unread_count %}<span class="nav-badge">{% if total_unread_count > 99 %}99+{% else %}{{ total_unread_count }}{% endif %}</span>{% endif %}
             </a>
             <button type="button" class="nav-tab" data-bs-toggle="offcanvas" data-bs-target="#mobileAppMenu">
                 <i class="bi bi-grid-fill"></i><span>Сервисы</span>
@@ -728,6 +759,7 @@
             </a>
             <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
                 <i class="bi bi-chat-dots"></i><span>Чат</span>
+                {% if total_unread_count %}<span class="nav-badge">{% if total_unread_count > 99 %}99+{% else %}{{ total_unread_count }}{% endif %}</span>{% endif %}
             </a>
             <button type="button" class="nav-tab" data-bs-toggle="offcanvas" data-bs-target="#mobileAppMenu">
                 <i class="bi bi-grid-fill"></i><span>Сервисы</span>
@@ -913,6 +945,246 @@
     }
 
     applyUiStyle(document.documentElement.getAttribute('data-ui-style') || 'classic');
+</script>
+<script>
+    /* Skeleton + индикатор переходов (Вариант A) */
+    (function () {
+        var progress = document.getElementById("dasProgress");
+        if (!progress) return;
+
+        var timer = null;
+        var safety = null;
+        var active = false;
+
+        // Создаём skeleton-оверлей внутри основного контейнера
+        var main = document.querySelector(".container.pb-5");
+        var overlay = null;
+        if (main) {
+            overlay = document.createElement("div");
+            overlay.className = "das-nav-skeleton";
+            overlay.setAttribute("aria-hidden", "true");
+            overlay.innerHTML =
+                '<div class="das-skeleton das-skeleton-card"></div>' +
+                '<div class="das-skeleton das-skeleton-card"></div>' +
+                '<div class="das-skeleton das-skeleton-card"></div>';
+            main.appendChild(overlay);
+        }
+
+        function start() {
+            if (active) return;
+            active = true;
+            progress.classList.add("is-active");
+            document.body.classList.add("das-navigating");
+            clearTimeout(safety);
+            safety = setTimeout(cancel, 20000);
+        }
+
+        function cancel() {
+            active = false;
+            clearTimeout(timer);
+            clearTimeout(safety);
+            progress.classList.remove("is-active");
+            document.body.classList.remove("das-navigating");
+        }
+
+        function schedule() {
+            clearTimeout(timer);
+            timer = setTimeout(start, 180);
+        }
+
+        // Навигация «сработала» / вернулись кнопкой «Назад» из bfcache
+        window.addEventListener("pageshow", cancel);
+        window.addEventListener("pagehide", cancel);
+
+        document.addEventListener("click", function (e) {
+            if (e.defaultPrevented || e.button !== 0) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            var link = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+            if (!link) return;
+            if (link.target && link.target !== "_self") return;
+            if (link.hasAttribute("download") || link.hasAttribute("data-no-progress")) return;
+            var rawHref = link.getAttribute("href") || "";
+            if (!rawHref || rawHref.charAt(0) === "#") return;
+            if (/^(mailto|tel|javascript):/i.test(rawHref)) return;
+            var url;
+            try { url = new URL(link.href, location.href); } catch (err) { return; }
+            if (url.origin !== location.origin) return;
+            if (url.pathname === location.pathname && url.search === location.search) return;
+            if (document.body.classList.contains("das-navigating")) return;
+            schedule();
+        });
+
+        document.addEventListener("submit", function (e) {
+            if (e.defaultPrevented) return;
+            var form = e.target;
+            if (!form || !form.matches) return;
+            if (form.matches("[data-no-progress]")) return;
+            if (form.target && form.target !== "_self") return;
+            if (document.body.classList.contains("das-navigating")) return;
+            schedule();
+        });
+    })();
+</script>
+<script>
+    /* Улучшенная нижняя навигация (Вариант C) */
+    (function () {
+        var nav = document.querySelector(".mobile-bottom-nav");
+        if (!nav) return;
+
+        // Доступность: отмечаем активную вкладку
+        nav.querySelectorAll(".nav-tab.active").forEach(function (el) {
+            el.setAttribute("aria-current", "page");
+        });
+
+        // Лёгкая вибро-отдача на Android (iOS безопасно игнорирует)
+        nav.addEventListener("click", function (e) {
+            var tab = e.target && e.target.closest ? e.target.closest(".nav-tab") : null;
+            if (tab && typeof navigator.vibrate === "function") {
+                try { navigator.vibrate(10); } catch (err) {}
+            }
+        });
+
+        // Скрытие панели при прокрутке вниз, показ при прокрутке вверх
+        var lastY = window.scrollY || 0;
+        var ticking = false;
+        var locked = false;
+
+        function onScroll() {
+            ticking = false;
+            if (locked) return;
+            var y = window.scrollY || 0;
+            var delta = y - lastY;
+            if (Math.abs(delta) < 8) return;
+            if (y <= 120) {
+                nav.classList.remove("is-hidden");
+            } else if (delta > 0) {
+                nav.classList.add("is-hidden");
+            } else {
+                nav.classList.remove("is-hidden");
+            }
+            lastY = y;
+        }
+
+        window.addEventListener("scroll", function () {
+            if (!ticking) {
+                ticking = true;
+                window.requestAnimationFrame(onScroll);
+            }
+        }, { passive: true });
+
+        document.addEventListener("show.bs.offcanvas", function () {
+            locked = true;
+            nav.classList.remove("is-hidden");
+        });
+        document.addEventListener("hidden.bs.offcanvas", function () {
+            locked = false;
+            lastY = window.scrollY || 0;
+        });
+    })();
+
+    /* Pull-to-refresh (Вариант B). Только в установленном PWA (standalone). */
+    (function () {
+        var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+            || window.navigator.standalone === true;
+        if (!standalone) return;
+        if (!("ontouchstart" in window)) return;
+
+        var THRESHOLD = 64;
+        var MAX = 96;
+        var startY = 0;
+        var startX = 0;
+        var tracking = false;
+        var dragging = false;
+        var dist = 0;
+        var refreshing = false;
+
+        var el = document.createElement("div");
+        el.className = "das-ptr";
+        el.setAttribute("aria-hidden", "true");
+        el.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>';
+        document.body.appendChild(el);
+        var icon = el.querySelector("svg");
+        document.documentElement.classList.add("das-ptr-enabled");
+
+        function setVisual(d) {
+            var progress = Math.min(1, d / THRESHOLD);
+            el.style.transform = "translate(-50%, " + (-56 + Math.min(d, MAX) * 0.9) + "px)";
+            el.style.opacity = d > 4 ? "1" : "0";
+            icon.style.transform = "rotate(" + (d >= THRESHOLD ? 180 : progress * 180) + "deg)";
+        }
+
+        function reset() {
+            dist = 0;
+            dragging = false;
+            el.classList.remove("is-dragging");
+            el.style.transform = "translate(-50%, -56px)";
+            el.style.opacity = "0";
+            icon.style.transform = "rotate(0deg)";
+        }
+
+        window.addEventListener("touchstart", function (e) {
+            if (refreshing || e.touches.length !== 1) return;
+            if ((window.scrollY || document.documentElement.scrollTop || 0) > 0) return;
+            if (e.target && e.target.closest && e.target.closest(".offcanvas, .modal, input, textarea, select, [data-no-ptr]")) return;
+            var t = e.touches[0];
+            startY = t.clientY;
+            startX = t.clientX;
+            tracking = true;
+            dragging = false;
+            dist = 0;
+        }, { passive: true });
+
+        window.addEventListener("touchmove", function (e) {
+            if (!tracking || refreshing) return;
+            if (e.touches.length !== 1) { tracking = false; reset(); return; }
+            var t = e.touches[0];
+            var dy = t.clientY - startY;
+            var dx = t.clientX - startX;
+            if (Math.abs(dx) > Math.abs(dy) && !dragging) { tracking = false; return; }
+            if ((window.scrollY || document.documentElement.scrollTop || 0) > 0) { tracking = false; reset(); return; }
+            if (dy <= 0) {
+                if (dragging) { dist = 0; setVisual(0); }
+                return;
+            }
+            if (e.cancelable) e.preventDefault();
+            dragging = true;
+            el.classList.add("is-dragging");
+            dist = Math.min(MAX, dy * 0.55);
+            setVisual(dist);
+        }, { passive: false });
+
+        window.addEventListener("touchend", function () {
+            if (!tracking) return;
+            tracking = false;
+            el.classList.remove("is-dragging");
+            if (!dragging) { reset(); return; }
+            dragging = false;
+            if (dist >= THRESHOLD) {
+                if (navigator.onLine === false) {
+                    el.classList.add("is-offline");
+                    el.style.transform = "translate(-50%, 8px)";
+                    el.style.opacity = "1";
+                    setTimeout(function () {
+                        el.classList.remove("is-offline");
+                        reset();
+                    }, 1200);
+                    return;
+                }
+                refreshing = true;
+                el.classList.add("is-spinning");
+                el.style.transform = "translate(-50%, 8px)";
+                el.style.opacity = "1";
+                setTimeout(function () { location.reload(); }, 120);
+            } else {
+                reset();
+            }
+        }, { passive: true });
+
+        window.addEventListener("touchcancel", function () {
+            tracking = false;
+            reset();
+        }, { passive: true });
+    })();
 </script>
 </body>
 </html>
