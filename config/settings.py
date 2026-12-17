@@ -189,6 +189,9 @@ VK_BOT_TOKEN = os.environ.get("VK_BOT_TOKEN", "")
 VK_GROUP_ID = os.environ.get("VK_GROUP_ID", "")
 VK_GROUP_URL = os.environ.get("VK_GROUP_URL", "https://vk.com/das2_knrtu___holidaycame")
 
+VK_CALLBACK_CONFIRMATION = os.environ.get("VK_CALLBACK_CONFIRMATION", "")
+VK_CALLBACK_SECRET = os.environ.get("VK_CALLBACK_SECRET", "")
+
 # === Логирование ошибок сервера (500) ===
 LOG_DIR = BASE_DIR / "logs"
 LOG_DIR.mkdir(exist_ok=True)

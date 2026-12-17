@@ -71,4 +71,5 @@ urlpatterns = [
     path("sw.js", community_views.pwa_service_worker, name="pwa_service_worker"),
     path("initiatives/", views.initiatives_hub, name="initiatives_hub"),
     path("board/", views.board_list, name="board_list"),
+    path("vk-callback/", views.vk_callback, name="vk_callback"),
 ]

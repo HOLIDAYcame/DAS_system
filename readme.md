@@ -47,3 +47,134 @@ python -m venv venv
 venv\Scripts\activate  # Windows
 pip install -r requirements.txt
 ```
+
+## Деплой и управление на PythonAnywhere
+
+Все команды выполняются в **Consoles → Bash** на PythonAnywhere.
+
+### 1. Первичная установка (с нуля)
+
+```bash
+git clone [https://github.com/HOLIDAYcame/DAS_system.git](https://github.com/HOLIDAYcame/DAS_system.git) /home/HOLIDAYcame/DAS_system
+cd /home/HOLIDAYcame/DAS_system
+python3.10 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+Создайте файл `.env` в корне `/home/HOLIDAYcame/DAS_system/.env`:
+
+```env
+SECRET_KEY=замените-на-длинную-случайную-строку
+DEBUG=False
+ALLOWED_HOSTS=holidaycame.pythonanywhere.com
+USE_POSTGRES=0
+```
+
+Примените миграции, создайте суперпользователя, наполните демо-данные и соберите статику:
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py seed_data
+python manage.py seed_info
+python manage.py seed_pravovukha
+python manage.py seed_demo
+python manage.py seed_checkin
+python manage.py collectstatic --noinput
+```
+
+#### Настройка вкладки Web
+
+1. **Source code:** `/home/HOLIDAYcame/DAS_system`
+2. **Virtualenv:** `/home/HOLIDAYcame/DAS_system/venv`
+3. **Static files:**
+   - `/static/` → `/home/HOLIDAYcame/DAS_system/staticfiles`
+   - `/media/board_images/` → `/home/HOLIDAYcame/DAS_system/media/board_images` _(общую папку `/media/` не открывать, чтобы сканы документов студентов оставались защищены)_
+4. **WSGI configuration file:**
+
+   ```python
+   import os
+   import sys
+
+   path = "/home/HOLIDAYcame/DAS_system"
+   if path not in sys.path:
+       sys.path.append(path)
+
+   os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+
+   from django.core.wsgi import get_wsgi_application
+   application = get_wsgi_application()
+   ```
+
+5. Нажмите зелёную кнопку **Reload** (`holidaycame.pythonanywhere.com`).
+
+---
+
+### 2. Стандартное обновление кода (без сброса БД)
+
+```bash
+cd /home/HOLIDAYcame/DAS_system
+source venv/bin/activate
+```
+
+## Запуск бота ВКонтакте и автонапоминаний
+
+Интерактивный бот работает через **VK Long Poll API** (не требует белого IP и вебхука) и дублирует уведомления сайта, а также отвечает на кнопки: _«Ближайшее дежурство»_, _«Мои справки»_, _«Мероприятия»_, _«Карта активности»_, _«Заявка на ремонт»_ и _«Сводка дня»_ (для администрации и старост).
+
+### 1. Настройка сообщества ВКонтакте
+
+В настройках вашего сообщества ВК откройте **Управление → Работа с API**:
+
+1. **Ключи доступа → Создать ключ:** отметьте **оба** права (иначе Long Poll вернёт ошибку `[15] Access denied`):
+   - _Доступ к управлению сообществом_
+   - _Доступ к сообщениям сообщества_
+2. **Long Poll API:** включите **Long Poll API** (версия `5.199`), а во вкладке **Типы событий** отметьте **«Входящие сообщения»**.
+3. **Сообщения:** включите _«Сообщения сообщества»_, а в **Настройках для бота** — _«Возможности ботов»_.
+
+### 2. Переменные окружения (`.env`)
+
+Добавьте в файл `.env` в корне проекта:
+
+```env
+VK_BOT_TOKEN=vk1.a.ваш_токен_сообщества
+VK_GROUP_ID=221234567
+VK_GROUP_URL=[https://vk.com/club221234567](https://vk.com/club221234567)
+```
+
+### 3. Локальный запуск (Windows PowerShell)
+
+Запускайте в **отдельном терминале** параллельно с `runserver`:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+
+# Запуск интерактивного VK-бота (работает постоянно до Ctrl+C)
+python manage.py run_vk_bot
+```
+
+Ручной запуск рассылки автонапоминаний (флюорография, оплата, завтрашние дежурства, мероприятия):
+
+```powershell
+python manage.py send_reminders
+```
+
+### 4. Запуск на PythonAnywhere (и на VPS / сервере вуза)
+
+> **Ограничение бесплатного тарифа PythonAnywhere (Beginner):** нет _Always-on tasks_ для круглосуточных ботов, а исходящие запросы к `api.vk.com` могут быть ограничены белым списком. Для демонстрации удобнее запускать `run_vk_bot` локально, а при переносе на сервер вуза (`kstu.ru`) или платный тариф — в фоне 24/7.
+
+- **Автонапоминания по расписанию (вкладка _Tasks → Scheduled tasks_ на PythonAnywhere):**
+  Добавьте ежедневную задачу (например, на `06:00` UTC = `09:00` МСК):
+  ```bash
+  /home/HOLIDAYcame/DAS_system/venv/bin/python /home/HOLIDAYcame/DAS_system/manage.py send_reminders
+  ```
+- **Постоянный запуск бота (вкладка _Tasks → Always-on tasks_ на платном тарифе или в Bash-консоли / `systemd` на сервере вуза):**
+  ```bash
+  /home/HOLIDAYcame/DAS_system/venv/bin/python /home/HOLIDAYcame/DAS_system/manage.py run_vk_bot
+  ```
+
+### 5. Как привязать аккаунт студента или сотрудника
+
+1. Войдите на сайт и откройте **Мой профиль**.
+2. Нажмите **«Получить код привязки ВК»**.
+3. Отправьте полученный код в личные сообщения сообщества: `привязать ВАШ_КОД`.

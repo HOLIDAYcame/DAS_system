@@ -1,10 +1,15 @@
 import random
 import secrets
+import json
+import logging
+
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 
+from django.conf import settings
+from django.views.decorators.csrf import csrf_exempt
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -17,6 +22,8 @@ from django.utils import timezone
 
 from accounts.models import AuditLog, Sector, StudentProfile, User
 from accounts.utils import log_audit
+
+from .vk_bot import handle_vk_message, is_duplicate_event
 
 from .models import (
     BoardPost,
@@ -3055,3 +3062,43 @@ self.addEventListener('fetch', (event) => {
     response["Cache-Control"] = "no-cache"
     response["Service-Worker-Allowed"] = "/"
     return response
+
+
+@csrf_exempt
+def vk_callback(request):
+    """Webhook-эндпоинт для VK Callback API (работает 24/7 на PythonAnywhere)."""
+    if request.method != "POST":
+        return HttpResponse("Method Not Allowed", status=405)
+
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return HttpResponse("Bad Request", status=400)
+
+    expected_secret = getattr(settings, "VK_CALLBACK_SECRET", "")
+    if expected_secret and data.get("secret") != expected_secret:
+        return HttpResponse("Forbidden", status=403)
+
+    event_type = data.get("type")
+
+    if event_type == "confirmation":
+        return HttpResponse(getattr(settings, "VK_CALLBACK_CONFIRMATION", ""))
+
+    if event_type == "message_new":
+        if is_duplicate_event(data.get("event_id")):
+            return HttpResponse("ok")
+
+        obj = data.get("object") or {}
+        msg = obj.get("message") or obj
+        vk_uid = msg.get("from_id")
+        peer_id = msg.get("peer_id", vk_uid)
+        text = msg.get("text", "")
+
+        # Отвечаем только на личные сообщения пользователей (игнорируем беседы и ботов)
+        if vk_uid and vk_uid > 0 and peer_id == vk_uid:
+            try:
+                handle_vk_message(vk_uid, peer_id, text)
+            except Exception:
+                logging.getLogger(__name__).exception("VK callback handling error")
+
+    return HttpResponse("ok")
