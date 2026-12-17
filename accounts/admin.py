@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.utils.safestring import mark_safe
+
 from .models import (
     AuditLog,
     DormSettings,
@@ -114,9 +116,29 @@ class ViolationActAdmin(admin.ModelAdmin):
 class DormSettingsAdmin(admin.ModelAdmin):
     form = DormSettingsForm
     list_display = ("dorm_name", "university_name", "primary_color", "navbar_color")
+    readonly_fields = ("color_presets",)
+
+    @admin.display(description="Быстрые пресеты (КНИТУ)")
+    def color_presets(self, obj):
+        presets = [
+            ("ДАС № 2 (Рубиновый)", "ДАС № 2", "#e11d48", "#161922"),
+            ("ДАС № 1 (Синий)", "ДАС № 1", "#2563eb", "#0f172a"),
+            ("ДАС № 3 (Изумрудный)", "ДАС № 3", "#059669", "#111827"),
+            ("КНИТУ Индиго", "ДАС № 2", "#6366f1", "#151823"),
+        ]
+        buttons = []
+        for label, name, primary, nav in presets:
+            buttons.append(
+                f'<button type="button" style="margin:2px 4px 2px 0;padding:4px 10px;'
+                f'border-radius:6px;border:1px solid {primary};background:{primary};color:#fff;cursor:pointer;" '
+                f"onclick=\"document.getElementById('id_dorm_name').value='{name}';"
+                f"document.getElementById('id_primary_color').value='{primary}';"
+                f"document.getElementById('id_navbar_color').value='{nav}';\">"
+                f"{label}</button>"
+            )
+        return mark_safe("<div>" + "".join(buttons) + "</div>")
 
     def has_add_permission(self, request):
-        # Не даем создать больше одной записи настроек
         return not DormSettings.objects.exists()
 
 @admin.register(FireAlarmZone)

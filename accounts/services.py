@@ -1,10 +1,13 @@
 from collections import defaultdict
+
 from .models import Room, StudentProfile
 
 
-def _guess_gender(user):
-    """Мягкая эвристика определения пола по отчеству (для совместимости расселения)."""
-    patr = (user.patronymic or "").strip().lower()
+def _guess_gender(profile):
+    """Определяет пол: сначала по явному полю gender, иначе — эвристика по отчеству."""
+    if getattr(profile, "gender", ""):
+        return profile.gender
+    patr = (profile.user.patronymic or "").strip().lower()
     if patr.endswith(("вич", "оглы", "улы")):
         return "M"
     if patr.endswith(("вна", "чна", "кызы", "гызы")):
@@ -35,7 +38,7 @@ def recommend_rooms_for_student(profile, rooms=None, residents_map=None, top_n=3
     if residents_map is None:
         residents_map = get_active_residents_by_room()
 
-    student_gender = _guess_gender(profile.user)
+    student_gender = _guess_gender(profile)
     student_inst = (profile.institute or "").strip().lower()
     student_group = (profile.group_number or "").strip().lower()
     student_course = profile.course or 1
@@ -48,9 +51,9 @@ def recommend_rooms_for_student(profile, rooms=None, residents_map=None, top_n=3
         if free_beds <= 0:
             continue
 
-        # Проверка совместимости по полу (если удалось определить)
+        # Проверка совместимости по полу
         if student_gender and residents:
-            room_genders = {_guess_gender(r.user) for r in residents}
+            room_genders = {_guess_gender(r) for r in residents}
             room_genders.discard(None)
             if room_genders and student_gender not in room_genders:
                 continue

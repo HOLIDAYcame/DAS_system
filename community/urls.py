@@ -1,5 +1,7 @@
 from django.urls import path
+
 from community import views as community_views
+
 from . import views
 
 urlpatterns = [

@@ -17,21 +17,27 @@
     <meta name="theme-color" content="{{ dorm_settings.primary_color|default:'#dc3545' }}">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="{{ dorm_settings.dorm_name|default:'ДАС № 2' }}">
+    
     <script>
-        <script>
         (function() {
             const STYLE_MODES = {
                 scandi: 'light', retro: 'light',
                 graphite: 'dark', cyber: 'dark', tatarstan: 'dark',
                 sakura: 'dark', pixel: 'dark', winter: 'dark'
             };
-            const savedStyle = localStorage.getItem('das_ui_style') || 'classic';
+            const now = new Date();
+            const isWinterHoliday = (now.getMonth() === 11 && now.getDate() >= 20) || (now.getMonth() === 0 && now.getDate() <= 15);
+            const autoHoliday = localStorage.getItem('das_auto_holiday') === '1';
+
+            let savedStyle = localStorage.getItem('das_ui_style') || 'classic';
+            if (autoHoliday && isWinterHoliday) savedStyle = 'winter';
+
             const savedTheme = localStorage.getItem('das_theme') || 'light';
             document.documentElement.setAttribute('data-ui-style', savedStyle);
             document.documentElement.setAttribute('data-bs-theme', STYLE_MODES[savedStyle] || savedTheme);
         })();
-        </script>
     </script>
+    
     <style>
         .navbar {
             position: relative;
@@ -494,7 +500,7 @@
                 </a>
                 <form method="post" action="{% url 'logout' %}" class="m-0">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-light btn-sm">Выйти</button>
+                    <button type="submit" d-none d-lg-inline-flex class="btn btn-outline-light btn-sm">Выйти</button>
                 </form>
             </div>
         </div>
@@ -524,6 +530,64 @@
 {% if user.is_authenticated %}
 {% with current_url=request.resolver_match.url_name %}
 <nav class="mobile-bottom-nav d-lg-none" aria-label="Мобильная навигация">
+    <!-- Мобильное меню-плитка «Сервисы» -->
+    <div class="offcanvas offcanvas-bottom rounded-top-4 d-lg-none" tabindex="-1" id="mobileAppMenu" style="height: 78vh;">
+        <div class="offcanvas-header border-bottom py-2 px-3">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-grid-fill text-primary"></i>
+                <h6 class="offcanvas-title fw-bold mb-0">Все сервисы {{ dorm_settings.dorm_name|default:"ДАС № 2" }}</h6>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Закрыть"></button>
+        </div>
+        <div class="offcanvas-body p-3">
+            <div class="small fw-semibold text-body-secondary mb-2">Быт и проживание</div>
+            <div class="row g-2 mb-3 text-center small">
+                <div class="col-4"><a href="{% url 'repair_list' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-wrench fs-5 text-primary"></i><span>Ремонт</span></a></div>
+                <div class="col-4"><a href="{% url 'schedule_list' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-calendar3 fs-5 text-primary"></i><span>Графики</span></a></div>
+                <div class="col-4"><a href="{% url 'laundry_view' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-droplet-half fs-5 text-info"></i><span>Прачка</span></a></div>
+                <div class="col-4"><a href="{% url 'transfer_list' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-arrow-left-right fs-5 text-primary"></i><span>Переезд</span></a></div>
+                <div class="col-4"><a href="{% url 'guest_log' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-person-vcard fs-5 text-success"></i><span>Гости</span></a></div>
+                <div class="col-4"><a href="{% url 'user_profile' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-person-circle fs-5 text-primary"></i><span>Профиль</span></a></div>
+            </div>
+
+            <div class="small fw-semibold text-body-secondary mb-2">Жизнь общежития</div>
+            <div class="row g-2 mb-3 text-center small">
+                <div class="col-4"><a href="{% url 'media_list' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-newspaper fs-5 text-primary"></i><span>Медиа</span></a></div>
+                <div class="col-4"><a href="{% url 'events_list' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-calendar-event fs-5 text-warning"></i><span>События</span></a></div>
+                <div class="col-4"><a href="{% url 'initiatives_hub' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-lightbulb fs-5 text-warning"></i><span>Предложка</span></a></div>
+                <div class="col-4"><a href="{% url 'board_list' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-bag fs-5 text-success"></i><span>Барахолка</span></a></div>
+                <div class="col-4"><a href="{% url 'info_page' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-info-circle fs-5 text-info"></i><span>Инфо/FAQ</span></a></div>
+                {% if ovk_is_visible %}
+                <div class="col-4"><a href="{% url 'ovk_hub' %}" class="btn btn-outline-info w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-ballot fs-5"></i><span>ОВК</span></a></div>
+                {% endif %}
+            </div>
+
+            {% if user.role != 'student' or user.is_superuser %}
+            <div class="small fw-semibold text-body-secondary mb-2">Студсовет и управление</div>
+            <div class="row g-2 mb-3 text-center small">
+                <div class="col-4"><a href="{% url 'sanitary_log' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-clipboard2-check fs-5 text-success"></i><span>Сан. обход</span></a></div>
+                <div class="col-4"><a href="{% url 'acts_list' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-exclamation-octagon fs-5 text-danger"></i><span>Акты</span></a></div>
+                <div class="col-4"><a href="{% url 'pravovukha_hub' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-book fs-5 text-primary"></i><span>Правовуха</span></a></div>
+                {% if user.can_view_activity_score or user.is_superuser %}
+                <div class="col-4"><a href="{% url 'rating_view' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-award fs-5 text-warning"></i><span>Аттестация</span></a></div>
+                <div class="col-4"><a href="{% url 'charts_dashboard' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-graph-up-arrow fs-5 text-info"></i><span>Графики</span></a></div>
+                {% endif %}
+                {% if user.role == 'commandant' or user.role == 'chairman' or user.is_superuser %}
+                <div class="col-4"><a href="{% url 'student_database' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-table fs-5 text-info"></i><span>База</span></a></div>
+                <div class="col-4"><a href="{% url 'rooms_chessboard' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-grid-3x3 fs-5 text-info"></i><span>Шахматка</span></a></div>
+                <div class="col-4"><a href="{% url 'audit_log' %}" class="btn btn-outline-secondary w-100 py-2 d-flex flex-column align-items-center gap-1"><i class="bi bi-shield-check fs-5 text-primary"></i><span>Аудит</span></a></div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <form method="post" action="{% url 'logout' %}" class="mt-2">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                    <i class="bi bi-box-arrow-right me-1"></i>Выйти из аккаунта ({{ user.username }})
+                </button>
+            </form>
+        </div>
+    </div>
     <div class="d-flex justify-content-around align-items-stretch">
         {% if user.role == 'watchman' %}
             <a href="{% url 'watchman_dashboard' %}" class="nav-tab {% if current_url == 'watchman_dashboard' %}active{% endif %}">
@@ -561,14 +625,14 @@
             <a href="{% url 'my_digital_pass' %}" class="nav-tab {% if current_url == 'my_digital_pass' or current_url == 'student_qr_pass' %}active{% endif %}">
                 <i class="bi bi-qr-code"></i><span>Пропуск</span>
             </a>
-            <a href="{% url 'repair_list' %}" class="nav-tab {% if current_url == 'repair_list' %}active{% endif %}">
-                <i class="bi bi-wrench"></i><span>Ремонт</span>
+            <a href="{% url 'laundry_view' %}" class="nav-tab {% if current_url == 'laundry_view' %}active{% endif %}">
+                <i class="bi bi-droplet-half"></i><span>Прачка</span>
             </a>
             <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
                 <i class="bi bi-chat-dots"></i><span>Чат</span>
             </a>
-            <button type="button" class="nav-tab" data-bs-toggle="collapse" data-bs-target="#navbarNav" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
-                <i class="bi bi-grid"></i><span>Меню</span>
+            <button type="button" class="nav-tab" data-bs-toggle="offcanvas" data-bs-target="#mobileAppMenu">
+                <i class="bi bi-grid-fill"></i><span>Сервисы</span>
             </button>
         {% else %}
             <!-- Студсовет, Комендант, Администратор -->
@@ -584,8 +648,8 @@
             <a href="{% url 'messages_hub' %}" class="nav-tab {% if current_url == 'messages_hub' %}active{% endif %}">
                 <i class="bi bi-chat-dots"></i><span>Чат</span>
             </a>
-            <button type="button" class="nav-tab" data-bs-toggle="collapse" data-bs-target="#navbarNav" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
-                <i class="bi bi-grid"></i><span>Меню</span>
+            <button type="button" class="nav-tab" data-bs-toggle="offcanvas" data-bs-target="#mobileAppMenu">
+                <i class="bi bi-grid-fill"></i><span>Сервисы</span>
             </button>
         {% endif %}
     </div>
@@ -646,6 +710,11 @@
         graphite: 'dark', cyber: 'dark', tatarstan: 'dark',
         sakura: 'dark', pixel: 'dark', winter: 'dark'
     };
+    const DAS_STYLE_LABELS = {
+        classic: 'Классика', scandi: 'Сканди', graphite: 'Графит',
+        cyber: 'Кибер', tatarstan: 'Татарстан', sakura: 'Сакура',
+        retro: 'Ретро 2010', pixel: 'Пиксель', winter: 'Зимняя'
+    };
 
     function applyUiStyle(styleName) {
         const style = styleName || 'classic';
@@ -656,29 +725,38 @@
         document.documentElement.setAttribute('data-bs-theme', bsTheme);
         if (typeof updateIcon === 'function') updateIcon(bsTheme);
 
-        document.querySelectorAll('#styleMenu [data-style-pick]').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.stylePick === style);
+        document.querySelectorAll('[data-style-pick]').forEach(btn => {
+            const active = btn.dataset.stylePick === style;
+            btn.classList.toggle('btn-primary', active);
+            btn.classList.toggle('btn-outline-secondary', !active);
         });
+        const badge = document.getElementById('currentStyleBadge');
+        if (badge) badge.textContent = DAS_STYLE_LABELS[style] || style;
     }
 
-    document.querySelectorAll('#styleMenu [data-style-pick]').forEach(btn => {
+    document.querySelectorAll('[data-style-pick]').forEach(btn => {
         btn.addEventListener('click', () => applyUiStyle(btn.dataset.stylePick));
     });
 
-    // Если нажали кнопку «Светлая/Тёмная» в кастомном скине — мягко возвращаем Классику в выбранном режиме
+    const holidaySw = document.getElementById('autoHolidaySwitch');
+    if (holidaySw) {
+        holidaySw.checked = localStorage.getItem('das_auto_holiday') === '1';
+        holidaySw.addEventListener('change', () => {
+            localStorage.setItem('das_auto_holiday', holidaySw.checked ? '1' : '0');
+            if (holidaySw.checked) location.reload();
+        });
+    }
+
     if (typeof toggleBtn !== 'undefined' && toggleBtn) {
         toggleBtn.addEventListener('click', () => {
             if ((localStorage.getItem('das_ui_style') || 'classic') !== 'classic') {
                 localStorage.setItem('das_ui_style', 'classic');
                 document.documentElement.setAttribute('data-ui-style', 'classic');
-                document.querySelectorAll('#styleMenu [data-style-pick]').forEach(btn => {
-                    btn.classList.toggle('active', btn.dataset.stylePick === 'classic');
-                });
             }
         });
     }
 
-    applyUiStyle(localStorage.getItem('das_ui_style') || 'classic');
+    applyUiStyle(document.documentElement.getAttribute('data-ui-style') || 'classic');
 </script>
 </body>
 </html>

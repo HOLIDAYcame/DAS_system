@@ -1,7 +1,10 @@
 from datetime import date, timedelta
+
 from django.utils import timezone
+
 from accounts.models import StudentProfile
 from schedules.models import DutyEntry
+
 from .models import Event, Notification
 
 
@@ -95,13 +98,20 @@ def run_automated_reminders(actor=None):
 
     # 3. Напоминания о ближайших мероприятиях (завтра и сегодня)
     upcoming_events = Event.objects.filter(date__in=[today, tomorrow])
+    # 3. Напоминания о ближайших мероприятиях (завтра и сегодня)
+    upcoming_events = Event.objects.filter(date__in=[today, tomorrow])
     for ev in upcoming_events:
         when_label = "Сегодня" if ev.date == today else "Завтра"
-        loc = f" Место: {ev.location}." if getattr(ev, "location", "") else ""
+        loc = f"\n📍 Место: {ev.location}" if getattr(ev, "location", "") else ""
+        desc = (ev.description or "").strip()
+        if len(desc) > 400:
+            desc = desc[:397] + "..."
+        desc_block = f"\n\n{desc}" if desc else ""
+
         title = f"{when_label} мероприятие: {ev.title}"
         msg = (
-            f"Напоминаем: {when_label.lower()} ({ev.date.strftime('%d.%m.%Y')}) пройдёт «{ev.title}».{loc} "
-            f"За участие начисляется +{ev.points} баллов."
+            f"📅 {when_label} ({ev.date.strftime('%d.%m.%Y')}) пройдёт «{ev.title}»."
+            f"{loc}{desc_block}"
         )
         for sp in active_students:
             if send_once(sp.user, Notification.Category.EVENT, title, msg):

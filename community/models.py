@@ -1,6 +1,8 @@
 import math
+
 from django.conf import settings
 from django.db import models
+
 from accounts.models import Sector, StudentProfile
 
 
@@ -608,6 +610,8 @@ class NormativeDocument(models.Model):
         SANPIN = "sanpin", "СанПиН и санитарные нормы"
         DISCIPLINE = "discipline", "Права, дисциплина и положение"
         LOCAL = "local", "Локальные акты КНИТУ / ДАС"
+        PROTOCOL = "protocol", "Протоколы заседаний СС"
+        EVENT_DOCS = "event_docs", "Положения и отчёты мероприятий"
 
     category = models.CharField(
         "Раздел",

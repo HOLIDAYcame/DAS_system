@@ -1,4 +1,5 @@
 from datetime import date
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -140,6 +141,18 @@ class StudentProfile(models.Model):
     class MaritalStatus(models.TextChoices):
         SINGLE = "single", "Холост / не замужем"
         MARRIED = "married", "Женат / замужем"
+
+    class Gender(models.TextChoices):
+        MALE = "M", "Мужской"
+        FEMALE = "F", "Женский"
+
+    gender = models.CharField(
+        "Пол",
+        max_length=1,
+        choices=Gender.choices,
+        blank=True,
+        default="",
+    )
 
     class ApprovalStatus(models.TextChoices):
         PENDING = "pending", "На проверке"

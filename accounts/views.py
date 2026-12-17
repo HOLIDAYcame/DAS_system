@@ -5,6 +5,7 @@ import uuid
 from collections import defaultdict
 from datetime import date, datetime
 from io import StringIO
+
 import openpyxl
 from django.conf import settings
 from django.contrib import messages
@@ -26,6 +27,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+
 from community.gateway import send_external_notification
 from community.models import (
     DashboardPoll,
@@ -40,6 +42,7 @@ from community.models import (
 from community.views import _check_merch_milestone, get_today_quiz_question
 from maintenance.models import LinenRecord, RepairRequest
 from schedules.models import DutyEntry, StudentAbsence
+
 from .models import (
     AuditLog,
     DormSettings,
@@ -519,8 +522,7 @@ def _clean_room_number(val):
     if isinstance(val, (int, float)):
         return str(int(val))
     s = str(val).strip()
-    if s.endswith(".0"):
-        s = s[:-2]
+    s = s.removesuffix(".0")
     return s
 
 
@@ -713,6 +715,7 @@ def register_student(request):
         phone = request.POST.get("phone", "").strip()
 
         marital_status = request.POST.get("marital_status", StudentProfile.MaritalStatus.SINGLE)
+        gender = request.POST.get("gender", "").strip()
         group_number = request.POST.get("group_number", "").strip()
         med_086_date = request.POST.get("med_086_date") or None
         fluorography_date = request.POST.get("fluorography_date") or None
@@ -767,7 +770,11 @@ def register_student(request):
                     user=user,
                     room=room,
                     marital_status=marital_status,
+                    gender=gender,
                     group_number=group_number,
+                    med_086_date=parse_date(med_086_date) if med_086_date else None,
+                    fluorography_date=parse_date(fluorography_date) if fluorography_date else None,
+                    has_dermatologist=True,
                     birth_date=birth_date,
                     check_in_date=date.today(),
                     passport_number=passport_number,
@@ -903,6 +910,7 @@ def pending_registrations(request):
             "funding_choices": StudentProfile.FundingType.choices,
             "q": q,
             "sort_by": sort_by,
+            "gender_choices": StudentProfile.Gender.choices
         },
     )
 
@@ -1535,8 +1543,7 @@ def import_students_wizard(request):
         token = f"{uuid.uuid4().hex}.xlsx"
         tmp_path = os.path.join(tmp_dir, token)
         with open(tmp_path, "wb+") as dest:
-            for chunk in request.FILES["excel_file"].chunks():
-                dest.write(chunk)
+            dest.writelines(request.FILES["excel_file"].chunks())
 
         wb = openpyxl.load_workbook(tmp_path, data_only=True)
         ws = wb.active

@@ -18,6 +18,9 @@
         </form>
         {% endif %}
         <a href="{% url 'rating_view' %}" class="btn btn-outline-primary btn-sm">Таблица аттестации</a>
+        <a href="{% url 'export_annual_report_docx' %}" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-word me-1"></i>Годовой отчёт (.docx)
+        </a>
     </div>
 </div>
 
@@ -72,6 +75,15 @@
             </div>
         </div>
     </div>
+
+    <div class="col-12">
+    <div class="card shadow-sm">
+        <div class="card-header py-2 fw-bold small">Посещаемость последних мероприятий (чел.)</div>
+        <div class="card-body">
+            <canvas id="eventsBarChart" height="100"></canvas>
+        </div>
+    </div>
+</div>
 </div>
 
 {{ charts_data|json_script:"analytics-charts-data" }}
@@ -183,6 +195,26 @@
                 plugins: { legend: { position: "bottom", labels: { color: c.text } } }
             }
         }));
+
+        // 5. Посещаемость по мероприятиям
+     allCharts.push(new Chart(document.getElementById("eventsBarChart"), {
+         type: "bar",
+         data: {
+             labels: d.event_bar_labels || [],
+             datasets: [{
+                 label: "Участников (чел.)",
+                 data: d.event_bar_values || [],
+                 backgroundColor: c.accent,
+                 borderRadius: 5
+             }]
+         },
+         options: {
+             responsive: true,
+             animation: false,
+             plugins: { legend: commonLegend },
+             scales: commonScales
+         }
+     }));
     }
 
     document.addEventListener("DOMContentLoaded", () => {

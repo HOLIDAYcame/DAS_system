@@ -1,0 +1,13 @@
+exclude = [
+    "*/migrations/*",
+    "venv",
+]
+
+[lint]
+ignore = [
+    "RUF012",  # Стандартные списки ordering / fields в Django Meta
+    "RUF012",  # Списки ordering / fields в Django Meta
+    "ISC004",  # Многострочные тексты в seed-скриптах
+    "BLE001",  # Защитный except Exception в шлюзе ВК / Pillow / context_processors
+    "S110",    # Тихий fallback в context_processors
+]

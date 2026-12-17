@@ -1,6 +1,9 @@
 from datetime import date
+
 from django.test import TestCase
+
 from accounts.models import Room, Sector, StudentProfile, User
+
 from .models import DutyEntry, StudentAbsence
 from .services import generate_monthly_schedule
 

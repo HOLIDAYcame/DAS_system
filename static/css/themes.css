@@ -443,3 +443,22 @@
     font-family: "Times New Roman", serif !important;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: dasFadeUp 0.22s ease-out both;
+  }
+  .card:hover {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  }
+  @keyframes dasFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

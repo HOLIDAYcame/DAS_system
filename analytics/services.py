@@ -1,4 +1,5 @@
 from django.db.models import Count, Sum
+
 from accounts.models import Sector, StudentProfile, ViolationAct
 from community.models import Event, EventAttendance
 from schedules.models import DutyEntry, SanitaryCheck

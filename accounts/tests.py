@@ -1,6 +1,8 @@
 from datetime import date
+
 from django.test import TestCase
 from django.urls import reverse
+
 from .models import Room, Sector, StudentProfile, User, ViolationAct
 from .services import recommend_rooms_for_student
 
@@ -148,7 +150,7 @@ class WatchmanAndSoftDeleteActTests(TestCase):
         from analytics.services import calculate_activity_rating
 
         act = ViolationAct.objects.create(student=self.profile, reason="Шум", issued_by=self.chairman)
-        rows, stats = calculate_activity_rating()
+        _, stats = calculate_activity_rating()
         self.assertEqual(stats["total_acts"], 1)
 
         # Мягко удаляем акт через view
@@ -157,7 +159,7 @@ class WatchmanAndSoftDeleteActTests(TestCase):
         act.refresh_from_db()
         self.assertTrue(act.is_deleted)
 
-        rows, stats = calculate_activity_rating()
+        _rows, stats = calculate_activity_rating()
         self.assertEqual(stats["total_acts"], 0)
 
         # Восстанавливаем акт из корзины

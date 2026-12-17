@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -13,8 +14,10 @@ from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonR
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+
 from accounts.models import AuditLog, Sector, StudentProfile, User
 from accounts.utils import log_audit
+
 from .models import (
     BoardPost,
     Budget,
@@ -221,7 +224,7 @@ def event_attendance(request, event_id):
     if request.method == "POST":
         # Обрабатываем только видимые в таблице строки, чтобы фильтр не стирал чужие отметки
         visible_ids = [int(x) for x in request.POST.getlist("visible_students") if x.isdigit()]
-        checked_ids = set(int(x) for x in request.POST.getlist("students") if x.isdigit())
+        checked_ids = {int(x) for x in request.POST.getlist("students") if x.isdigit()}
 
         existing_map = {
             a.student_id: a
@@ -412,7 +415,7 @@ def budget_detail(request, budget_id):
             try:
                 unit_price = Decimal(str(request.POST.get("unit_price") or "0").replace(",", "."))
             except InvalidOperation:
-                unit_price = Decimal("0")
+                unit_price = Decimal(0)
 
             if title:
                 BudgetItem.objects.create(
@@ -2258,6 +2261,7 @@ def media_edit(request, post_id):
         messages.success(request, "Пост обновлён.")
         return redirect("media_list")
 
+    posts = NewsPost.objects.select_related("author").all()
     paginator = Paginator(posts, 10)
     page_obj = paginator.get_page(request.GET.get("page"))
 
@@ -2362,15 +2366,13 @@ def initiatives_hub(request):
     anon_appeals = []
     anon_active_count = 0
     anon_archive_count = 0
+    anon_active = []
+    anon_archive = []
     if can_manage:
         base_anon = Initiative.objects.filter(is_anonymous_appeal=True).order_by("-created_at")
         active_statuses = [Initiative.Status.NEW, Initiative.Status.IN_PROGRESS]
-        anon_active_count = base_anon.filter(status__in=active_statuses).count()
-        anon_archive_count = base_anon.exclude(status__in=active_statuses).count()
-        if anon_tab == "archive":
-            anon_appeals = base_anon.exclude(status__in=active_statuses)
-        else:
-            anon_appeals = base_anon.filter(status__in=active_statuses)
+        anon_active = list(base_anon.filter(status__in=active_statuses))
+        anon_archive = list(base_anon.exclude(status__in=active_statuses))
 
     return render(
         request,
@@ -2386,6 +2388,8 @@ def initiatives_hub(request):
             "status_filter": status_filter,
             "can_manage": can_manage,
             "can_moderate": can_moderate,
+            "anon_active": anon_active,
+            "anon_archive": anon_archive,
         },
     )
 

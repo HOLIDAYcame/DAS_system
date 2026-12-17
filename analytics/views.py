@@ -1,11 +1,15 @@
 from collections import defaultdict
+
 import openpyxl
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
+
 from accounts.models import Sector
+from community.models import Event
+
 from .services import calculate_activity_rating
 
 
@@ -145,6 +149,17 @@ def charts_dashboard(request):
     floor_occ_values = [floor_occ[f] for f in floors_sorted]
     floor_free_values = [floor_free[f] for f in floors_sorted]
 
+    recent_events_qs = (
+        Event.objects.annotate(att_cnt=Count("attendances"))
+        .order_by("-date", "-id")[:10]
+    )
+    recent_events_list = list(reversed(recent_events_qs))
+    event_bar_labels = [
+        f"{ev.title[:22]}… ({ev.date:%d.%m})" if len(ev.title) > 22 else f"{ev.title} ({ev.date:%d.%m})"
+        for ev in recent_events_list
+    ]
+    event_bar_values = [ev.att_cnt for ev in recent_events_list]
+
     charts_data = {
         "sector_labels": sector_labels,
         "sector_activity": sector_activity,
@@ -158,6 +173,8 @@ def charts_dashboard(request):
         "floor_labels": floor_labels,
         "floor_occ_values": floor_occ_values,
         "floor_free_values": floor_free_values,
+        "event_bar_labels": event_bar_labels,
+        "event_bar_values": event_bar_values,
     }
 
     return render(
@@ -171,3 +188,102 @@ def charts_dashboard(request):
             "repairs_done": status_counts.get(RepairRequest.Status.DONE, 0),
         },
     )
+
+@login_required
+def export_annual_report_docx(request):
+    """Генерирует сводный годовой отчёт о работе студсовета и общежития (.docx)."""
+    if not request.user.can_view_activity_score and not request.user.is_superuser:
+        return HttpResponseForbidden("Доступ запрещён.")
+
+    from datetime import date
+    from io import BytesIO
+
+    from django.db.models import Avg
+    from docx import Document
+
+    from accounts.models import DormSettings, StudentProfile, ViolationAct
+    from community.models import Event, EventAttendance, Initiative
+    from maintenance.models import RepairRequest
+    from schedules.models import DutyEntry, SanitaryCheck
+
+    year = date.today().year
+    cfg = DormSettings.get_solo()
+    dorm_name = cfg.dorm_name if cfg else "ДАС № 2"
+    uni_name = cfg.university_name if cfg else "ФГБОУ ВО «КНИТУ»"
+
+    doc = Document()
+    doc.add_heading("ОТЧЁТ О ПРОДЕЛАННОЙ РАБОТЕ СТУДЕНЧЕСКОГО СОВЕТА", level=1)
+    doc.add_paragraph(f"{dorm_name} · {uni_name} · Сформирован: {date.today():%d.%m.%Y}")
+
+    # 1. Общие показатели
+    doc.add_heading("1. Основные показатели", level=2)
+    active_students = StudentProfile.objects.filter(
+        is_evicted=False, approval_status=StudentProfile.ApprovalStatus.APPROVED
+    ).count()
+    events_year = Event.objects.filter(date__year=year).annotate(att_cnt=Count("attendances")).order_by("-date")
+    total_att = EventAttendance.objects.filter(event__date__year=year).count()
+    acts_cnt = ViolationAct.objects.filter(is_deleted=False, date__year=year).count()
+    duties_done = DutyEntry.objects.filter(is_completed=True, date__year=year).count()
+    repairs_done = RepairRequest.objects.filter(status=RepairRequest.Status.DONE, created_at__year=year).count()
+    ideas_done = Initiative.objects.filter(is_anonymous_appeal=False, status=Initiative.Status.DONE).count()
+
+    summary_rows = [
+        ("Проживающих в базе", str(active_students)),
+        (f"Проведено мероприятий за {year} г.", str(events_year.count())),
+        ("Всего посещений (отметок на мероприятиях)", str(total_att)),
+        ("Выполнено дежурств по графикам", str(duties_done)),
+        ("Оформлено актов о нарушениях", str(acts_cnt)),
+        ("Выполнено заявок на ремонт", str(repairs_done)),
+        ("Реализовано инициатив из Предложки", str(ideas_done)),
+    ]
+    tbl = doc.add_table(rows=1, cols=2)
+    tbl.style = "Table Grid"
+    tbl.rows[0].cells[0].text = "Показатель"
+    tbl.rows[0].cells[1].text = "Значение"
+    for label, val in summary_rows:
+        row = tbl.add_row().cells
+        row[0].text = label
+        row[1].text = val
+
+    # 2. Перечень мероприятий
+    doc.add_heading(f"2. Проведённые мероприятия ({year} г.)", level=2)
+    if events_year:
+        etbl = doc.add_table(rows=1, cols=4)
+        etbl.style = "Table Grid"
+        for i, h in enumerate(("Дата", "Название", "Категория", "Участников")):
+            etbl.rows[0].cells[i].text = h
+        for ev in events_year:
+            row = etbl.add_row().cells
+            row[0].text = ev.date.strftime("%d.%m.%Y")
+            row[1].text = ev.title
+            row[2].text = ev.get_category_display()
+            row[3].text = str(ev.att_cnt)
+    else:
+        doc.add_paragraph("Мероприятий за текущий год не зафиксировано.")
+
+    # 3. ТОП-5 самых чистых комнат
+    doc.add_heading("3. Лучшие комнаты по итогам санитарных обходов", level=2)
+    top_rooms = (
+        SanitaryCheck.objects.filter(date__year=year)
+        .values("room__number", "room__sector__name")
+        .annotate(avg_score=Avg("score"), cnt=Count("id"))
+        .order_by("-avg_score", "-cnt")[:5]
+    )
+    if top_rooms:
+        for idx, r in enumerate(top_rooms, start=1):
+            doc.add_paragraph(
+                f"{idx}. Комната {r['room__number']} ({r['room__sector__name'] or '—'}) — "
+                f"средний балл {round(r['avg_score'], 2)}/5 (проверок: {r['cnt']})"
+            )
+    else:
+        doc.add_paragraph("Данных санитарных обходов за текущий год нет.")
+
+    buf = BytesIO()
+    doc.save(buf)
+    buf.seek(0)
+    resp = HttpResponse(
+        buf.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="annual_report_{year}.docx"'
+    return resp

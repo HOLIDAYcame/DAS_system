@@ -5,7 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h4 class="mb-0"><i class="bi bi-shield-check text-primary me-2"></i>Журнал аудита действий</h4>
-        <small class="text-body-secondary">Контроль критичных операций по ролям и резервное копирование базы</small>
+        <small class="text-body-secondary">Контроль критичных операций по ролям, восстановление актов и резервное копирование</small>
     </div>
     {% if can_backup %}
     <a href="{% url 'download_db_backup' %}" class="btn btn-success btn-sm">
@@ -20,126 +20,147 @@
     {% endfor %}
 {% endif %}
 
-{% if deleted_acts %}
-<div class="card shadow-sm border-danger mb-3">
-    <div class="card-header py-2 d-flex justify-content-between align-items-center">
-        <span class="fw-bold small text-danger">
-            <i class="bi bi-arrow-counterclockwise me-1"></i>Удалённые акты (доступны для восстановления)
-        </span>
-        <span class="badge bg-danger">{{ deleted_acts|length }}</span>
-    </div>
-    <div class="list-group list-group-flush small">
-        {% for act in deleted_acts %}
-        <div class="list-group-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-                <strong>{{ act.student.user.full_name }}</strong>
-                (комн. {{ act.student.room.number|default:"—" }}) —
-                <span class="badge bg-danger-subtle text-danger border">{{ act.reason }}</span>
-                <div class="text-body-secondary" style="font-size: 0.75rem;">
-                    Удалил: {{ act.deleted_by.full_name|default:"—" }}
-                    {% if act.deleted_at %} · {{ act.deleted_at|date:"d.m.Y H:i" }}{% endif %}
-                </div>
+<ul class="nav nav-pills mb-3" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active btn-sm" data-bs-toggle="pill" data-bs-target="#audit-feed" type="button">
+            <i class="bi bi-list-ul me-1"></i>Лента событий
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#audit-deleted-acts" type="button">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Удалённые акты
+            {% if deleted_acts %}<span class="badge bg-danger ms-1">{{ deleted_acts|length }}</span>{% endif %}
+        </button>
+    </li>
+    {% if user.is_superuser %}
+    <li class="nav-item">
+        <button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#audit-errors" type="button">
+            <i class="bi bi-bug me-1"></i>Лог ошибок
+        </button>
+    </li>
+    {% endif %}
+</ul>
+
+<div class="tab-content">
+    <!-- Вкладка 1: Основная таблица аудита -->
+    <div class="tab-pane fade show active" id="audit-feed">
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по действию, ФИО или подробностям...">
             </div>
-            <form method="post" class="m-0">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="restore_act">
-                <input type="hidden" name="act_id" value="{{ act.id }}">
-                <button type="submit" class="btn btn-outline-success btn-sm py-0" onclick="return confirm('Восстановить этот акт? Штраф снова учтётся в аттестации.')">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Восстановить
-                </button>
-            </form>
-        </div>
-        {% endfor %}
-    </div>
-</div>
-{% endif %}
-
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-5">
-        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по действию, ФИО или подробностям...">
-    </div>
-    <div class="col-md-4">
-        <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
-            <option value="">Все разделы</option>
-            {% for code, label in categories %}
-                <option value="{{ code }}" {% if selected_category == code %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div class="col-md-3 d-flex gap-1">
-        <button type="submit" class="btn btn-primary btn-sm flex-fill">Найти</button>
-        {% if q or selected_category %}
-            <a href="{% url 'audit_log' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
-        {% endif %}
-    </div>
-</form>
-
-<div class="card shadow-sm">
-    <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0 small">
-            <thead class="table-light">
-                <tr>
-                    <th style="width: 145px;">Время</th>
-                    <th>Пользователь</th>
-                    <th style="width: 165px;">Раздел</th>
-                    <th>Действие и подробности</th>
-                    <th style="width: 110px;">IP</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in logs %}
-                <tr>
-                    <td class="text-body-secondary">{{ item.created_at|date:"d.m.Y H:i" }}</td>
-                    <td>
-                        {% if item.actor %}
-                            <strong>{{ item.actor.full_name }}</strong>
-                            <div class="text-body-secondary" style="font-size: 0.72rem;">{{ item.actor.get_role_display }}</div>
-                        {% else %}
-                            <span class="text-body-secondary">Система</span>
-                        {% endif %}
-                    </td>
-                    <td><span class="badge bg-secondary">{{ item.get_category_display }}</span></td>
-                    <td>
-                        <strong>{{ item.action }}</strong>
-                        {% if item.details %}
-                            <div class="text-body-secondary">{{ item.details }}</div>
-                        {% endif %}
-                    </td>
-                    <td class="text-body-secondary">{{ item.ip_address|default:"—" }}</td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="5" class="text-center text-body-secondary py-4">Записей в журнале аудита пока нет.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-{% include "includes/pagination.html" %}
-
-{% if user.is_superuser %}
-<div class="card shadow-sm mt-4 border-secondary">
-    <div class="card-header py-2 d-flex justify-content-between align-items-center">
-        <span class="fw-bold small">
-            <i class="bi bi-bug text-danger me-1"></i>Системный лог ошибок (logs/errors.log)
-        </span>
-        {% if error_log_tail %}
-        <form method="post" class="m-0">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="clear_error_log">
-            <button type="submit" class="btn btn-outline-secondary btn-sm py-0" onclick="return confirm('Очистить файл лога ошибок?')">Очистить</button>
+            <div class="col-md-4">
+                <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Все разделы</option>
+                    {% for code, label in categories %}
+                        <option value="{{ code }}" {% if selected_category == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill">Найти</button>
+                {% if q or selected_category %}
+                    <a href="{% url 'audit_log' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+                {% endif %}
+            </div>
         </form>
-        {% endif %}
+
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 145px;">Время</th>
+                            <th>Пользователь</th>
+                            <th style="width: 165px;">Раздел</th>
+                            <th>Действие и подробности</th>
+                            <th style="width: 110px;">IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in logs %}
+                        <tr>
+                            <td class="text-body-secondary">{{ item.created_at|date:"d.m.Y H:i" }}</td>
+                            <td>
+                                {% if item.actor %}
+                                    <strong>{{ item.actor.full_name }}</strong>
+                                    <div class="text-body-secondary" style="font-size: 0.72rem;">{{ item.actor.get_role_display }}</div>
+                                {% else %}
+                                    <span class="text-body-secondary">Система</span>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge bg-secondary">{{ item.get_category_display }}</span></td>
+                            <td>
+                                <strong>{{ item.action }}</strong>
+                                {% if item.details %}
+                                    <div class="text-body-secondary">{{ item.details }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-body-secondary">{{ item.ip_address|default:"—" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-body-secondary py-4">Записей в журнале аудита пока нет.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% include "includes/pagination.html" %}
     </div>
-    <div class="card-body p-2">
-        {% if error_log_tail %}
-            <pre class="mb-0 small p-2 rounded bg-body-tertiary" style="max-height: 320px; overflow: auto; white-space: pre-wrap;">{{ error_log_tail }}</pre>
-        {% else %}
-            <div class="text-body-secondary small text-center py-2">Ошибок сервера не зафиксировано.</div>
-        {% endif %}
+
+    <!-- Вкладка 2: Удалённые акты с восстановлением -->
+    <div class="tab-pane fade" id="audit-deleted-acts">
+        <div class="card shadow-sm">
+            <div class="list-group list-group-flush small">
+                {% for act in deleted_acts %}
+                <div class="list-group-item py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <strong>{{ act.student.user.full_name }}</strong>
+                        (комн. {{ act.student.room.number|default:"—" }}) —
+                        <span class="badge bg-danger-subtle text-danger border">{{ act.reason }}</span>
+                        <div class="text-body-secondary" style="font-size: 0.75rem;">
+                            Удалил: {{ act.deleted_by.full_name|default:"—" }}
+                            {% if act.deleted_at %} · {{ act.deleted_at|date:"d.m.Y H:i" }}{% endif %}
+                        </div>
+                    </div>
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="restore_act">
+                        <input type="hidden" name="act_id" value="{{ act.id }}">
+                        <button type="submit" class="btn btn-outline-success btn-sm py-0" onclick="return confirm('Восстановить этот акт?')">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Восстановить
+                        </button>
+                    </form>
+                </div>
+                {% empty %}
+                <div class="list-group-item text-center text-body-secondary py-4">Удалённых актов нет.</div>
+                {% endfor %}
+            </div>
+        </div>
     </div>
+
+    <!-- Вкладка 3: Системный лог ошибок -->
+    {% if user.is_superuser %}
+    <div class="tab-pane fade" id="audit-errors">
+        <div class="card shadow-sm">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small">Последние записи из <code>logs/errors.log</code></span>
+                {% if error_log_tail %}
+                <form method="post" class="m-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="clear_error_log">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm py-0" onclick="return confirm('Очистить лог?')">Очистить</button>
+                </form>
+                {% endif %}
+            </div>
+            <div class="card-body p-2">
+                {% if error_log_tail %}
+                    <pre class="mb-0 small p-2 rounded bg-body-tertiary" style="max-height: 360px; overflow: auto; white-space: pre-wrap;">{{ error_log_tail }}</pre>
+                {% else %}
+                    <div class="text-body-secondary small text-center py-4">Ошибок сервера не зафиксировано.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
 </div>
-{% endif %}
 {% endblock %}

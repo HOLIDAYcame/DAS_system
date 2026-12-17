@@ -2,6 +2,7 @@ import json
 import random
 import urllib.parse
 import urllib.request
+
 from django.conf import settings
 
 CATEGORY_PREFIX = {
@@ -52,8 +53,7 @@ def send_external_notification(user, title, message, category="info", force=Fals
     full_text = f"{prefix}\n{title}\n\n{message}"
 
     sent_any = False
-    if getattr(user, "vk_id", None):
-        if send_vk_message(user.vk_id, full_text):
-            sent_any = True
+    if getattr(user, "vk_id", None) and send_vk_message(user.vk_id, full_text):
+        sent_any = True
 
     return sent_any

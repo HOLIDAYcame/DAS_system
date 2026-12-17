@@ -88,7 +88,7 @@ class Command(BaseCommand):
             low = text.lower()
 
             # 1. Привязка аккаунта по коду
-            if low.startswith("привязать") or low.startswith("das-"):
+            if low.startswith(("привязать", "das-")):
                 parts = text.split()
                 code = parts[-1].upper() if parts else ""
                 user = User.objects.filter(vk_link_code__iexact=code).exclude(vk_link_code="").first()
@@ -238,17 +238,22 @@ class Command(BaseCommand):
                 continue
 
             # 8. Мероприятия
-            if "мероприят" in low:
+            elif "мероприят" in low:
                 events = Event.objects.filter(date__gte=date.today()).order_by("date")[:5]
                 if not events:
-                    reply(peer_id, "Предстоящих мероприятий пока нет.", user=user)
+                    reply(peer_id, "Предстоящих мероприятий пока нет.")
                 else:
-                    lines = ["Ближайшие мероприятия ДАС:"]
+                    lines = ["🎉 Ближайшие мероприятия ДАС:"]
                     for ev in events:
                         loc = f" · {ev.location}" if getattr(ev, "location", "") else ""
-                        lines.append(f"• {ev.date.strftime('%d.%m.%Y')} — {ev.title}{loc}")
-                    reply(peer_id, "\n".join(lines), user=user)
-                continue
+                        desc = (ev.description or "").strip()
+                        if len(desc) > 160:
+                            desc = desc[:157] + "..."
+                        entry = f"\n📅 {ev.date.strftime('%d.%m.%Y')} — {ev.title}{loc}"
+                        if desc:
+                            entry += f"\n{desc}"
+                        lines.append(entry)
+                    reply(peer_id, "\n".join(lines))
 
             # 9. Сводка дня (для руководства и старост)
             if "сводк" in low and (user.role in {"chairman", "commandant", "elder", "secretary"} or user.is_superuser):

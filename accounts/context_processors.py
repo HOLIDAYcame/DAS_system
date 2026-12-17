@@ -1,5 +1,6 @@
 from .models import DormSettings
 
+
 def dorm_branding(request):
     try:
         settings_obj = DormSettings.get_solo()

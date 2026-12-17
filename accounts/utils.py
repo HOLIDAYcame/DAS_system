@@ -1,5 +1,6 @@
 import os
 from io import BytesIO
+
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 

@@ -1,8 +1,11 @@
 import calendar
 from collections import defaultdict
 from datetime import date
+
 from django.db.models import Count, Q
+
 from accounts.models import Room, StudentProfile
+
 from .models import DutyEntry, StudentAbsence
 
 
