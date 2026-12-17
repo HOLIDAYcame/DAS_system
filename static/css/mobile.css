@@ -1,0 +1,344 @@
+/* ==========================================================================
+   DAS System — Mobile-First база (телефоны по умолчанию, улучшения — min-width)
+   Подключается после Bootstrap и тем, чтобы переопределять их размеры.
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+body {
+  overflow-x: hidden;
+  overflow-x: clip;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word;
+}
+
+img, video, canvas, iframe {
+  max-width: 100%;
+}
+img, video {
+  height: auto;
+}
+
+/* iOS Safari зумит страницу при фокусе на поле со шрифтом < 16px.
+   Перекрываем в т.ч. .form-control-sm / .form-select-sm (по умолчанию 14px). */
+input, select, textarea,
+.form-control, .form-select,
+.form-control-sm, .form-select-sm {
+  font-size: 16px;
+}
+
+input, select, textarea,
+.form-control, .form-select,
+.form-control-sm, .form-select-sm {
+  min-height: 44px;
+}
+textarea.form-control {
+  min-height: 88px;
+}
+
+/* === Тач-таргеты не меньше 44x44px (Apple HIG / Material 48dp) === */
+.btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.95rem;
+}
+.btn-sm {
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.9rem;
+}
+.btn-lg {
+  min-height: 52px;
+}
+.btn.btn-square {
+  min-width: 44px;
+}
+
+.btn-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 13px;
+  background-size: 18px 18px;
+  background-position: center;
+}
+.modal-header .btn-close,
+.offcanvas-header .btn-close,
+.alert .btn-close {
+  margin: 0;
+  padding: 13px;
+}
+
+.dropdown-item {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.95rem;
+}
+
+.navbar-nav .nav-link {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.navbar-toggler {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Чекбоксы/радио крупнее — легче попасть пальцем */
+.form-check-input {
+  width: 1.25em;
+  height: 1.25em;
+  margin-top: 0.15em;
+}
+
+/* Пагинация: крупные кнопки, перенос на узких экранах */
+.pagination {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.pagination .page-link {
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.9rem;
+  border-radius: 0.5rem !important;
+}
+
+/* Ссылки-сортировки в таблицах — комфортная зона нажатия по высоте */
+.table .sort-link,
+.table .btn {
+  min-height: 32px;
+}
+
+/* Кнопка закрытия lightbox — 44x44 на мобильных */
+.pwa-lightbox-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Модальные окна не вплотную к краям экрана */
+.modal-dialog {
+  margin-left: 0.75rem;
+  margin-right: 0.75rem;
+}
+
+/* Нижняя панель и баннер с учётом боковых вырезов в ландшафте */
+@media (max-width: 991.98px) {
+  .mobile-bottom-nav {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .pwa-install-banner {
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+  }
+  .quick-actions-scroll {
+    scrollbar-width: none;
+  }
+}
+
+/* ==========================================================================
+   Улучшенная нижняя навигация (Вариант C)
+   ========================================================================== */
+.mobile-bottom-nav {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform;
+}
+.mobile-bottom-nav.is-hidden {
+  transform: translateY(115%);
+  box-shadow: none;
+}
+.mobile-bottom-nav .nav-tab {
+  position: relative;
+  min-width: 0;
+  overflow: visible;
+}
+.mobile-bottom-nav .nav-tab > i {
+  width: 46px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  transition: background-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
+}
+.mobile-bottom-nav .nav-tab.active > i {
+  background-color: var(--das-primary-soft, rgba(99, 102, 241, 0.14));
+  transform: translateY(-1px) scale(1.05);
+}
+.mobile-bottom-nav .nav-tab:active > i {
+  transform: scale(0.94);
+}
+
+/* Бейдж непрочитанных сообщений на вкладке «Чат» */
+.mobile-bottom-nav .nav-tab .nav-badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #dc3545;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bs-body-bg);
+  pointer-events: none;
+}
+
+/* Центральная FAB-кнопка «Пропуск» для студентов */
+.mobile-bottom-nav .nav-tab.nav-tab-fab > i {
+  width: 52px;
+  height: 52px;
+  margin-top: -26px;
+  border-radius: 50%;
+  background-color: var(--das-primary);
+  color: #ffffff;
+  font-size: 1.45rem;
+  border: 3px solid var(--bs-body-bg);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--das-primary) 45%, transparent);
+}
+.mobile-bottom-nav .nav-tab.nav-tab-fab.active > i {
+  background-color: var(--das-primary);
+  color: #ffffff;
+}
+.mobile-bottom-nav .nav-tab.nav-tab-fab:active > i {
+  transform: scale(0.94);
+}
+
+/* ==========================================================================
+   Pull-to-refresh (Вариант B). Работает только в установленном PWA.
+   ========================================================================== */
+html.das-ptr-enabled,
+html.das-ptr-enabled body {
+  overscroll-behavior-y: contain;
+}
+.das-ptr {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  left: 50%;
+  z-index: 2050;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--bs-body-bg);
+  color: var(--das-primary, #6366f1);
+  border: 1px solid var(--bs-border-color);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  transform: translate(-50%, -56px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.15s ease;
+  will-change: transform, opacity;
+}
+.das-ptr.is-dragging {
+  transition: none;
+}
+.das-ptr.is-spinning svg {
+  animation: dasPtrSpin 0.7s linear infinite;
+}
+.das-ptr.is-offline {
+  color: #dc3545;
+  border-color: rgba(220, 53, 69, 0.5);
+}
+@keyframes dasPtrSpin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-bottom-nav { transition: none; }
+  .das-ptr { transition: opacity 0.15s ease; }
+  .das-ptr.is-spinning svg { animation: none; }
+}
+
+/* ==========================================================================
+   Планшеты и десктоп: возвращаем компактные размеры Bootstrap
+   ========================================================================== */
+@media (min-width: 992px) {
+  .btn {
+    min-height: auto;
+    padding: 0.375rem 0.75rem;
+    font-size: 1rem;
+  }
+  .btn-sm {
+    min-height: auto;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+  }
+  .btn-lg {
+    min-height: auto;
+    padding: 0.5rem 1rem;
+    font-size: 1.25rem;
+  }
+  .form-control,
+  .form-select {
+    min-height: auto;
+  }
+  .form-control-sm,
+  .form-select-sm {
+    min-height: auto;
+    font-size: 0.875rem;
+  }
+  .btn-close {
+    width: 1em;
+    height: 1em;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.25em;
+    background-size: 100%;
+  }
+  .dropdown-item {
+    min-height: auto;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.9rem;
+  }
+  .navbar-nav .nav-link {
+    min-height: auto;
+  }
+  .pagination .page-link {
+    min-width: auto;
+    min-height: auto;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+  }
+  .modal-dialog {
+    margin: 1.75rem auto;
+  }
+}

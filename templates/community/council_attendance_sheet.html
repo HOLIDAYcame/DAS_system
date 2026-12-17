@@ -20,7 +20,7 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
             <i class="bi bi-printer me-1"></i>Печать (Ч/Б)
         </button>
-        <a href="{% url 'council_attendance_sheet_docx' %}?date={{ meeting_date|urlencode }}&location={{ location|urlencode }}&agenda={{ agenda|urlencode }}" class="btn btn-success btn-sm">
+        <a href="{% url 'council_attendance_sheet_docx' %}?date={{ meeting_date|urlencode }}&location={{ location|urlencode }}&agenda={{ agenda|urlencode }}" class="btn btn-success btn-sm" data-no-progress>
             <i class="bi bi-file-earmark-word me-1"></i>Скачать .docx
         </a>
     </div>

@@ -9,7 +9,7 @@
     </div>
     <div class="d-flex gap-2">
         <a href="{% url 'work_plan_list' %}" class="btn btn-outline-secondary btn-sm">← Все планы</a>
-        <a href="{% url 'work_plan_export_docx' plan.id %}" class="btn btn-success btn-sm">
+        <a href="{% url 'work_plan_export_docx' plan.id %}" class="btn btn-success btn-sm" data-no-progress>
             <i class="bi bi-file-earmark-word me-1"></i>Скачать готовый .docx
         </a>
     </div>

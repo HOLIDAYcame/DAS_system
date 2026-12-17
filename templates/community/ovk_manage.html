@@ -12,7 +12,7 @@
         {% if conference.is_visible %}
             <a href="{% url 'ovk_hub' %}" class="btn btn-outline-primary btn-sm">Экран голосования</a>
         {% endif %}
-        <a href="{% url 'ovk_protocol_docx' conference.id %}" class="btn btn-success btn-sm">
+        <a href="{% url 'ovk_protocol_docx' conference.id %}" class="btn btn-success btn-sm" data-no-progress>
             <i class="bi bi-file-earmark-word me-1"></i>Скачать протокол (.docx)
         </a>
     </div>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#151823">
+    <title>Нет подключения — ДАС Система</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; min-height: 100%; }
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+            background: #f3f5f9;
+            color: #1f2937;
+            padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+            text-align: center;
+            -webkit-text-size-adjust: 100%;
+        }
+        .card {
+            width: 100%;
+            max-width: 420px;
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 28px 20px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+        }
+        .icon {
+            width: 72px;
+            height: 72px;
+            margin: 0 auto 14px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.12);
+            color: #6366f1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 34px;
+            line-height: 1;
+        }
+        h1 { font-size: 1.25rem; margin: 0 0 8px; }
+        p { margin: 0 0 20px; color: #6b7280; font-size: 0.95rem; line-height: 1.5; }
+        .actions { display: flex; flex-direction: column; gap: 10px; }
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 48px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid transparent;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-primary { background: #6366f1; color: #ffffff; }
+        .btn-outline { background: #ffffff; color: #374151; border-color: #d1d5db; }
+        .hint { margin: 16px 0 0; font-size: 0.82rem; color: #9ca3af; }
+        @media (prefers-color-scheme: dark) {
+            body { background: #0f1117; color: #f3f4f6; }
+            .card { background: #1b1f2a; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+            p { color: #9ca3af; }
+            .btn-outline { background: #1b1f2a; color: #e5e7eb; border-color: #374151; }
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="icon" aria-hidden="true">&#9888;</div>
+        <h1>Нет подключения к интернету</h1>
+        <p id="offlineText">Проверьте соединение. Если вы уже открывали свой электронный пропуск, его можно показать вахтёру оффлайн.</p>
+        <div class="actions">
+            <a id="passLink" class="btn btn-primary" href="/my-pass/">Показать мой пропуск</a>
+            <a class="btn btn-outline" href="/">Повторить попытку</a>
+        </div>
+        <p class="hint">QR-код пропуска работает без сети, если страница была открыта ранее.</p>
+    </div>
+    <script>
+        (function () {
+            try {
+                var lastPass = localStorage.getItem('das_last_pass_url');
+                if (lastPass && lastPass.indexOf('/students/') === 0) {
+                    document.getElementById('passLink').setAttribute('href', lastPass);
+                }
+            } catch (e) { /* localStorage недоступен */ }
+        })();
+    </script>
+</body>
+</html>

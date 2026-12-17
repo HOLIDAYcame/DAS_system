@@ -2791,6 +2791,12 @@ def board_list(request):
     )
 
 
+PWA_ICON_192 = "/static/img/pwa/icon-192.png"
+PWA_ICON_512 = "/static/img/pwa/icon-512.png"
+PWA_ICON_MASKABLE = "/static/img/pwa/icon-maskable-512.png"
+PWA_APPLE_TOUCH_ICON = "/static/img/pwa/apple-touch-icon-180.png"
+
+
 def pwa_manifest(request):
     """Динамический PWA manifest.json с брендингом из DormSettings."""
     from accounts.models import DormSettings
@@ -2799,51 +2805,249 @@ def pwa_manifest(request):
     dorm_name = cfg.dorm_name if cfg else "ДАС № 2"
     primary = cfg.primary_color if cfg else "#dc3545"
     navbar = cfg.navbar_color if cfg else "#212529"
-    icon_src = cfg.logo_url if (cfg and cfg.logo_url) else "/static/img/logo.jpg"
+
+    shortcut_icons = [
+        {"src": PWA_ICON_192, "sizes": "192x192", "type": "image/png"}
+    ]
 
     data = {
+        "id": "/",
         "name": f"{dorm_name} — Система общежития",
         "short_name": dorm_name,
         "description": f"Личный кабинет и сервисы общежития {dorm_name}",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
+        "display_override": ["standalone", "minimal-ui"],
+        "orientation": "portrait-primary",
         "background_color": navbar,
         "theme_color": primary,
         "lang": "ru",
+        "dir": "ltr",
+        "categories": ["education", "utilities"],
+        "prefer_related_applications": False,
         "icons": [
             {
-                "src": icon_src,
+                "src": PWA_ICON_192,
                 "sizes": "192x192",
-                "type": "image/jpeg",
+                "type": "image/png",
                 "purpose": "any",
             },
             {
-                "src": icon_src,
+                "src": PWA_ICON_512,
                 "sizes": "512x512",
-                "type": "image/jpeg",
+                "type": "image/png",
                 "purpose": "any",
+            },
+            {
+                "src": PWA_ICON_MASKABLE,
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
+            },
+        ],
+        "shortcuts": [
+            {
+                "name": "Мой пропуск",
+                "short_name": "Пропуск",
+                "description": "Электронный пропуск для вахты",
+                "url": reverse("my_digital_pass"),
+                "icons": shortcut_icons,
+            },
+            {
+                "name": "Сообщения",
+                "short_name": "Чат",
+                "description": "Личные сообщения и чаты общежития",
+                "url": reverse("messages_hub"),
+                "icons": shortcut_icons,
+            },
+            {
+                "name": "Прачечная",
+                "short_name": "Прачечная",
+                "description": "Свободные стиральные машины",
+                "url": reverse("laundry_view"),
+                "icons": shortcut_icons,
             },
         ],
     }
-    return JsonResponse(data, content_type="application/manifest+json; charset=utf-8")
+    response = JsonResponse(
+        data, content_type="application/manifest+json; charset=utf-8"
+    )
+    response["Cache-Control"] = "no-cache"
+    return response
 
 
 def pwa_service_worker(request):
-    """Минимальный Service Worker для поддержки установки PWA на смартфон."""
-    js_code = """
-        const CACHE_NAME = 'das-pwa-v1';
-        self.addEventListener('install', (event) => {
-            self.skipWaiting();
-        });
-        self.addEventListener('activate', (event) => {
-            event.waitUntil(clients.claim());
-        });
-        self.addEventListener('fetch', (event) => {
-            if (event.request.method !== 'GET') return;
-            event.respondWith(
-                fetch(event.request).catch(() => caches.match(event.request))
-            );
-        });
-        """.strip()
-    return HttpResponse(js_code, content_type="application/javascript; charset=utf-8")
+    """Service Worker: оффлайн-доступ к пропуску, кэш статики и оффлайн-страница."""
+    js_code = r"""
+const SW_VERSION = 'v6';
+const STATIC_CACHE = 'das-static-' + SW_VERSION;
+const RUNTIME_CACHE = 'das-runtime-' + SW_VERSION;
+const OFFLINE_URL = '/static/offline.html';
+
+// Оболочка, которая нужна для оффлайн-пропуска (QR рисуется локальным qrcode.min.js)
+const PRECACHE_URLS = [
+    OFFLINE_URL,
+    '/static/css/themes.css',
+    '/static/css/mobile.css',
+    '/static/css/skeleton.css',
+    '/static/css/design-system.css',
+    '/static/js/qrcode.min.js',
+    '/static/img/pwa/icon-192.png',
+    '/static/img/pwa/icon-512.png',
+    '/static/img/pwa/apple-touch-icon-180.png'
+];
+
+// Внешние CDN: кэшируем после первой загрузки (Bootstrap, иконки, шрифты)
+const CDN_HOSTS = [
+    'cdn.jsdelivr.net',
+    'fonts.googleapis.com',
+    'fonts.gstatic.com',
+    'cdnjs.cloudflare.com'
+];
+
+// Страницы, которые нельзя класть в кэш (авторизация, админка)
+const NO_CACHE_PREFIXES = [
+    '/admin/',
+    '/login',
+    '/logout',
+    '/register',
+    '/password',
+    '/set-password',
+    '/reset'
+];
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open(STATIC_CACHE)
+            .then((cache) => cache.addAll(PRECACHE_URLS))
+            .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys()
+            .then((keys) => Promise.all(
+                keys
+                    .filter((key) => key !== STATIC_CACHE && key !== RUNTIME_CACHE)
+                    .map((key) => caches.delete(key))
+            ))
+            .then(() => self.clients.claim())
+    );
+});
+
+function isNoCachePath(pathname) {
+    return NO_CACHE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+// Прогрев кэша для страницы пропуска (HTML + фото + скрипт QR)
+self.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type !== 'CACHE_URLS' || !Array.isArray(data.urls)) return;
+    const urls = data.urls.filter((u) => typeof u === 'string' && u.startsWith('/'));
+    event.waitUntil(
+        caches.open(RUNTIME_CACHE).then((cache) =>
+            Promise.all(urls.map((url) =>
+                fetch(url, { credentials: 'same-origin' })
+                    .then((resp) => {
+                        if (resp && resp.status === 200) return cache.put(url, resp);
+                    })
+                    .catch(() => {})
+            ))
+        )
+    );
+});
+
+self.addEventListener('fetch', (event) => {
+    const request = event.request;
+    if (request.method !== 'GET') return;
+    if (request.headers.has('range')) return;
+
+    const url = new URL(request.url);
+
+    // Навигация: network-first, при оффлайне — из кэша или оффлайн-страница
+    if (request.mode === 'navigate') {
+        event.respondWith(
+            fetch(request)
+                .then((response) => {
+                    const cacheable = response
+                        && response.status === 200
+                        && response.type === 'basic'
+                        && !isNoCachePath(url.pathname);
+                    if (cacheable) {
+                        const copy = response.clone();
+                        event.waitUntil(
+                            caches.open(RUNTIME_CACHE).then((cache) => {
+                                // Редирект (например, /my-pass/ -> /students/1/pass/)
+                                // сохраняем под итоговым URL, чтобы его можно было открыть оффлайн
+                                const key = response.redirected
+                                    ? new Request(response.url)
+                                    : request;
+                                return cache.put(key, copy);
+                            }).catch(() => {})
+                        );
+                    }
+                    return response;
+                })
+                .catch(() =>
+                    caches.match(request, { ignoreSearch: true })
+                        .then((cached) => cached || caches.match(OFFLINE_URL))
+                )
+        );
+        return;
+    }
+
+    // Внешние CDN: cache-first
+    if (CDN_HOSTS.includes(url.hostname)) {
+        event.respondWith(
+            caches.open(RUNTIME_CACHE).then((cache) =>
+                cache.match(request).then((cached) => {
+                    if (cached) return cached;
+                    return fetch(request)
+                        .then((response) => {
+                            if (response && (response.ok || response.type === 'opaque')) {
+                                cache.put(request, response.clone()).catch(() => {});
+                            }
+                            return response;
+                        })
+                        .catch(() => new Response('', { status: 504, statusText: 'Offline' }));
+                })
+            )
+        );
+        return;
+    }
+
+    // Только свой origin для остальных запросов
+    if (url.origin !== self.location.origin) return;
+    if (isNoCachePath(url.pathname)) return;
+
+    // Статика и прочие GET: stale-while-revalidate
+    event.respondWith(
+        caches.open(RUNTIME_CACHE).then((cache) =>
+            cache.match(request, { ignoreSearch: true }).then((cached) => {
+                const network = fetch(request)
+                    .then((response) => {
+                        if (response && response.status === 200 && response.type === 'basic') {
+                            cache.put(request, response.clone()).catch(() => {});
+                        }
+                        return response;
+                    })
+                    .catch(() => cached || new Response('', { status: 504, statusText: 'Offline' }));
+                if (cached) {
+                    event.waitUntil(network.catch(() => {}));
+                    return cached;
+                }
+                return network;
+            })
+        )
+    );
+});
+""".strip()
+    response = HttpResponse(
+        js_code, content_type="application/javascript; charset=utf-8"
+    )
+    # Чтобы браузер быстрее подхватывал обновления Service Worker
+    response["Cache-Control"] = "no-cache"
+    response["Service-Worker-Allowed"] = "/"
+    return response

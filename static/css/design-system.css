@@ -1,0 +1,629 @@
+/* ==========================================================================
+   DAS System — Design System (финальный слой оформления)
+   Подключается последним. Использует переменные Bootstrap (--bs-*),
+   поэтому автоматически поддерживает светлую/тёмную тему и 8 скинов.
+   ========================================================================== */
+
+:root {
+  --das-radius-xs: 0.45rem;
+  --das-radius-sm: 0.6rem;
+  --das-radius: 0.85rem;
+  --das-radius-lg: 1.1rem;
+  --das-radius-xl: 1.35rem;
+  --das-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --das-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.05);
+  --das-shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --das-shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.16);
+  --das-ring: 0 0 0 3px var(--das-primary-soft, rgba(99, 102, 241, 0.22));
+  --das-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --das-border-soft: var(--bs-border-color-translucent, rgba(0, 0, 0, 0.08));
+}
+
+[data-bs-theme="dark"] {
+  --das-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --das-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --das-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --das-shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.55);
+  --das-border-soft: rgba(255, 255, 255, 0.08);
+}
+
+/* ==========================================================================
+   1. База и типографика
+   ========================================================================== */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.005em;
+  line-height: 1.55;
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+h1, .h1 { font-size: clamp(1.45rem, 1.15rem + 1.2vw, 2rem); }
+h2, .h2 { font-size: clamp(1.3rem, 1.1rem + 0.8vw, 1.65rem); }
+h3, .h3 { font-size: clamp(1.15rem, 1.02rem + 0.5vw, 1.35rem); }
+
+.fs-4 { font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.55rem) !important; }
+
+p { text-wrap: pretty; }
+h1, h2, h3, h4, .card-title { text-wrap: balance; }
+
+::selection {
+  background-color: var(--das-primary);
+  color: #ffffff;
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+code {
+  color: var(--das-primary);
+  background-color: var(--das-primary-soft, rgba(99, 102, 241, 0.12));
+  padding: 0.12em 0.4em;
+  border-radius: 0.4rem;
+  font-size: 0.88em;
+}
+pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+hr {
+  border-color: var(--das-border-soft);
+  opacity: 1;
+}
+
+/* Единый фокус для клавиатуры (a11y) */
+:focus-visible {
+  outline: 2px solid var(--das-primary);
+  outline-offset: 2px;
+}
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.nav-link:focus-visible,
+.dropdown-item:focus-visible,
+.page-link:focus-visible,
+.nav-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--das-ring) !important;
+}
+
+/* Аккуратный скроллбар на десктопе */
+@media (min-width: 992px) and (hover: hover) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--bs-secondary-bg) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--bs-secondary-bg);
+    border-radius: 999px;
+    border: 2px solid var(--bs-body-bg);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--bs-secondary-color);
+  }
+}
+
+/* ==========================================================================
+   2. Navbar
+   ========================================================================== */
+.navbar-custom {
+  position: sticky;
+  top: 0;
+  z-index: 1050;
+  border-bottom: 1px solid var(--das-border-soft);
+}
+
+.navbar-custom .navbar-brand {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+
+.navbar-custom .navbar-brand img {
+  border-radius: 0.5rem;
+}
+
+.navbar-custom .nav-link {
+  border-radius: var(--das-radius-sm);
+  padding: 0.5rem 0.75rem;
+  margin: 0 0.1rem;
+  transition: background-color 0.18s var(--das-ease), color 0.18s var(--das-ease);
+}
+.navbar-custom .nav-link:hover,
+.navbar-custom .nav-link:focus-visible {
+  background-color: rgba(127, 127, 127, 0.16);
+}
+.navbar-custom .nav-link.active {
+  background-color: rgba(127, 127, 127, 0.18);
+}
+
+/* Мобильное раскрытое меню — аккуратные отступы и разделители */
+@media (max-width: 991.98px) {
+  .navbar-custom .navbar-collapse {
+    padding: 0.5rem 0 0.75rem;
+  }
+  .navbar-custom .nav-link {
+    margin: 0.05rem 0;
+    padding: 0.6rem 0.75rem;
+  }
+  .navbar-custom .navbar-nav .dropdown-menu {
+    border: 0;
+    box-shadow: none;
+    background-color: transparent;
+    padding: 0 0 0.25rem 0.75rem;
+  }
+  .navbar-custom .navbar-nav .dropdown-item {
+    padding-left: 0.75rem;
+  }
+}
+
+.dropdown-menu {
+  border: 1px solid var(--das-border-soft);
+  border-radius: 0.9rem;
+  padding: 0.4rem;
+  box-shadow: var(--das-shadow-md);
+}
+.dropdown-menu.show {
+  animation: dasMenuIn 0.16s var(--das-ease);
+}
+@keyframes dasMenuIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.dropdown-item {
+  border-radius: var(--das-radius-xs);
+  transition: background-color 0.15s var(--das-ease), color 0.15s var(--das-ease);
+}
+.dropdown-item:active {
+  color: #ffffff !important;
+}
+.dropdown-divider {
+  border-color: var(--das-border-soft);
+  margin: 0.35rem 0.25rem;
+}
+
+/* ==========================================================================
+   3. Карточки
+   ========================================================================== */
+.card {
+  --bs-card-border-radius: var(--das-radius);
+  border: 1px solid var(--das-border-soft);
+  border-radius: var(--das-radius);
+  box-shadow: var(--das-shadow-sm);
+  transition: box-shadow 0.22s var(--das-ease), transform 0.22s var(--das-ease), border-color 0.22s var(--das-ease);
+}
+[data-bs-theme="light"] .card {
+  box-shadow: var(--das-shadow-sm) !important;
+}
+
+.card-header {
+  border-bottom: 1px solid var(--das-border-soft);
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+}
+.card-header:first-child {
+  border-radius: calc(var(--das-radius) - 1px) calc(var(--das-radius) - 1px) 0 0;
+}
+.card-footer {
+  border-top: 1px solid var(--das-border-soft);
+}
+.card-title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.card-body {
+  padding: 1rem;
+}
+@media (min-width: 768px) {
+  .card-body {
+    padding: 1.25rem;
+  }
+}
+
+/* Кликабельные карточки (ссылка-обёртка или .card-hover) */
+@media (hover: hover) {
+  a > .card:hover,
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--das-shadow-md);
+    border-color: var(--bs-border-color);
+  }
+}
+
+/* ==========================================================================
+   4. Кнопки
+   ========================================================================== */
+.btn {
+  --bs-btn-border-radius: 0.65rem;
+  border-radius: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  box-shadow: none;
+  transition: transform 0.12s var(--das-ease), box-shadow 0.18s var(--das-ease), background-color 0.18s var(--das-ease), border-color 0.18s var(--das-ease), color 0.18s var(--das-ease);
+}
+.btn-primary {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 4px 12px var(--das-primary-soft, rgba(99, 102, 241, 0.25));
+}
+.btn-outline-primary,
+.btn-outline-secondary,
+.btn-outline-success,
+.btn-outline-danger,
+.btn-outline-info,
+.btn-outline-warning {
+  background-color: var(--bs-body-bg);
+}
+@media (hover: hover) {
+  .btn:hover {
+    transform: translateY(-1px);
+  }
+  .btn:active {
+    transform: translateY(0) scale(0.98);
+  }
+}
+.btn:disabled,
+.btn.disabled {
+  transform: none;
+  box-shadow: none;
+}
+.btn > i {
+  line-height: 1;
+}
+.btn-group > .btn {
+  border-radius: 0;
+}
+.btn-group > .btn:first-child { border-top-left-radius: 0.65rem; border-bottom-left-radius: 0.65rem; }
+.btn-group > .btn:last-child { border-top-right-radius: 0.65rem; border-bottom-right-radius: 0.65rem; }
+
+/* ==========================================================================
+   5. Формы
+   ========================================================================== */
+.form-label {
+  font-weight: 600;
+  font-size: 0.86rem;
+  color: var(--bs-body-color);
+  margin-bottom: 0.35rem;
+}
+.form-control,
+.form-select {
+  border-radius: 0.65rem;
+  border-color: var(--bs-border-color);
+  transition: border-color 0.18s var(--das-ease), box-shadow 0.18s var(--das-ease), background-color 0.18s var(--das-ease);
+}
+.form-control::placeholder {
+  color: var(--bs-secondary-color);
+  opacity: 0.7;
+}
+.form-control:hover:not(:focus):not(:disabled),
+.form-select:hover:not(:focus):not(:disabled) {
+  border-color: var(--bs-secondary-color);
+}
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--das-primary) !important;
+  box-shadow: var(--das-ring) !important;
+}
+.form-select {
+  padding-right: 2.25rem;
+}
+.form-text {
+  color: var(--bs-secondary-color);
+}
+.input-group-text {
+  border-radius: 0.65rem;
+  background-color: var(--bs-tertiary-bg);
+  border-color: var(--bs-border-color);
+  font-weight: 500;
+}
+.input-group > :not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.input-group > :not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.form-check-label {
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.form-control.is-invalid,
+.form-select.is-invalid {
+  border-color: var(--bs-danger);
+}
+.invalid-feedback,
+.valid-feedback {
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   6. Таблицы
+   ========================================================================== */
+.table {
+  --bs-table-border-color: var(--das-border-soft);
+  vertical-align: middle;
+}
+.table thead th {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--bs-secondary-color);
+  white-space: nowrap;
+}
+.table thead.table-light th,
+.table thead th {
+  background-color: transparent;
+}
+.table > thead.table-light > tr > th {
+  background-color: var(--bs-tertiary-bg);
+}
+.table tbody tr {
+  transition: background-color 0.12s ease;
+}
+.table .sort-link {
+  color: inherit;
+  text-decoration: none;
+}
+.table .sort-link:hover {
+  color: var(--das-primary);
+}
+.table-responsive {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ==========================================================================
+   7. Бейджи, алерты, списки, прогресс
+   ========================================================================== */
+.badge {
+  padding: 0.42em 0.68em;
+  border-radius: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.badge.rounded-pill {
+  padding-left: 0.65em;
+  padding-right: 0.65em;
+}
+
+.alert {
+  border-radius: 0.85rem;
+  padding: 0.8rem 1rem;
+  border-width: 1px;
+  box-shadow: var(--das-shadow-xs);
+  font-size: 0.95rem;
+}
+
+.list-group {
+  border-radius: 0.85rem;
+  overflow: hidden;
+}
+.list-group-item {
+  padding: 0.7rem 0.9rem;
+  border-color: var(--das-border-soft);
+  transition: background-color 0.12s ease;
+}
+
+.progress {
+  border-radius: 999px;
+  background-color: var(--bs-tertiary-bg);
+  overflow: hidden;
+}
+.progress-bar {
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   8. Модальные окна, offcanvas, тосты
+   ========================================================================== */
+.modal-content {
+  border: 0;
+  border-radius: var(--das-radius-lg);
+  box-shadow: var(--das-shadow-lg);
+  overflow: hidden;
+}
+.modal-header {
+  padding: 1rem 1.15rem;
+  border-bottom-color: var(--das-border-soft);
+}
+.modal-title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.modal-body {
+  padding: 1.1rem 1.15rem;
+}
+.modal-footer {
+  padding: 0.85rem 1.15rem;
+  border-top-color: var(--das-border-soft);
+  gap: 0.5rem;
+}
+.offcanvas {
+  border: 0;
+  box-shadow: var(--das-shadow-lg);
+}
+.offcanvas-header {
+  padding: 0.9rem 1rem;
+  border-bottom-color: var(--das-border-soft);
+}
+.offcanvas-body {
+  padding: 1rem;
+}
+.toast {
+  border-radius: 0.85rem;
+  border: 1px solid var(--das-border-soft);
+  box-shadow: var(--das-shadow-md);
+}
+
+/* ==========================================================================
+   9. Вкладки и пагинация
+   ========================================================================== */
+.nav-tabs {
+  border-bottom-color: var(--das-border-soft);
+  gap: 0.15rem;
+}
+.nav-tabs .nav-link {
+  border-radius: 0.6rem 0.6rem 0 0;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+}
+.nav-tabs .nav-link.active {
+  color: var(--das-primary);
+}
+.nav-pills .nav-link {
+  border-radius: 0.6rem;
+  font-weight: 600;
+  padding: 0.45rem 0.85rem;
+}
+.pagination {
+  gap: 0.25rem;
+}
+.page-link {
+  border-radius: 0.55rem !important;
+  font-weight: 600;
+  border-color: var(--das-border-soft);
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.page-item.active .page-link {
+  box-shadow: 0 3px 10px var(--das-primary-soft, rgba(99, 102, 241, 0.25));
+}
+
+/* ==========================================================================
+   9.1. Страницы входа и регистрации
+   ========================================================================== */
+.das-auth-row {
+  padding: clamp(0.75rem, 3vw, 2rem) 0;
+  margin-top: 0.5rem !important;
+}
+.das-auth-card {
+  max-width: 460px;
+  margin-inline: auto;
+  position: relative;
+}
+.das-auth-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--das-primary), var(--das-primary-soft, rgba(99, 102, 241, 0.35)));
+  border-radius: var(--das-radius) var(--das-radius) 0 0;
+  pointer-events: none;
+}
+.das-auth-logo {
+  height: 96px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* ==========================================================================
+   10. Мелкие улучшения
+   ========================================================================== */
+.img-fluid,
+.card-img-top {
+  border-radius: 0.5rem;
+}
+.card > .img-fluid:first-child,
+.card > a > .img-fluid:first-child {
+  border-radius: var(--das-radius) var(--das-radius) 0 0;
+}
+[data-bs-theme="dark"] .text-bg-light {
+  color: var(--bs-body-color) !important;
+}
+kbd {
+  border-radius: 0.4rem;
+  padding: 0.15em 0.45em;
+  font-weight: 600;
+}
+
+/* Пользовательские темы (data-ui-style): модалки, offcanvas и списки
+   подстраиваем под палитру скина, чтобы не было «светлых пятен» */
+[data-ui-style="scandi"] .modal-content,
+[data-ui-style="scandi"] .offcanvas,
+[data-ui-style="scandi"] .list-group-item {
+  background-color: #fbfcfa;
+  color: #24332d;
+  border-color: #dce5de;
+}
+[data-ui-style="graphite"] .modal-content,
+[data-ui-style="graphite"] .offcanvas,
+[data-ui-style="graphite"] .list-group-item {
+  background-color: #141417;
+  color: #e4e4e7;
+  border-color: #27272a;
+}
+[data-ui-style="cyber"] .modal-content,
+[data-ui-style="cyber"] .offcanvas,
+[data-ui-style="cyber"] .list-group-item {
+  background-color: rgba(11, 24, 41, 0.96);
+  color: #d8f3ff;
+  border-color: rgba(6, 182, 212, 0.35);
+}
+[data-ui-style="tatarstan"] .modal-content,
+[data-ui-style="tatarstan"] .offcanvas,
+[data-ui-style="tatarstan"] .list-group-item {
+  background-color: #0f3d27;
+  color: #eef5f0;
+  border-color: rgba(200, 155, 60, 0.45);
+}
+[data-ui-style="sakura"] .modal-content,
+[data-ui-style="sakura"] .offcanvas,
+[data-ui-style="sakura"] .list-group-item {
+  background-color: #2c1825;
+  color: #f7e9ef;
+  border-color: rgba(224, 130, 157, 0.32);
+}
+[data-ui-style="retro"] .modal-content,
+[data-ui-style="retro"] .offcanvas,
+[data-ui-style="retro"] .list-group-item {
+  background-color: #ffffff;
+  color: #1f2d3d;
+  border-color: #b8c9dc;
+}
+[data-ui-style="pixel"] .modal-content,
+[data-ui-style="pixel"] .offcanvas,
+[data-ui-style="pixel"] .list-group-item {
+  background-color: #1e3145;
+  color: #e6f1ff;
+  border: 2px solid #486b8f;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 #0b131c;
+}
+[data-ui-style="winter"] .modal-content,
+[data-ui-style="winter"] .offcanvas,
+[data-ui-style="winter"] .list-group-item {
+  background-color: rgba(18, 43, 58, 0.96);
+  color: #ecf7ff;
+  border-color: rgba(186, 230, 253, 0.24);
+}
+
+/* Уважаем «уменьшить движение» */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .btn:hover,
+  a > .card:hover,
+  .card-hover:hover {
+    transform: none;
+  }
+}

@@ -8,7 +8,7 @@
         <small class="text-body-secondary">Контроль критичных операций по ролям, восстановление актов и резервное копирование</small>
     </div>
     {% if can_backup %}
-    <a href="{% url 'download_db_backup' %}" class="btn btn-success btn-sm">
+    <a href="{% url 'download_db_backup' %}" class="btn btn-success btn-sm" data-no-progress>
         <i class="bi bi-database-down me-1"></i>Скачать бэкап БД
     </a>
     {% endif %}

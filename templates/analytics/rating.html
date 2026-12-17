@@ -8,7 +8,7 @@
         <h4 class="mb-0">Аттестация (Рейтинг активности)</h4>
         <small class="text-body-secondary">Закрытый раздел студсовета и администрации · штраф за акт: −10 баллов</small>
     </div>
-    <a href="{% url 'export_rating_excel' %}{% if selected_sector_id %}?sector={{ selected_sector_id }}{% endif %}" class="btn btn-success btn-sm">
+    <a href="{% url 'export_rating_excel' %}{% if selected_sector_id %}?sector={{ selected_sector_id }}{% endif %}" class="btn btn-success btn-sm" data-no-progress>
         <i class="bi bi-file-earmark-excel me-1"></i>Скачать в Excel (.xlsx)
     </a>
     <a href="{% url 'charts_dashboard' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-graph-up-arrow me-1"></i>Графики</a>

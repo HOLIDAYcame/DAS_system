@@ -57,7 +57,7 @@
                             <td class="small text-body-secondary">{{ p.created_at|date:"d.m.Y" }}</td>
                             <td class="text-end text-nowrap">
                                 <a href="{% url 'work_plan_detail' p.id %}" class="btn btn-outline-primary btn-sm">Открыть</a>
-                                <a href="{% url 'work_plan_export_docx' p.id %}" class="btn btn-success btn-sm">
+                                <a href="{% url 'work_plan_export_docx' p.id %}" class="btn btn-success btn-sm" data-no-progress>
                                     <i class="bi bi-download me-1"></i>.docx
                                 </a>
                                 {% if can_delete_plan %}
