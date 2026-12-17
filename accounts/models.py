@@ -384,10 +384,11 @@ class DormSettings(models.Model):
         max_length=7,
         default="#212529",
     )
-    logo_url = models.URLField(
+    logo_url = models.CharField(
         "Ссылка на логотип / талисман",
+        max_length=300,
         blank=True,
-        help_text="Прямая ссылка на PNG/SVG логотипа (если пусто — используется стандартная иконка).",
+        help_text="Путь к файлу (например, /static/img/logo.png) или полная ссылка https://...",
     )
     laundry_url = models.URLField(
         "Ссылка на прачечную (MyLaundry)",

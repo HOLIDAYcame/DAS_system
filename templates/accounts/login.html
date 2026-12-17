@@ -8,7 +8,7 @@
             <div class="card-body p-4">
                 <div class="text-center mb-4">
                     {% if dorm_settings.logo_url %}
-                        <img src="{{ dorm_settings.logo_url }}" alt="Логотип" style="height: 56px; width: auto;" class="mb-2">
+                        <img src="{{ dorm_settings.logo_url }}" alt="Логотип" style="height: 100px; width: auto; object-fit: contain;" class="mb-2">
                     {% else %}
                         <i class="bi bi-building-fill fs-1 text-primary"></i>
                     {% endif %}
