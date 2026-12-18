@@ -3,6 +3,13 @@
    Подключается после Bootstrap и тем, чтобы переопределять их размеры.
    ========================================================================== */
 
+:root {
+  --das-safe-top: env(safe-area-inset-top, 0px);
+  --das-safe-right: env(safe-area-inset-right, 0px);
+  --das-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --das-safe-left: env(safe-area-inset-left, 0px);
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -17,8 +24,8 @@ html {
 body {
   overflow-x: hidden;
   overflow-x: clip;
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
+  padding-left: var(--das-safe-left);
+  padding-right: var(--das-safe-right);
   -webkit-tap-highlight-color: transparent;
   overflow-wrap: break-word;
 }
@@ -153,18 +160,117 @@ textarea.form-control {
   margin-right: 0.75rem;
 }
 
-/* Нижняя панель и баннер с учётом боковых вырезов в ландшафте */
+/* ==========================================================================
+   iOS Safari / Android: поля без автозума и тач-таргеты не меньше 44×44px
+   ========================================================================== */
+@media (max-width: 991.98px) {
+  /* design-system.css подключается после mobile.css и точечно уменьшает
+     шрифт файловых полей, поэтому на мобильных фиксируем 16px явно. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  select,
+  textarea,
+  .form-control,
+  .form-select,
+  .form-control-sm,
+  .form-select-sm {
+    font-size: 16px !important;
+  }
+
+  /* Компактное поле выбора файла в регистрации сохраняет свой вид,
+     но получает полноценную высоту нажатия 44px. */
+  html[data-ui-style] .das-register-form input[type="file"].form-control {
+    min-height: 44px !important;
+  }
+
+  /* Кнопка темы: в design-system она 40×40, на мобильных — 44×44. */
+  html[data-ui-style] .btn.theme-toggle,
+  .btn.theme-toggle {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  /* Сортировка и кнопки в таблицах: полноценная зона нажатия вместо 32px. */
+  .table .sort-link,
+  .table .btn {
+    min-height: 44px;
+  }
+  .table .btn {
+    min-width: 44px;
+  }
+
+  /* Чекбоксы и переключатели: инпут + подпись образуют строку-цель ≥44px. */
+  .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    padding-left: 0;
+  }
+  .form-check .form-check-input {
+    float: none;
+    flex: 0 0 auto;
+    width: 1.35em;
+    height: 1.35em;
+    margin: 0;
+  }
+  .form-check.form-switch .form-check-input {
+    width: 2.7em;
+    height: 1.35em;
+  }
+  .form-check .form-check-label {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.3rem 0;
+  }
+
+  /* Вкладки на мобильных — тоже не ниже 44px. */
+  .nav-tabs .nav-link,
+  .nav-pills .nav-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Нижняя панель, меню сервисов и баннер с учётом вырезов экрана */
 @media (max-width: 991.98px) {
   .mobile-bottom-nav {
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
+    padding-left: var(--das-safe-left);
+    padding-right: var(--das-safe-right);
+    padding-bottom: var(--das-safe-bottom);
   }
   .pwa-install-banner {
-    left: calc(12px + env(safe-area-inset-left));
-    right: calc(12px + env(safe-area-inset-right));
+    left: calc(12px + var(--das-safe-left));
+    right: calc(12px + var(--das-safe-right));
   }
   .quick-actions-scroll {
     scrollbar-width: none;
+  }
+
+  /* Верхнее меню в развёрнутом состоянии не упирается в домашний индикатор. */
+  .navbar-custom .navbar-collapse {
+    padding-bottom: calc(0.5rem + var(--das-safe-bottom));
+  }
+
+  /* Нижнее меню «Все сервисы»: отступы от боковых вырезов и снизу. */
+  #mobileAppMenu {
+    max-height: calc(100dvh - var(--das-safe-top) - 0.75rem);
+  }
+  #mobileAppMenu .offcanvas-header {
+    padding-left: calc(1rem + var(--das-safe-left));
+    padding-right: calc(1rem + var(--das-safe-right));
+  }
+  #mobileAppMenu .offcanvas-body {
+    padding-left: calc(1rem + var(--das-safe-left));
+    padding-right: calc(1rem + var(--das-safe-right));
+    padding-bottom: calc(1rem + var(--das-safe-bottom)) !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
@@ -183,6 +289,10 @@ textarea.form-control {
   position: relative;
   min-width: 0;
   overflow: visible;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
 }
 .mobile-bottom-nav .nav-tab > i {
   width: 46px;
