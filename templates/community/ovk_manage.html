@@ -2,270 +2,575 @@
 {% block title %}Управление ОВК{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h4 class="mb-0"><i class="bi bi-ballot text-primary me-2"></i>Отчётно-выборная конференция (ОВК)</h4>
-        <small class="text-body-secondary">Настройка бюллетеней, кворум 2/3, тумблер вкладки и протокол .docx</small>
-    </div>
-    {% if conference %}
-    <div class="d-flex flex-wrap gap-2">
-        {% if conference.is_visible %}
-            <a href="{% url 'ovk_hub' %}" class="btn btn-outline-primary btn-sm">Экран голосования</a>
-        {% endif %}
-        <a href="{% url 'ovk_protocol_docx' conference.id %}" class="btn btn-success btn-sm" data-no-progress>
-            <i class="bi bi-file-earmark-word me-1"></i>Скачать протокол (.docx)
-        </a>
-    </div>
-    {% endif %}
-</div>
+<style>
+    .ovk-page .ovk-card {
+        background: var(--bs-body-bg);
+        border: 1px solid var(--bs-border-color);
+        border-radius: var(--das-radius, 0.85rem);
+        box-shadow: var(--das-shadow-sm, 0 4px 14px rgba(15, 23, 42, 0.05));
+    }
+    .ovk-page .ovk-hero {
+        background:
+            radial-gradient(120% 120% at 100% 0%, var(--bs-primary-bg-subtle) 0%, transparent 48%),
+            var(--bs-body-bg);
+    }
+    .ovk-page .ovk-hero-title {
+        font-size: clamp(1.05rem, 2vw, 1.25rem);
+        font-weight: 700;
+        line-height: 1.25;
+    }
+    .ovk-page .ovk-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.25rem 0.6rem;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 999px;
+        background: var(--bs-tertiary-bg);
+        color: var(--bs-secondary-color);
+        font-size: 0.72rem;
+        font-weight: 600;
+        line-height: 1.25;
+    }
+    .ovk-page .ovk-chip.is-on {
+        background: color-mix(in srgb, var(--bs-success) 14%, transparent);
+        border-color: color-mix(in srgb, var(--bs-success) 35%, transparent);
+        color: var(--bs-success);
+    }
+    .ovk-page .ovk-chip.is-accent {
+        background: var(--bs-primary-bg-subtle);
+        border-color: color-mix(in srgb, var(--bs-primary) 32%, transparent);
+        color: var(--bs-primary);
+    }
+    .ovk-page .ovk-chip.is-warn {
+        background: var(--bs-warning-bg-subtle);
+        border-color: color-mix(in srgb, var(--bs-warning) 35%, transparent);
+        color: var(--bs-warning-text-emphasis, #997404);
+    }
+    .ovk-page .ovk-quorum-box {
+        flex: 0 1 340px;
+        min-width: min(100%, 250px);
+        padding: 0.7rem 0.85rem;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 0.75rem;
+        background: var(--bs-tertiary-bg);
+    }
+    .ovk-page .ovk-quorum-num {
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: -0.02em;
+    }
+    .ovk-page .ovk-progress {
+        height: 0.45rem;
+        border-radius: 99px;
+        background: var(--bs-secondary-bg);
+        overflow: hidden;
+    }
+    .ovk-page .ovk-progress .progress-bar {
+        border-radius: 99px;
+    }
+    .ovk-page .ovk-settings-panel {
+        padding: 0.85rem;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 0.75rem;
+        background: var(--bs-tertiary-bg);
+    }
+    .ovk-page .ovk-panel-toggle {
+        text-decoration: none;
+    }
+    .ovk-page .ovk-chevron {
+        display: inline-block;
+        transition: transform 0.18s ease;
+    }
+    .ovk-page .ovk-panel-toggle[aria-expanded="true"] .ovk-chevron,
+    .ovk-page .ovk-poll-toggle[aria-expanded="true"] .ovk-chevron {
+        transform: rotate(180deg);
+    }
+    .ovk-page .ovk-conf-menu {
+        max-height: 22rem;
+        overflow-y: auto;
+    }
+    .ovk-page .ovk-poll {
+        overflow: hidden;
+    }
+    .ovk-page .ovk-poll-head {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.55rem 0.75rem;
+    }
+    .ovk-page .ovk-poll-toggle {
+        width: 1.9rem;
+        height: 1.9rem;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--bs-secondary-color);
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .ovk-page .ovk-poll-toggle:hover,
+    .ovk-page .ovk-poll-toggle:focus-visible {
+        background: var(--bs-tertiary-bg);
+        color: var(--bs-body-color);
+    }
+    .ovk-page .ovk-scope {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        background: var(--bs-secondary-bg);
+        color: var(--bs-secondary-color);
+        font-size: 0.68rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .ovk-page .ovk-result {
+        padding: 0.55rem 0;
+    }
+    .ovk-page .ovk-result + .ovk-result {
+        border-top: 1px solid var(--bs-border-color-translucent);
+    }
+    .ovk-page .ovk-details {
+        margin-top: 0.7rem;
+        padding-top: 0.7rem;
+        border-top: 1px dashed var(--bs-border-color);
+    }
+    .ovk-page .ovk-details > summary {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        list-style: none;
+        cursor: pointer;
+        color: var(--bs-primary);
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+    .ovk-page .ovk-details > summary::-webkit-details-marker {
+        display: none;
+    }
+    .ovk-page .ovk-details-caret {
+        font-size: 0.7rem;
+        transition: transform 0.15s ease;
+    }
+    .ovk-page .ovk-details[open] .ovk-details-caret {
+        transform: rotate(90deg);
+    }
+    .ovk-page .ovk-icon-btn {
+        width: 1.9rem;
+        height: 1.9rem;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    @media (max-width: 575.98px) {
+        .ovk-page .ovk-quorum-box {
+            flex-basis: 100%;
+        }
+        .ovk-page .ovk-panel-toggle {
+            margin-left: 0 !important;
+        }
+    }
+</style>
 
-{% include 'includes/_messages.html' %}
-
-<!-- Выбор конференции или создание новой -->
-<div class="row g-3 mb-4">
-    <div class="col-lg-5">
-        <div class="card shadow-sm h-100">
-            <div class="card-body py-3">
-                <h6 class="fw-bold mb-2">Создать новую ОВК</h6>
-                <form method="post" class="row g-2">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="create_conference">
-                    <div class="col-12">
-                        <input type="text" name="title" class="form-control form-control-sm" value="Отчётно-выборная конференция ДАС № 2" required>
-                    </div>
-                    <div class="col-6">
-                        <input type="date" name="date" value="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-6">
-                        <input type="number" name="total_delegates" value="30" min="1" class="form-control form-control-sm" placeholder="Делегатов">
-                    </div>
-                    <div class="col-12">
-                        <button type="submit" class="btn btn-primary btn-sm w-100">Создать конференцию</button>
-                    </div>
-                </form>
-            </div>
+<div class="ovk-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold"><i class="bi bi-ballot text-primary me-2"></i>Управление ОВК</h4>
+            <small class="text-body-secondary">Кворум, бюллетени, голосование и протокол конференции</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            {% if conference %}
+                {% if conference.is_visible %}
+                    <a href="{% url 'ovk_hub' %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-display me-1"></i>Экран голосования
+                    </a>
+                {% endif %}
+                <a href="{% url 'ovk_protocol_docx' conference.id %}" class="btn btn-success btn-sm" data-no-progress>
+                    <i class="bi bi-file-earmark-word me-1"></i>Скачать протокол (.docx)
+                </a>
+            {% endif %}
+            <button type="button" class="btn {% if conference %}btn-outline-primary{% else %}btn-primary{% endif %} btn-sm" data-bs-toggle="modal" data-bs-target="#createOvkModal">
+                <i class="bi bi-plus-lg me-1"></i>{% if conference %}Новая ОВК{% else %}Создать ОВК{% endif %}
+            </button>
         </div>
     </div>
 
-    <div class="col-lg-7">
-        <div class="card shadow-sm h-100">
-            <div class="card-body py-3">
-                <h6 class="fw-bold mb-2">Сохранённые конференции</h6>
-                <div class="list-group list-group-flush">
-                    {% for c in conferences %}
-                    <a href="{% url 'ovk_manage_detail' c.id %}" class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center {% if conference and conference.id == c.id %}active{% endif %}">
-                        <span class="small fw-semibold">{{ c.title }} ({{ c.date|date:"d.m.Y" }})</span>
-                        <span class="d-flex gap-1">
+    {% include 'includes/_messages.html' %}
+
+    {% if conferences|length > 1 %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="small text-body-secondary text-nowrap"><i class="bi bi-collection me-1"></i>Конференция:</span>
+        <div class="dropdown flex-grow-1" style="min-width: 220px;">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-start d-flex align-items-center justify-content-between gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="text-truncate">
+                    {{ conference.title }} <span class="text-body-secondary">· {{ conference.date|date:"d.m.Y" }}</span>
+                </span>
+            </button>
+            <ul class="dropdown-menu w-100 ovk-conf-menu shadow-sm">
+                {% for c in conferences %}
+                <li>
+                    <a href="{% url 'ovk_manage_detail' c.id %}" class="dropdown-item {% if conference.id == c.id %}active{% endif %}">
+                        <span class="d-block text-truncate fw-semibold">{{ c.title }}</span>
+                        <span class="d-flex align-items-center gap-1 flex-wrap mt-1">
+                            <span class="small {% if conference.id == c.id %}text-white-50{% else %}text-body-secondary{% endif %}">{{ c.date|date:"d.m.Y" }}</span>
                             {% if c.is_visible %}<span class="badge bg-info text-dark">В меню</span>{% endif %}
                             {% if c.is_voting_open %}<span class="badge bg-success">Идёт</span>{% endif %}
                         </span>
                     </a>
-                    {% empty %}
-                    {% include 'includes/_empty_state.html' with icon='bi-people' title='Конференций пока нет.' compact=1 %}
-                    {% endfor %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if conference %}
+    <!-- Статус, кворум и основные тумблеры -->
+    <div class="ovk-card ovk-hero mb-3">
+        <div class="card-body p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div class="flex-grow-1" style="min-width: 220px;">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="ovk-chip {% if conference.is_visible %}is-on{% endif %}">
+                            <i class="bi {% if conference.is_visible %}bi-eye{% else %}bi-eye-slash{% endif %}"></i>
+                            Вкладка ОВК: {% if conference.is_visible %}включена{% else %}выключена{% endif %}
+                        </span>
+                        <span class="ovk-chip {% if conference.is_voting_open %}is-on{% endif %}">
+                            <i class="bi {% if conference.is_voting_open %}bi-broadcast{% else %}bi-pause-circle{% endif %}"></i>
+                            Голосование: {% if conference.is_voting_open %}открыто{% else %}закрыто{% endif %}
+                        </span>
+                        <span class="ovk-chip {% if conference.results_published %}is-accent{% endif %}">
+                            <i class="bi bi-bar-chart"></i>
+                            Итоги: {% if conference.results_published %}опубликованы{% else %}скрыты{% endif %}
+                        </span>
+                    </div>
+                    <div class="ovk-hero-title">{{ conference.title }}</div>
+                    <div class="small text-body-secondary mt-1">
+                        <i class="bi bi-calendar-event me-1"></i>{{ conference.date|date:"d.m.Y" }}
+                        {% if conference.location %}
+                            <span class="mx-1">·</span><i class="bi bi-geo-alt me-1"></i>{{ conference.location }}
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="ovk-quorum-box">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <span class="small fw-semibold"><i class="bi bi-people me-1"></i>Кворум 2/3</span>
+                        <span class="ovk-chip {% if conference.has_quorum %}is-on{% else %}is-warn{% endif %}">
+                            {% if conference.has_quorum %}есть{% else %}нет{% endif %}
+                        </span>
+                    </div>
+                    <div class="d-flex align-items-baseline gap-1 mb-2">
+                        <span class="ovk-quorum-num">{{ conference.present_delegates }}</span>
+                        <span class="small text-body-secondary">/ {{ conference.total_delegates }} делегатов</span>
+                        <span class="small text-body-secondary ms-auto text-nowrap">нужно ≥ {{ conference.quorum_required }}</span>
+                    </div>
+                    <div class="progress ovk-progress" role="progressbar" aria-label="Кворум" aria-valuenow="{{ conference.present_delegates }}" aria-valuemin="0" aria-valuemax="{{ conference.total_delegates }}">
+                        <div class="progress-bar {% if conference.has_quorum %}bg-success{% else %}bg-warning{% endif %}" style="width: {% widthratio conference.present_delegates conference.total_delegates 100 %}%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+                <form method="post" class="d-flex flex-wrap gap-2 m-0">
+                    {% csrf_token %}
+                    <button type="submit" name="action" value="toggle_visible" class="btn btn-sm {% if conference.is_visible %}btn-outline-info{% else %}btn-outline-secondary{% endif %}">
+                        <i class="bi {% if conference.is_visible %}bi-eye{% else %}bi-eye-slash{% endif %} me-1"></i>
+                        {% if conference.is_visible %}Вкладка ОВК: ВКЛ{% else %}Вкладка ОВК: ВЫКЛ{% endif %}
+                    </button>
+                    <button type="submit" name="action" value="toggle_voting" class="btn btn-sm {% if conference.is_voting_open %}btn-danger{% else %}btn-success{% endif %}">
+                        <i class="bi {% if conference.is_voting_open %}bi-stop-circle{% else %}bi-play-circle{% endif %} me-1"></i>
+                        {% if conference.is_voting_open %}Закрыть голосование{% else %}Открыть голосование{% endif %}
+                    </button>
+                    <button type="submit" name="action" value="toggle_results" class="btn btn-sm {% if conference.results_published %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                        <i class="bi bi-bar-chart me-1"></i>
+                        {% if conference.results_published %}Итоги: видны всем{% else %}Опубликовать итоги{% endif %}
+                    </button>
+                </form>
+                <button type="button" class="btn btn-sm btn-link text-body-secondary ovk-panel-toggle ms-auto" data-bs-toggle="collapse" data-bs-target="#ovkSettings" aria-expanded="false" aria-controls="ovkSettings">
+                    <i class="bi bi-sliders me-1"></i>Параметры и кворум
+                    <i class="bi bi-chevron-down ms-1 ovk-chevron"></i>
+                </button>
+            </div>
+
+            <!-- Редактирование кворума, приглашённых и повестки -->
+            <div class="collapse mt-3" id="ovkSettings">
+                <div class="ovk-settings-panel">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_conference">
+                        <div class="row g-2">
+                            <div class="col-md-5">
+                                <label class="form-label small mb-1">Название</label>
+                                <input type="text" name="title" value="{{ conference.title }}" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1">Место проведения</label>
+                                <input type="text" name="location" value="{{ conference.location }}" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small mb-1">Делегатов всего</label>
+                                <input type="number" name="total_delegates" value="{{ conference.total_delegates }}" min="1" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small mb-1">Присутствует</label>
+                                <input type="number" name="present_delegates" value="{{ conference.present_delegates }}" min="0" class="form-control form-control-sm">
+                            </div>
+                        </div>
+                        <div class="row g-2 mt-1">
+                            <div class="col-md-6">
+                                <label class="form-label small mb-1">Приглашённые (для протокола)</label>
+                                <textarea name="guests" rows="3" class="form-control form-control-sm">{{ conference.guests }}</textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small mb-1">Повестка дня (для протокола)</label>
+                                <textarea name="agenda" rows="3" class="form-control form-control-sm">{{ conference.agenda }}</textarea>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end mt-2">
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <i class="bi bi-check2 me-1"></i>Сохранить параметры
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
-</div>
 
-{% if conference %}
-<!-- Тумблеры управления и кворум -->
-<div class="card shadow-sm mb-4">
-    <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 pb-3 border-bottom">
-            <div>
-                <h5 class="fw-bold mb-0">{{ conference.title }}</h5>
-                <div class="small mt-1">
-                    <strong>Кворум 2/3:</strong> {{ conference.present_delegates }} / {{ conference.total_delegates }}
-                    (порог: {{ conference.quorum_required }} чел.) —
-                    {% if conference.has_quorum %}
-                        <span class="badge bg-success">Кворум имеется</span>
-                    {% else %}
-                        <span class="badge bg-danger">Кворума нет</span>
+    <!-- Бюллетени -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2" id="polls">
+        <div class="d-flex align-items-center gap-2">
+            <h5 class="fw-bold mb-0">Бюллетени</h5>
+            <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border">{{ polls_summary|length }}</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#addPollBox" aria-expanded="{% if not polls_summary %}true{% else %}false{% endif %}" aria-controls="addPollBox">
+            <i class="bi bi-plus-lg me-1"></i>Добавить бюллетень
+        </button>
+    </div>
+
+    <div class="collapse {% if not polls_summary %}show{% endif %} mb-3" id="addPollBox">
+        <form method="post" class="ovk-card p-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_poll">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small mb-1">Вопрос / должность *</label>
+                    <input type="text" name="poll_title" class="form-control form-control-sm" placeholder="Напр. Выборы старосты 1 этажа" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Кто может голосовать</label>
+                    <select name="sector_id" class="form-select form-select-sm">
+                        <option value="">Весь ДАС</option>
+                        {% for s in sectors %}
+                            <option value="{{ s.id }}">{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Шаблон</label>
+                    <select name="preset" class="form-select form-select-sm">
+                        <option value="">Кандидаты</option>
+                        <option value="yes_no">За / Против / Возд.</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-plus-lg me-1"></i>Добавить
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Список бюллетеней, кандидатов и живые результаты -->
+    {% for item in polls_summary %}
+    <div class="card ovk-card ovk-poll mb-2" id="poll-{{ item.poll.id }}">
+        <div class="ovk-poll-head">
+            <button type="button" class="btn ovk-poll-toggle" data-bs-toggle="collapse" data-bs-target="#pollBody{{ item.poll.id }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="pollBody{{ item.poll.id }}" aria-label="Показать или скрыть бюллетень">
+                <i class="bi bi-chevron-down ovk-chevron"></i>
+            </button>
+            <div class="flex-grow-1 min-w-0">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="fw-semibold">{{ item.poll.title }}</span>
+                    <span class="ovk-scope">{% if item.poll.sector %}{{ item.poll.sector.name }}{% else %}Весь ДАС{% endif %}</span>
+                </div>
+                <div class="small text-body-secondary d-flex flex-wrap gap-2 mt-1">
+                    <span>Проголосовало: <strong class="text-body">{{ item.total_votes }}</strong></span>
+                    <span>Кандидатов: {{ item.results|length }}</span>
+                    {% if item.winner %}
+                    <span class="text-success fw-semibold"><i class="bi bi-award me-1"></i>Лидер: {{ item.winner.candidate.name }}</span>
                     {% endif %}
                 </div>
             </div>
-
-            <form method="post" class="d-flex flex-wrap gap-2 m-0">
+            <form method="post" class="m-0">
                 {% csrf_token %}
-                <button type="submit" name="action" value="toggle_visible" class="btn btn-sm {% if conference.is_visible %}btn-info{% else %}btn-outline-secondary{% endif %}">
-                    <i class="bi {% if conference.is_visible %}bi-eye{% else %}bi-eye-slash{% endif %} me-1"></i>
-                    {% if conference.is_visible %}Вкладка ОВК: ВКЛ{% else %}Вкладка ОВК: ВЫКЛ{% endif %}
-                </button>
-                <button type="submit" name="action" value="toggle_voting" class="btn btn-sm {% if conference.is_voting_open %}btn-danger{% else %}btn-success{% endif %}">
-                    {% if conference.is_voting_open %}Закрыть голосование{% else %}Открыть голосование{% endif %}
-                </button>
-                <button type="submit" name="action" value="toggle_results" class="btn btn-sm {% if conference.results_published %}btn-primary{% else %}btn-outline-primary{% endif %}">
-                    {% if conference.results_published %}Итоги: видны всем{% else %}Опубликовать итоги{% endif %}
+                <input type="hidden" name="action" value="delete_poll">
+                <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm ovk-icon-btn" title="Удалить бюллетень" aria-label="Удалить бюллетень" onclick="return confirm('Удалить бюллетень и все голоса в нём?')">
+                    <i class="bi bi-trash3"></i>
                 </button>
             </form>
         </div>
 
-        <!-- Редактирование кворума, приглашённых и повестки -->
-        <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="update_conference">
-            <div class="row g-2 mb-2">
-                <div class="col-md-5">
-                    <label class="form-label small mb-0">Название</label>
-                    <input type="text" name="title" value="{{ conference.title }}" class="form-control form-control-sm">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label small mb-0">Место проведения</label>
-                    <input type="text" name="location" value="{{ conference.location }}" class="form-control form-control-sm">
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label small mb-0">Делегатов всего</label>
-                    <input type="number" name="total_delegates" value="{{ conference.total_delegates }}" min="1" class="form-control form-control-sm">
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label small mb-0">Присутствует</label>
-                    <input type="number" name="present_delegates" value="{{ conference.present_delegates }}" min="0" class="form-control form-control-sm">
-                </div>
-            </div>
-            <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                    <label class="form-label small mb-0">Приглашённые (для протокола)</label>
-                    <textarea name="guests" rows="3" class="form-control form-control-sm">{{ conference.guests }}</textarea>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label small mb-0">Повестка дня (для протокола)</label>
-                    <textarea name="agenda" rows="3" class="form-control form-control-sm">{{ conference.agenda }}</textarea>
-                </div>
-            </div>
-            <button type="submit" class="btn btn-outline-primary btn-sm">Сохранить параметры и кворум</button>
-        </form>
-    </div>
-</div>
-
-<!-- Добавление бюллетеня (вопроса голосования) -->
-<form method="post" class="card shadow-sm mb-4">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="add_poll">
-    <div class="card-body py-3">
-        <h6 class="fw-bold mb-2">Добавить бюллетень (вопрос голосования)</h6>
-        <div class="row g-2 align-items-end">
-            <div class="col-md-5">
-                <label class="form-label small mb-0">Вопрос / должность *</label>
-                <input type="text" name="poll_title" class="form-control form-control-sm" placeholder="Напр. Выборы старосты 1 этажа" required>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Кто может голосовать</label>
-                <select name="sector_id" class="form-select form-select-sm">
-                    <option value="">Весь ДАС</option>
-                    {% for s in sectors %}
-                        <option value="{{ s.id }}">{{ s.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small mb-0">Шаблон</label>
-                <select name="preset" class="form-select form-select-sm">
-                    <option value="">Кандидаты</option>
-                    <option value="yes_no">За / Против / Возд.</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-primary btn-sm w-100">Добавить</button>
-            </div>
-        </div>
-    </div>
-</form>
-
-<!-- Список бюллетеней, кандидатов и живые результаты -->
-{% for item in polls_summary %}
-<div class="card shadow-sm mb-3">
-    <div class="card-header py-2 d-flex justify-content-between align-items-center">
-        <div>
-            <strong class="small">{{ item.poll.title }}</strong>
-            <span class="badge bg-secondary ms-1">{% if item.poll.sector %}{{ item.poll.sector.name }}{% else %}Весь ДАС{% endif %}</span>
-            <span class="small text-body-secondary ms-2">Проголосовало: <strong>{{ item.total_votes }}</strong></span>
-        </div>
-        <form method="post" class="m-0">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="delete_poll">
-            <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
-            <button type="submit" class="btn btn-outline-danger btn-sm py-0" onclick="return confirm('Удалить бюллетень и все голоса в нём?')">Удалить</button>
-        </form>
-    </div>
-    <div class="card-body">
-        <!-- Добавить кандидата -->
-        <form method="post" class="row g-2 mb-3">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="add_candidate">
-            <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
-            <div class="col-md-5">
-                <input type="text" name="cand_name" class="form-control form-control-sm" placeholder="ФИО кандидата или вариант ответа *" required>
-            </div>
-            <div class="col-md-5">
-                <input type="text" name="cand_desc" class="form-control form-control-sm" placeholder="Комната, курс или краткий тезис (необязательно)">
-            </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-outline-success btn-sm w-100">+ Кандидат</button>
-            </div>
-        </form>
-
-        <!-- Кандидаты и текущие голоса -->
-        <div class="list-group list-group-flush">
-            {% for r in item.results %}
-            <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
-                <div class="flex-grow-1 me-3">
-                    <div class="d-flex justify-content-between small">
-                        <strong>{{ r.candidate.name }}</strong>
-                        <span>{{ r.votes }} гол. ({{ r.percent }}%)</span>
+        <div class="collapse {% if forloop.first %}show{% endif %}" id="pollBody{{ item.poll.id }}">
+            <div class="px-3 pb-3 pt-2 border-top">
+                {% if item.results %}
+                <div class="ovk-results">
+                    {% for r in item.results %}
+                    <div class="ovk-result d-flex align-items-center gap-2">
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex justify-content-between align-items-baseline gap-2 small">
+                                <span class="text-truncate">
+                                    <span class="fw-semibold {% if item.winner and item.winner.candidate.id == r.candidate.id %}text-success{% endif %}">{{ r.candidate.name }}</span>
+                                    {% if r.candidate.description %}
+                                    <span class="text-body-secondary">— {{ r.candidate.description }}</span>
+                                    {% endif %}
+                                </span>
+                                <span class="text-body-secondary text-nowrap">{{ r.votes }} гол. · {{ r.percent }}%</span>
+                            </div>
+                            <div class="progress ovk-progress mt-1">
+                                <div class="progress-bar {% if item.winner and item.winner.candidate.id == r.candidate.id %}bg-success{% else %}bg-primary{% endif %}" style="width: {{ r.percent }}%"></div>
+                            </div>
+                        </div>
+                        <form method="post" class="m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_candidate">
+                            <input type="hidden" name="candidate_id" value="{{ r.candidate.id }}">
+                            <button type="submit" class="btn btn-link btn-sm text-danger ovk-icon-btn text-decoration-none" title="Удалить кандидата" aria-label="Удалить кандидата {{ r.candidate.name }}" onclick="return confirm('Удалить кандидата из бюллетеня?')">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </form>
                     </div>
-                    <progress class="w-100 mt-1" value="{{ r.percent }}" max="100" aria-label="{{ r.candidate.name }}"></progress>
+                    {% endfor %}
                 </div>
-                <form method="post" class="m-0">
+                {% else %}
+                <div class="small text-body-secondary py-2">Кандидаты ещё не добавлены.</div>
+                {% endif %}
+
+                <details class="ovk-details" {% if not item.results %}open{% endif %}>
+                    <summary>
+                        <i class="bi bi-chevron-right ovk-details-caret"></i>
+                        <span><i class="bi bi-person-plus me-1"></i>Добавить кандидата</span>
+                    </summary>
+                    <form method="post" class="row g-2 mt-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_candidate">
+                        <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+                        <div class="col-md-5">
+                            <input type="text" name="cand_name" class="form-control form-control-sm" placeholder="ФИО кандидата или вариант ответа *" aria-label="ФИО кандидата или вариант ответа" required>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="text" name="cand_desc" class="form-control form-control-sm" placeholder="Комната, курс или тезис (необязательно)" aria-label="Комната, курс или краткий тезис">
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-outline-success btn-sm w-100">
+                                <i class="bi bi-plus-lg me-1"></i>Добавить
+                            </button>
+                        </div>
+                    </form>
+                </details>
+
+                {% if can_manage_council and item.winner %}
+                <details class="ovk-details">
+                    <summary>
+                        <i class="bi bi-chevron-right ovk-details-caret"></i>
+                        <span class="text-success"><i class="bi bi-award me-1"></i>Назначить лидера «{{ item.winner.candidate.name }}» в студсовет</span>
+                    </summary>
+                    <form method="post" class="row g-2 align-items-end mt-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="appoint_winner">
+                        <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1 text-success fw-semibold">Студент из базы</label>
+                            <input type="search" class="form-control form-control-sm mb-1" placeholder="Быстрый поиск по ФИО или комнате..." oninput="filterSelectOptions(this)" aria-label="Быстрый поиск студента">
+                            <select name="user_id" class="form-select form-select-sm" required>
+                                <option value="">— Выберите студента из базы —</option>
+                                {% for u in all_students_users %}
+                                    <option value="{{ u.id }}" {% if item.matched_user_id == u.id %}selected{% endif %}>
+                                        {{ u.full_name }}{% if u.student_profile and u.student_profile.room %} (комн. {{ u.student_profile.room.number }}){% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">Назначить на должность</label>
+                            <select name="role_code" class="form-select form-select-sm">
+                                {% for code, label in council_role_choices %}
+                                    <option value="{{ code }}" {% if item.poll.sector and code == 'elder' %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-success btn-sm w-100" onclick="return confirm('Назначить выбранного студента в студсовет?')">
+                                Назначить по итогам
+                            </button>
+                        </div>
+                    </form>
+                </details>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="ovk-card">
+        {% include 'includes/_empty_state.html' with icon='bi-ui-checks' title='Бюллетеней пока нет' text='Нажмите «Добавить бюллетень», чтобы создать первый вопрос голосования.' compact=1 %}
+    </div>
+    {% endfor %}
+
+    {% else %}
+    <div class="ovk-card">
+        {% include 'includes/_empty_state.html' with icon='bi-ballot' title='Конференция ОВК ещё не создана' text='Нажмите «Создать ОВК», чтобы настроить кворум, бюллетени и протокол.' compact=1 %}
+    </div>
+    {% endif %}
+
+    <!-- Модальное окно создания конференции -->
+    <div class="modal fade" id="createOvkModal" tabindex="-1" aria-labelledby="createOvkModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post">
                     {% csrf_token %}
-                    <input type="hidden" name="action" value="delete_candidate">
-                    <input type="hidden" name="candidate_id" value="{{ r.candidate.id }}">
-                    <button type="submit" class="btn btn-outline-danger btn-sm py-0">×</button>
+                    <input type="hidden" name="action" value="create_conference">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="createOvkModalLabel"><i class="bi bi-plus-circle me-2"></i>Новая конференция ОВК</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small mb-1" for="createOvkTitle">Название</label>
+                            <input id="createOvkTitle" type="text" name="title" class="form-control form-control-sm" value="Отчётно-выборная конференция ДАС № 2" required>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label class="form-label small mb-1" for="createOvkDate">Дата проведения</label>
+                                <input id="createOvkDate" type="date" name="date" value="{{ today|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small mb-1" for="createOvkDelegates">Всего делегатов</label>
+                                <input id="createOvkDelegates" type="number" name="total_delegates" value="30" min="1" class="form-control form-control-sm">
+                            </div>
+                        </div>
+                        <p class="form-text mt-2 mb-0">Кворум рассчитывается автоматически — 2/3 от числа делегатов.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="bi bi-check2 me-1"></i>Создать конференцию
+                        </button>
+                    </div>
                 </form>
             </div>
-            {% empty %}
-            {% include 'includes/_empty_state.html' with icon='bi-person-x' title='Кандидаты ещё не добавлены.' compact=1 %}
-            {% endfor %}
         </div>
-        {% if can_manage_council and item.winner %}
-        <form method="post" class="row g-2 align-items-end mt-3 pt-3 border-top">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="appoint_winner">
-            <input type="hidden" name="poll_id" value="{{ item.poll.id }}">
-            <div class="col-md-5">
-                <label class="form-label small mb-0 text-success fw-semibold">
-                    <i class="bi bi-award me-1"></i>Лидер: {{ item.winner.candidate.name }} — выбрать аккаунт
-                </label>
-                <input type="search" class="form-control form-control-sm mb-1" placeholder="Быстрый поиск по ФИО или комнате..." oninput="filterSelectOptions(this)">
-                <select name="user_id" class="form-select form-select-sm" required>
-                    <option value="">— Выберите студента из базы —</option>
-                    {% for u in all_students_users %}
-                        <option value="{{ u.id }}" {% if item.matched_user_id == u.id %}selected{% endif %}>
-                            {{ u.full_name }}{% if u.student_profile and u.student_profile.room %} (комн. {{ u.student_profile.room.number }}){% endif %}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-0">Назначить на должность</label>
-                <select name="role_code" class="form-select form-select-sm">
-                    {% for code, label in council_role_choices %}
-                        <option value="{{ code }}" {% if item.poll.sector and code == 'elder' %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <button type="submit" class="btn btn-success btn-sm w-100" onclick="return confirm('Назначить выбранного студента в студсовет?')">
-                    Назначить по итогам ОВК
-                </button>
-            </div>
-        </form>
-        {% endif %}
     </div>
 </div>
-{% endfor %}
-{% endif %}
+
 <script>
     function filterSelectOptions(input) {
         const select = input.nextElementSibling;
@@ -276,5 +581,18 @@
             opt.hidden = q && !opt.text.toLowerCase().includes(q);
         });
     }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const hash = window.location.hash || "";
+        if (hash.indexOf("#pollBody") === 0) {
+            const target = document.getElementById(hash.slice(1));
+            if (target && window.bootstrap) {
+                bootstrap.Collapse.getOrCreateInstance(target, { toggle: false }).show();
+                const trigger = document.querySelector('[data-bs-target="' + hash + '"]');
+                if (trigger) trigger.setAttribute("aria-expanded", "true");
+                target.scrollIntoView({ block: "nearest" });
+            }
+        }
+    });
 </script>
 {% endblock %}

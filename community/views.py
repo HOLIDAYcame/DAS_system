@@ -1533,6 +1533,8 @@ def ovk_manage(request, conf_id=None):
         if not conference:
             return redirect("ovk_manage")
 
+        conf_url = reverse("ovk_manage_detail", args=[conference.id])
+
         if action == "update_conference":
             conference.title = (
                 request.POST.get("title", conference.title).strip() or conference.title
@@ -1609,6 +1611,7 @@ def ovk_manage(request, conf_id=None):
                     for opt in ["За", "Против", "Воздержался"]:
                         ElectionCandidate.objects.create(poll=poll, name=opt)
                 messages.success(request, f"Бюллетень «{poll_title}» добавлен.")
+                return redirect(f"{conf_url}#pollBody{poll.id}")
 
         elif action == "delete_poll":
             ElectionPoll.objects.filter(
@@ -1627,11 +1630,20 @@ def ovk_manage(request, conf_id=None):
                     poll=poll, name=cand_name, description=cand_desc
                 )
                 messages.success(request, f"Кандидат «{cand_name}» добавлен.")
+            return redirect(f"{conf_url}#pollBody{poll.id}")
 
         elif action == "delete_candidate":
-            ElectionCandidate.objects.filter(
-                id=request.POST.get("candidate_id"), poll__conference=conference
-            ).delete()
+            candidate = (
+                ElectionCandidate.objects.filter(
+                    id=request.POST.get("candidate_id"), poll__conference=conference
+                )
+                .select_related("poll")
+                .first()
+            )
+            if candidate:
+                poll_id = candidate.poll_id
+                candidate.delete()
+                return redirect(f"{conf_url}#pollBody{poll_id}")
 
         elif action == "appoint_winner":
             if not _can_manage_council(request.user):
@@ -1639,26 +1651,26 @@ def ovk_manage(request, conf_id=None):
                     request,
                     "Назначать в студсовет могут только председатель и комендант.",
                 )
-            else:
-                user_id = request.POST.get("user_id")
-                role_code = request.POST.get("role_code", User.Role.ELDER)
-                poll = get_object_or_404(
-                    ElectionPoll, id=request.POST.get("poll_id"), conference=conference
+                return redirect(conf_url)
+            user_id = request.POST.get("user_id")
+            role_code = request.POST.get("role_code", User.Role.ELDER)
+            poll = get_object_or_404(
+                ElectionPoll, id=request.POST.get("poll_id"), conference=conference
+            )
+            target_user = User.objects.filter(id=user_id).first()
+            if target_user and role_code in COUNCIL_ROLE_CODES:
+                _assign_council_member(
+                    user=target_user,
+                    role_code=role_code,
+                    sector=poll.sector,
                 )
-                target_user = User.objects.filter(id=user_id).first()
-                if target_user and role_code in COUNCIL_ROLE_CODES:
-                    _assign_council_member(
-                        user=target_user,
-                        role_code=role_code,
-                        sector=poll.sector,
-                    )
-                    messages.success(
-                        request,
-                        f"По итогам ОВК {target_user.full_name} назначен(а): {target_user.get_role_display()}! Карточка в «Инфо» обновлена.",
-                    )
-            return redirect("ovk_manage_detail", conf_id=conference.id)
+                messages.success(
+                    request,
+                    f"По итогам ОВК {target_user.full_name} назначен(а): {target_user.get_role_display()}! Карточка в «Инфо» обновлена.",
+                )
+            return redirect(f"{conf_url}#pollBody{poll.id}")
 
-        return redirect("ovk_manage_detail", conf_id=conference.id)
+        return redirect(conf_url)
 
     polls_summary = []
     if conference:

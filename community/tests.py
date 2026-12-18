@@ -159,3 +159,84 @@ class NotificationBroadcastTests(TestCase):
         )
         self.assertRedirects(response, reverse("messages_hub"))
         self.assertEqual(Notification.objects.count(), 0)
+
+
+class OvkManageLayoutTests(TestCase):
+    def setUp(self):
+        self.chairman = User.objects.create_user(
+            username="ovk_chairman",
+            password="password123",
+            role=User.Role.CHAIRMAN,
+        )
+        self.conf = ElectionConference.objects.create(
+            title="ОВК 2026",
+            date=date.today(),
+            total_delegates=30,
+            present_delegates=20,
+            is_visible=True,
+            is_voting_open=True,
+        )
+        self.poll = ElectionPoll.objects.create(
+            conference=self.conf,
+            title="Выборы старосты 1 этажа",
+        )
+        self.candidate = ElectionCandidate.objects.create(
+            poll=self.poll,
+            name="Иванов Иван",
+        )
+        ElectionBallot.objects.create(poll=self.poll, candidate=self.candidate)
+
+    def test_manage_page_has_compact_sections_and_keeps_all_actions(self):
+        self.client.force_login(self.chairman)
+        response = self.client.get(
+            reverse("ovk_manage_detail", args=[self.conf.id])
+        )
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        for action in [
+            "create_conference",
+            "update_conference",
+            "toggle_visible",
+            "toggle_voting",
+            "toggle_results",
+            "add_poll",
+            "delete_poll",
+            "add_candidate",
+            "delete_candidate",
+            "appoint_winner",
+        ]:
+            self.assertIn(f'value="{action}"', html)
+
+        for marker in [
+            'id="createOvkModal"',
+            'id="ovkSettings"',
+            'id="addPollBox"',
+            'id="polls"',
+            f'id="pollBody{self.poll.id}"',
+            "filterSelectOptions",
+        ]:
+            self.assertIn(marker, html)
+        self.assertIn('data-bs-target="#ovkSettings"', html)
+        self.assertIn('data-bs-target="#addPollBox"', html)
+
+    def test_add_candidate_redirects_back_to_poll_section(self):
+        self.client.force_login(self.chairman)
+        url = reverse("ovk_manage_detail", args=[self.conf.id])
+        response = self.client.post(
+            url,
+            {
+                "action": "add_candidate",
+                "poll_id": self.poll.id,
+                "cand_name": "Новый кандидат",
+                "cand_desc": "комн. 101",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"], f"{url}#pollBody{self.poll.id}"
+        )
+        self.assertTrue(
+            ElectionCandidate.objects.filter(
+                poll=self.poll, name="Новый кандидат"
+            ).exists()
+        )
