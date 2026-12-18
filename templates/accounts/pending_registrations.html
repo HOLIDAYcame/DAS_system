@@ -1,6 +1,280 @@
 {% extends "base.html" %}
 {% block title %}Заявки на заселение{% endblock %}
 
+{% block content %}
+<style>
+    .pending-card {
+        overflow: hidden;
+        border-radius: 1.1rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background: var(--das-surface, var(--bs-body-bg));
+        box-shadow: var(--das-shadow-sm, 0 2px 10px rgba(15, 23, 42, 0.06));
+    }
+    .pending-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 1rem 1.2rem;
+        border-bottom: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background-color: var(--das-surface-2, var(--bs-secondary-bg));
+        background: linear-gradient(135deg, color-mix(in srgb, var(--das-primary) 9%, var(--das-surface, #ffffff)), var(--das-surface, #ffffff));
+    }
+    .pending-head-info {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        min-width: 0;
+    }
+    .pending-avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 46px;
+        height: 46px;
+        flex: 0 0 46px;
+        border-radius: 50%;
+        font-size: 1.08rem;
+        font-weight: 800;
+        color: var(--das-primary);
+        background: color-mix(in srgb, var(--das-primary) 15%, transparent);
+        border: 1px solid color-mix(in srgb, var(--das-primary) 25%, transparent);
+    }
+    .pending-head-text {
+        min-width: 0;
+    }
+    .pending-name {
+        font-size: 1.04rem;
+        font-weight: 700;
+        line-height: 1.25;
+        word-break: break-word;
+    }
+    .pending-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.75rem;
+        margin-top: 0.2rem;
+        font-size: 0.78rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .pending-status {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.35rem 0.65rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+    .pending-docs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.65rem 1.2rem;
+        border-bottom: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background: var(--das-surface-2, var(--bs-secondary-bg));
+    }
+    .pending-docs-label {
+        margin-right: 0.15rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .pending-docs-empty {
+        font-size: 0.78rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .pending-doc-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.6rem;
+        border-radius: 0.6rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background: var(--das-surface, var(--bs-body-bg));
+        color: var(--das-text, var(--bs-body-color));
+        font-size: 0.77rem;
+        font-weight: 500;
+        text-decoration: none;
+        transition: border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .pending-doc-link:hover {
+        border-color: var(--das-primary);
+        color: var(--das-primary);
+        box-shadow: var(--das-shadow-xs, none);
+    }
+    .pending-body {
+        padding: 1rem 1.2rem 1.1rem;
+    }
+    .pending-section {
+        padding-bottom: 0.95rem;
+        margin-bottom: 0.95rem;
+        border-bottom: 1px dashed var(--das-border, var(--bs-border-color-translucent));
+    }
+    .pending-section-title {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.55rem;
+        font-size: 0.77rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .pending-section-title i {
+        font-size: 0.9rem;
+        color: var(--das-primary);
+    }
+    .pending-card .form-label {
+        margin-bottom: 0.2rem;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .pending-rec {
+        overflow: hidden;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        border-radius: 0.85rem;
+        background: var(--das-surface-2, var(--bs-secondary-bg));
+    }
+    .pending-rec-toggle {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100%;
+        padding: 0.55rem 0.75rem;
+        border: 0;
+        background: transparent;
+        color: var(--das-text, var(--bs-body-color));
+        font-size: 0.82rem;
+        font-weight: 600;
+        text-align: left;
+    }
+    .pending-rec-toggle:hover,
+    .pending-rec-toggle:focus-visible {
+        color: var(--das-primary);
+    }
+    .pending-rec-toggle-title {
+        display: inline-flex;
+        align-items: center;
+    }
+    .pending-rec-toggle-title i {
+        color: var(--das-primary);
+    }
+    .pending-rec-count {
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        font-size: 0.69rem;
+        font-weight: 600;
+        color: var(--das-primary);
+        background: color-mix(in srgb, var(--das-primary) 12%, transparent);
+    }
+    .pending-rec-chevron {
+        font-size: 0.78rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+        transition: transform 0.2s ease;
+    }
+    .pending-rec-toggle:not(.collapsed) .pending-rec-chevron {
+        transform: rotate(180deg);
+    }
+    .pending-rec-body {
+        padding: 0 0.75rem 0.75rem;
+    }
+    .pending-rec-hint {
+        margin-bottom: 0.5rem;
+        font-size: 0.74rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .pending-rec-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 0.5rem;
+    }
+    .pending-rec-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.18rem;
+        padding: 0.6rem 0.7rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        border-radius: 0.75rem;
+        background: var(--das-surface, var(--bs-body-bg));
+        color: var(--das-text, var(--bs-body-color));
+        font-size: 0.78rem;
+        text-align: left;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    }
+    .pending-rec-card:hover {
+        border-color: var(--das-primary);
+        box-shadow: var(--das-shadow-xs, none);
+        transform: translateY(-1px);
+    }
+    .pending-rec-card.is-selected {
+        border-color: var(--das-primary);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--das-primary) 22%, transparent);
+    }
+    .pending-rec-room {
+        font-size: 0.86rem;
+        font-weight: 700;
+    }
+    .pending-rec-room i {
+        color: var(--das-primary);
+    }
+    .pending-rec-meta {
+        font-size: 0.71rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .pending-rec-reasons {
+        font-size: 0.73rem;
+        font-weight: 500;
+        line-height: 1.3;
+        color: var(--das-primary);
+    }
+    .pending-checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        padding: 0.55rem 0.75rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background: var(--das-surface-2, var(--bs-secondary-bg));
+    }
+    .pending-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding-top: 0.9rem;
+        border-top: 1px solid var(--das-border, var(--bs-border-color-translucent));
+    }
+    .pending-actions-hint {
+        margin-left: auto;
+        font-size: 0.75rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    @media (max-width: 575.98px) {
+        .pending-head,
+        .pending-docs,
+        .pending-body {
+            padding-left: 0.9rem;
+            padding-right: 0.9rem;
+        }
+        .pending-actions-hint {
+            width: 100%;
+            margin-left: 0;
+        }
+    }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h4 class="mb-0">Заявки на заселение</h4>
+        <small class="text-body-secondary">На проверке: {{ pending_list|length }} · проверьте данные и выберите комнату</small>
+    </div>
+</div>
+
+{% include 'includes/_messages.html' %}
+
 <form method="get" class="row g-2 mb-3">
     <div class="col-md-5">
         <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Поиск по ФИО, логину, группе, телефону или паспорту...">
@@ -22,184 +296,198 @@
     </div>
 </form>
 
-{% block content %}
-<h4 class="mb-3">Заявки на заселение (на проверке: {{ pending_list|length }})</h4>
-
-{% include 'includes/_messages.html' %}
-
 {% for p in pending_list %}
-<form method="post" class="card shadow-sm mb-4">
+<form method="post" class="pending-card mb-4">
     {% csrf_token %}
     <input type="hidden" name="profile_id" value="{{ p.id }}">
 
-    <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
-            <div>
-                <h5 class="mb-0 fw-bold">{{ p.user.full_name }}</h5>
-                <small class="text-body-secondary">
-                    Логин: <strong>{{ p.user.username }}</strong> · Дата вселения: {{ p.check_in_date|date:"d.m.Y" }}
-                </small>
-            </div>
-            <span class="badge bg-warning text-dark">На проверке (можно редактировать)</span>
-        </div>
-
-        <!-- Сканы документов -->
-        <div class="mb-3">
-            <div class="small fw-semibold mb-1">Прикреплённые документы для сверки:</div>
-            <div class="d-flex flex-wrap gap-2">
-                {% if p.doc_med_086 %}<a href="{% url 'student_document_view' p.id 'doc_med_086' %}" target="_blank" class="btn btn-outline-secondary btn-sm">086/у</a>{% endif %}
-                {% if p.doc_payment_receipt %}<a href="{% url 'student_document_view' p.id 'doc_payment_receipt' %}" target="_blank" class="btn btn-outline-secondary btn-sm">Чек оплаты</a>{% endif %}
-                {% if p.doc_passport %}<a href="{% url 'student_document_view' p.id 'doc_passport' %}" target="_blank" class="btn btn-outline-secondary btn-sm">Паспорт</a>{% endif %}
-                {% if p.doc_fluorography %}<a href="{% url 'student_document_view' p.id 'doc_fluorography' %}" target="_blank" class="btn btn-outline-secondary btn-sm">Флюорография</a>{% endif %}
-                {% if p.doc_snils %}<a href="{% url 'student_document_view' p.id 'doc_snils' %}" target="_blank" class="btn btn-outline-secondary btn-sm">СНИЛС</a>{% endif %}
-                {% if p.doc_dermatologist %}<a href="{% url 'student_document_view' p.id 'doc_dermatologist' %}" target="_blank" class="btn btn-outline-secondary btn-sm">Дерматолог</a>{% endif %}
+    <div class="pending-head">
+        <div class="pending-head-info">
+            <span class="pending-avatar">{{ p.user.full_name|first|upper }}</span>
+            <div class="pending-head-text">
+                <div class="pending-name">{{ p.user.full_name }}</div>
+                <div class="pending-meta">
+                    <span><i class="bi bi-person-badge me-1"></i>{{ p.user.username }}</span>
+                    <span><i class="bi bi-calendar-check me-1"></i>Вселение: {{ p.check_in_date|date:"d.m.Y"|default:"не указана" }}</span>
+                    {% if p.group_number %}<span><i class="bi bi-people me-1"></i>Гр. {{ p.group_number }}</span>{% endif %}
+                </div>
             </div>
         </div>
+        <span class="badge rounded-pill bg-warning text-dark pending-status"><i class="bi bi-hourglass-split me-1"></i>На проверке</span>
+    </div>
 
-        <!-- Редактируемые поля студента -->
-        <div class="row g-2 mb-2">
-            <div class="col-md-4">
-                <label class="form-label small mb-0">Фамилия</label>
-                <input type="text" name="last_name" value="{{ p.user.last_name }}" class="form-control form-control-sm" required>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-0">Имя</label>
-                <input type="text" name="first_name" value="{{ p.user.first_name }}" class="form-control form-control-sm" required>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-0">Отчество</label>
-                <input type="text" name="patronymic" value="{{ p.user.patronymic }}" class="form-control form-control-sm">
-            </div>
-        </div>
+    <!-- Сканы документов -->
+    <div class="pending-docs">
+        <span class="pending-docs-label"><i class="bi bi-paperclip me-1"></i>Документы для сверки:</span>
+        {% if p.doc_med_086 %}<a href="{% url 'student_document_view' p.id 'doc_med_086' %}" target="_blank" rel="noopener" class="pending-doc-link"><i class="bi bi-heart-pulse"></i>086/у</a>{% endif %}
+        {% if p.doc_payment_receipt %}<a href="{% url 'student_document_view' p.id 'doc_payment_receipt' %}" target="_blank" rel="noopener" class="pending-doc-link"><i class="bi bi-receipt"></i>Чек оплаты</a>{% endif %}
+        {% if p.doc_passport %}<a href="{% url 'student_document_view' p.id 'doc_passport' %}" target="_blank" rel="noopener" class="pending-doc-link"><i class="bi bi-person-vcard"></i>Паспорт</a>{% endif %}
+        {% if p.doc_fluorography %}<a href="{% url 'student_document_view' p.id 'doc_fluorography' %}" target="_blank" rel="noopener" class="pending-doc-link"><i class="bi bi-lungs"></i>Флюорография</a>{% endif %}
+        {% if p.doc_snils %}<a href="{% url 'student_document_view' p.id 'doc_snils' %}" target="_blank" rel="noopener" class="pending-doc-link"><i class="bi bi-card-text"></i>СНИЛС</a>{% endif %}
+        {% if p.doc_dermatologist %}<a href="{% url 'student_document_view' p.id 'doc_dermatologist' %}" target="_blank" rel="noopener" class="pending-doc-link"><i class="bi bi-clipboard2-pulse"></i>Дерматолог</a>{% endif %}
+        {% if not p.doc_med_086 and not p.doc_payment_receipt and not p.doc_passport and not p.doc_fluorography and not p.doc_snils and not p.doc_dermatologist %}
+            <span class="pending-docs-empty">не прикреплены</span>
+        {% endif %}
+    </div>
 
-        <div class="row g-2 mb-2">
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Телефон</label>
-                <input type="text" name="phone" value="{{ p.user.phone }}" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Дата рождения</label>
-                <input type="date" name="birth_date" value="{{ p.birth_date|date:'Y-m-d' }}" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Семейное положение</label>
-                <select name="marital_status" class="form-select form-select-sm">
-                    {% for code, label in marital_choices %}
-                        <option value="{{ code }}" {% if p.marital_status == code %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Паспорт</label>
-                <input type="text" name="passport_number" value="{{ p.passport_number }}" class="form-control form-control-sm">
-            </div>
-        </div>
-
-        <div class="row g-2 mb-2">
-            <div class="col-md-6">
-                <label class="form-label small mb-0">Домашний адрес</label>
-                <input type="text" name="home_address" value="{{ p.home_address }}" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Дата справки 086/у</label>
-                <input type="date" name="med_086_date" value="{{ p.med_086_date|date:'Y-m-d' }}" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Дата флюорографии</label>
-                <input type="date" name="fluorography_date" value="{{ p.fluorography_date|date:'Y-m-d' }}" class="form-control form-control-sm">
-            </div>
-        </div>
-
-        <!-- Поля для занесения в базу проживающих -->
-        <div class="row g-2 mb-2 pt-2 border-top">
-            <div class="col-md-2">
-                <label class="form-label small mb-0">Комната</label>
-                <select name="room_id" class="form-select form-select-sm">
-                    <option value="">— Выбрать —</option>
-                    {% for r in rooms %}
-                        <option value="{{ r.id }}" {% if p.room_id == r.id %}selected{% endif %}>{{ r.number }}</option>
-                    {% endfor %}
-                </select>
-                {% if p.recommended_rooms %}
-                <div class="mb-2 p-2 rounded-3 bg-body-tertiary border small">
-                    <div class="fw-semibold text-primary mb-1">
-                        <i class="bi bi-magic me-1"></i>Умный подбор комнаты (нажмите, чтобы выбрать):
-                    </div>
-                    <div class="d-flex flex-wrap gap-1">
-                        {% for rec in p.recommended_rooms %}
-                        <button
-                            type="button"
-                            class="btn btn-outline-success btn-sm py-0"
-                            onclick="const sel = this.closest('form').querySelector('select[name=room_id]'); if (sel) sel.value = '{{ rec.room.id }}';"
-                            title="{{ rec.reasons }}"
-                        >
-                            Комн. <strong>{{ rec.room.number }}</strong> ({{ rec.occupied }}/{{ rec.room.capacity }}) · {{ rec.reasons }}
-                        </button>
+    <div class="pending-body">
+        <!-- Личные данные -->
+        <div class="pending-section">
+            <div class="pending-section-title"><i class="bi bi-person-vcard"></i>Личные данные</div>
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <label class="form-label" for="last_name_{{ p.id }}">Фамилия</label>
+                    <input type="text" id="last_name_{{ p.id }}" name="last_name" value="{{ p.user.last_name }}" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="first_name_{{ p.id }}">Имя</label>
+                    <input type="text" id="first_name_{{ p.id }}" name="first_name" value="{{ p.user.first_name }}" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="patronymic_{{ p.id }}">Отчество</label>
+                    <input type="text" id="patronymic_{{ p.id }}" name="patronymic" value="{{ p.user.patronymic }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="phone_{{ p.id }}">Телефон</label>
+                    <input type="text" id="phone_{{ p.id }}" name="phone" value="{{ p.user.phone }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="birth_date_{{ p.id }}">Дата рождения</label>
+                    <input type="date" id="birth_date_{{ p.id }}" name="birth_date" value="{{ p.birth_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="marital_{{ p.id }}">Семейное положение</label>
+                    <select name="marital_status" id="marital_{{ p.id }}" class="form-select form-select-sm">
+                        {% for code, label in marital_choices %}
+                            <option value="{{ code }}" {% if p.marital_status == code %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="passport_{{ p.id }}">Паспорт</label>
+                    <input type="text" id="passport_{{ p.id }}" name="passport_number" value="{{ p.passport_number }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="address_{{ p.id }}">Домашний адрес</label>
+                    <input type="text" id="address_{{ p.id }}" name="home_address" value="{{ p.home_address }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="med_date_{{ p.id }}">Дата справки 086/у</label>
+                    <input type="date" id="med_date_{{ p.id }}" name="med_086_date" value="{{ p.med_086_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="fluro_date_{{ p.id }}">Дата флюорографии</label>
+                    <input type="date" id="fluro_date_{{ p.id }}" name="fluorography_date" value="{{ p.fluorography_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+                </div>
+            </div>
+        </div>
+
+        <!-- Заселение, учёба и оплата -->
+        <div class="pending-section">
+            <div class="pending-section-title"><i class="bi bi-house-check"></i>Заселение, учёба и оплата</div>
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label" for="room_{{ p.id }}">Комната</label>
+                    <select name="room_id" id="room_{{ p.id }}" class="form-select form-select-sm">
+                        <option value="">— Выбрать —</option>
+                        {% for r in rooms %}
+                            <option value="{{ r.id }}" {% if p.room_id == r.id %}selected{% endif %}>{{ r.number }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="group_{{ p.id }}">Группа</label>
+                    <input type="text" id="group_{{ p.id }}" name="group_number" value="{{ p.group_number }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="institute_{{ p.id }}">Институт</label>
+                    <input type="text" id="institute_{{ p.id }}" name="institute" value="{{ p.institute }}" placeholder="ИХНМ..." class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label" for="course_{{ p.id }}">Курс</label>
+                    <input type="number" id="course_{{ p.id }}" name="course" value="{{ p.course }}" min="1" max="6" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label" for="dorm_{{ p.id }}">ДАС</label>
+                    <input type="number" id="dorm_{{ p.id }}" name="dorm_number" value="{{ p.dorm_number }}" min="1" class="form-control form-control-sm">
+                </div>
+
+                {% if p.recommended_rooms %}
+                <div class="col-12">
+                    <div class="pending-rec">
+                        <button type="button" class="pending-rec-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#recs_{{ p.id }}" aria-expanded="false" aria-controls="recs_{{ p.id }}">
+                            <span class="pending-rec-toggle-title"><i class="bi bi-stars me-2"></i>Умный подбор комнат</span>
+                            <span class="pending-rec-count">вариантов: {{ p.recommended_rooms|length }}</span>
+                            <i class="bi bi-chevron-down pending-rec-chevron ms-auto"></i>
+                        </button>
+                        <div class="collapse" id="recs_{{ p.id }}">
+                            <div class="pending-rec-body">
+                                <div class="pending-rec-hint">Нажмите на подходящий вариант — комната автоматически подставится в поле «Комната».</div>
+                                <div class="pending-rec-grid">
+                                    {% for rec in p.recommended_rooms %}
+                                    <button
+                                        type="button"
+                                        class="pending-rec-card{% if p.room_id == rec.room.id %} is-selected{% endif %}"
+                                        data-room-id="{{ rec.room.id }}"
+                                        aria-pressed="{% if p.room_id == rec.room.id %}true{% else %}false{% endif %}"
+                                        onclick="selectRecommendedRoom(this)"
+                                        title="{{ rec.reasons }}"
+                                    >
+                                        <span class="pending-rec-room"><i class="bi bi-door-open me-1"></i>Комн. {{ rec.room.number }}</span>
+                                        <span class="pending-rec-meta">Занято {{ rec.occupied }}/{{ rec.room.capacity }} · свободно {{ rec.free_beds }}</span>
+                                        <span class="pending-rec-reasons">{{ rec.reasons }}</span>
+                                    </button>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 {% endif %}
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small mb-0">Группа</label>
-                <input type="text" name="group_number" value="{{ p.group_number }}" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small mb-0">Институт</label>
-                <input type="text" name="institute" value="{{ p.institute }}" placeholder="ИХНМ..." class="form-control form-control-sm">
-            </div>
-            <div class="col-md-1">
-                <label class="form-label small mb-0">Курс</label>
-                <input type="number" name="course" value="{{ p.course }}" min="1" max="6" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-1">
-                <label class="form-label small mb-0">ДАС</label>
-                <input type="number" name="dorm_number" value="{{ p.dorm_number }}" min="1" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small mb-0">Основа</label>
-                <select name="funding_type" class="form-select form-select-sm">
-                    {% for code, label in funding_choices %}
-                        <option value="{{ code }}" {% if p.funding_type == code %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small mb-0">СНИЛС</label>
-                <input type="text" name="snils" value="{{ p.snils }}" placeholder="000-000-000 00" class="form-control form-control-sm">
-            </div>
-        </div>
 
-        <div class="row g-2 align-items-end mb-3">
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Оплата (₽)</label>
-                <input type="number" step="0.01" name="payment_amount" value="{{ p.payment_amount|default:0 }}" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small mb-0">Номер договора</label>
-                <input type="text" name="contract_number" value="{{ p.contract_number }}" placeholder="Напр. 740-с" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-                <div class="form-check form-check-inline small">
-                    <input class="form-check-input" type="checkbox" name="has_dermatologist" id="derm_{{ p.id }}" {% if p.has_dermatologist %}checked{% endif %}>
-                    <label class="form-check-label" for="derm_{{ p.id }}">Дерматолог есть</label>
+                <div class="col-md-3">
+                    <label class="form-label" for="funding_{{ p.id }}">Основа обучения</label>
+                    <select name="funding_type" id="funding_{{ p.id }}" class="form-select form-select-sm">
+                        {% for code, label in funding_choices %}
+                            <option value="{{ code }}" {% if p.funding_type == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
-            </div>
-            <div class="col-md-3">
-                <div class="form-check form-check-inline small">
-                    <input class="form-check-input" type="checkbox" name="in_folder" id="folder_{{ p.id }}" {% if p.in_folder %}checked{% endif %}>
-                    <label class="form-check-label" for="folder_{{ p.id }}">Дело в папке</label>
+                <div class="col-md-3">
+                    <label class="form-label" for="snils_{{ p.id }}">СНИЛС</label>
+                    <input type="text" id="snils_{{ p.id }}" name="snils" value="{{ p.snils }}" placeholder="000-000-000 00" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="payment_{{ p.id }}">Оплата (₽)</label>
+                    <input type="number" id="payment_{{ p.id }}" step="0.01" name="payment_amount" value="{{ p.payment_amount|default:0 }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="contract_{{ p.id }}">Номер договора</label>
+                    <input type="text" id="contract_{{ p.id }}" name="contract_number" value="{{ p.contract_number }}" placeholder="Напр. 740-с" class="form-control form-control-sm">
+                </div>
+                <div class="col-12">
+                    <div class="pending-checks">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="has_dermatologist" id="derm_{{ p.id }}" {% if p.has_dermatologist %}checked{% endif %}>
+                            <label class="form-check-label small" for="derm_{{ p.id }}">Дерматолог есть</label>
+                        </div>
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="in_folder" id="folder_{{ p.id }}" {% if p.in_folder %}checked{% endif %}>
+                            <label class="form-check-label small" for="folder_{{ p.id }}">Дело в папке</label>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="d-flex gap-2 pt-2 border-top">
+        <div class="pending-actions">
             <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
                 <i class="bi bi-check-lg me-1"></i>Одобрить и добавить в базу
             </button>
             <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">
-                Отклонить
+                <i class="bi bi-x-lg me-1"></i>Отклонить
             </button>
+            <span class="pending-actions-hint">После одобрения студент получит доступ к системе</span>
         </div>
     </div>
 </form>
@@ -208,4 +496,21 @@
     {% include 'includes/_empty_state.html' with icon='bi-inbox' title='Новых заявок на заселение пока нет.' %}
 </div>
 {% endfor %}
+
+<script>
+    function selectRecommendedRoom(button) {
+        const form = button.closest("form");
+        if (!form) return;
+        const roomId = button.dataset.roomId;
+        const select = form.querySelector('select[name="room_id"]');
+        if (!select || !roomId) return;
+        select.value = roomId;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        form.querySelectorAll(".pending-rec-card").forEach((card) => {
+            const active = card === button;
+            card.classList.toggle("is-selected", active);
+            card.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+    }
+</script>
 {% endblock %}

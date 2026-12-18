@@ -65,6 +65,14 @@ def _can_view_students_db(user):
     return user.role in {"commandant", "chairman", "secretary"} or user.is_superuser
 
 
+def _can_review_registrations(user):
+    """Заявки на заселение обрабатывают студсовет и администрация, но не студенты и не вахта."""
+    return (
+        user.role not in {User.Role.STUDENT, User.Role.WATCHMAN}
+        or user.is_superuser
+    )
+
+
 def check_username_available(request):
     """AJAX-проверка занятости логина без перезагрузки страницы."""
     username = request.GET.get("username", "").strip()
@@ -144,6 +152,9 @@ def dashboard(request):
         staff_stats = {
             "pending_regs": StudentProfile.objects.filter(
                 approval_status=StudentProfile.ApprovalStatus.PENDING
+            ).count(),
+            "pending_moderation": ProfileChangeRequest.objects.filter(
+                status=ProfileChangeRequest.Status.PENDING
             ).count(),
             "active_evictions": StudentProfile.objects.filter(
                 is_evicted=False, eviction_in_progress=True
@@ -895,7 +906,7 @@ def register_student(request):
 @login_required
 def pending_registrations(request):
     """Панель проверки и редактирования заявок на заселение перед добавлением в базу."""
-    if request.user.role == "student" and not request.user.is_superuser:
+    if not _can_review_registrations(request.user):
         return HttpResponseForbidden("Доступ только для студсовета и администрации.")
 
     if request.method == "POST":
@@ -1030,8 +1041,10 @@ def eviction_hub(request):
     if request.method == "POST":
         action = request.POST.get("action")
         profile_id = request.POST.get("profile_id")
+        is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
         profile = get_object_or_404(
-            StudentProfile.objects.select_related("user", "room"), id=profile_id
+            StudentProfile.objects.select_related("user", "room", "room_inspected_by"),
+            id=profile_id,
         )
 
         if action == "start_eviction":
@@ -1056,27 +1069,60 @@ def eviction_hub(request):
             profile.linen_returned = not profile.linen_returned
             profile.save()
             status_txt = "отмечена" if profile.linen_returned else "снята"
-            messages.success(
-                request,
-                f"Сдача постельного белья ({profile.user.full_name}) {status_txt}.",
+            message_text = (
+                f"Сдача постельного белья ({profile.user.full_name}) {status_txt}."
             )
+            if is_ajax:
+                return JsonResponse(
+                    {
+                        "ok": True,
+                        "linen_returned": profile.linen_returned,
+                        "room_inspected": profile.room_inspected,
+                        "room_inspected_by": (
+                            profile.room_inspected_by.full_name
+                            if profile.room_inspected_by
+                            else ""
+                        ),
+                        "ready": profile.linen_returned and profile.room_inspected,
+                        "message": message_text,
+                    }
+                )
+            messages.success(request, message_text)
 
         elif action == "toggle_room":
             if profile.room_inspected:
                 profile.room_inspected = False
                 profile.room_inspected_by = None
-                messages.info(
-                    request,
-                    f"Отметка о приёмке комнаты снята ({profile.user.full_name}).",
+                message_text = (
+                    f"Отметка о приёмке комнаты снята ({profile.user.full_name})."
                 )
             else:
                 profile.room_inspected = True
                 profile.room_inspected_by = request.user
-                messages.success(
-                    request,
-                    f"Комната принята ({profile.user.full_name}). Проверяющий: {request.user.full_name}.",
+                message_text = (
+                    f"Комната принята ({profile.user.full_name}). "
+                    f"Проверяющий: {request.user.full_name}."
                 )
             profile.save()
+            if is_ajax:
+                return JsonResponse(
+                    {
+                        "ok": True,
+                        "linen_returned": profile.linen_returned,
+                        "room_inspected": profile.room_inspected,
+                        "room_inspected_by": (
+                            profile.room_inspected_by.full_name
+                            if profile.room_inspected_by
+                            else ""
+                        ),
+                        "ready": profile.linen_returned and profile.room_inspected,
+                        "message": message_text,
+                    }
+                )
+            if profile.room_inspected:
+                messages.success(request, message_text)
+            else:
+                messages.info(request, message_text)
 
         elif action == "finalize_eviction":
             if not (profile.linen_returned and profile.room_inspected):
@@ -1127,6 +1173,10 @@ def eviction_hub(request):
                 profile.user.full_name,
             )
 
+        if is_ajax:
+            return JsonResponse(
+                {"ok": False, "error": "Неизвестное действие."}, status=400
+            )
         return redirect("eviction_hub")
 
     # Активные студенты, которых можно отправить на выселение
@@ -1255,18 +1305,24 @@ def student_document_view(request, profile_id, doc_field):
         StudentProfile.objects.select_related("user"), id=profile_id
     )
     is_owner = profile.user_id == request.user.id
-    is_allowed_staff = (
-        request.user.role in {"commandant", "chairman", "secretary"}
-        or request.user.is_superuser
+    is_allowed_staff = _can_view_students_db(request.user)
+    # Фото 3×4 нужно вахте и студсовету для проверки пропусков,
+    # остальные сканы — только тем, кто обрабатывает заявки на заселение.
+    is_pass_photo_viewer = (
+        doc_field == "photo"
+        and request.user.role != User.Role.STUDENT
     )
-    is_pass_photo_viewer = doc_field == "photo" and (
-        request.user.role != "student" or request.user.is_superuser
+    is_registration_reviewer = (
+        profile.approval_status == StudentProfile.ApprovalStatus.PENDING
+        and _can_review_registrations(request.user)
     )
 
-    if not (is_owner or is_allowed_staff or is_pass_photo_viewer):
-        return HttpResponseForbidden("Доступ к персональным документам ограничен.")
-
-    if not (is_owner or is_allowed_staff):
+    if not (
+        is_owner
+        or is_allowed_staff
+        or is_pass_photo_viewer
+        or is_registration_reviewer
+    ):
         return HttpResponseForbidden("Доступ к персональным документам ограничен.")
 
     file_field = getattr(profile, doc_field, None)
@@ -2471,14 +2527,28 @@ def guest_log(request):
 
 
 def _notify_moderators_profile_change(student_user, doc_label):
-    """Уведомляет коменданта, председателя и секретаря о новой заявке на смену фото/документа."""
+    """Уведомляет модераторов о новой заявке на смену фото/документа."""
 
-    moderators = User.objects.filter(
-        role__in=[User.Role.COMMANDANT, User.Role.CHAIRMAN, User.Role.SECRETARY],
-        is_active=True,
+    moderators = (
+        User.objects.filter(is_active=True)
+        .filter(
+            Q(
+                role__in=[
+                    User.Role.COMMANDANT,
+                    User.Role.CHAIRMAN,
+                    User.Role.SECRETARY,
+                ]
+            )
+            | Q(is_superuser=True)
+        )
+        .exclude(id=student_user.id)
+        .distinct()
     )
     title = f"Заявка на смену документа: {doc_label}"
-    msg = f"Студент {student_user.full_name} загрузил новый файл ({doc_label}). Проверьте в разделе «Модерация фото и доков»."
+    msg = (
+        f"Студент {student_user.full_name} загрузил новый файл ({doc_label}). "
+        "Проверьте в разделе «Модерация фото и доков»."
+    )
     for mod in moderators:
         Notification.objects.create(
             recipient=mod,

@@ -10,6 +10,8 @@ def dorm_branding(request):
     unread_notifications = 0
     unread_messages = 0
     pending_reg_count = 0
+    pending_moderation_count = 0
+    can_moderate_profile_changes = False
     ovk_is_visible = False
 
     if getattr(request, "user", None) and request.user.is_authenticated:
@@ -24,8 +26,17 @@ def dorm_branding(request):
             unread_messages = DirectMessage.objects.filter(
                 recipient=request.user, is_read=False
             ).count()
-            from .models import StudentProfile
+            from .models import ProfileChangeRequest, StudentProfile
 
+            can_moderate_profile_changes = (
+                request.user.role
+                in {"commandant", "chairman", "secretary"}
+                or request.user.is_superuser
+            )
+            if can_moderate_profile_changes:
+                pending_moderation_count = ProfileChangeRequest.objects.filter(
+                    status=ProfileChangeRequest.Status.PENDING
+                ).count()
             if request.user.role != "student" or request.user.is_superuser:
                 pending_reg_count = StudentProfile.objects.filter(
                     approval_status=StudentProfile.ApprovalStatus.PENDING
@@ -39,5 +50,7 @@ def dorm_branding(request):
         "unread_messages_count": unread_messages,
         "total_unread_count": unread_notifications + unread_messages,
         "pending_reg_count": pending_reg_count,
+        "pending_moderation_count": pending_moderation_count,
+        "can_moderate_profile_changes": can_moderate_profile_changes,
         "ovk_is_visible": ovk_is_visible,
     }

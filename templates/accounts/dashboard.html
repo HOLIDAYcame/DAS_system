@@ -61,6 +61,15 @@
             <span class="das-kpi-value">{{ staff_stats.new_repairs }}</span>
         </span>
     </a>
+    {% if can_moderate_profile_changes %}
+    <a href="{% url 'profile_changes_moderation' %}" class="das-kpi-card das-kpi-info{% if not staff_stats.pending_moderation %} das-kpi-quiet{% endif %}">
+        <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+        <span class="das-kpi-body">
+            <span class="das-kpi-label">Фото и документы на проверке</span>
+            <span class="das-kpi-value">{{ staff_stats.pending_moderation }}</span>
+        </span>
+    </a>
+    {% endif %}
     <a href="{% url 'student_database' %}" class="das-kpi-card das-kpi-danger{% if not staff_stats.med_issues %} das-kpi-quiet{% endif %}">
         <span class="das-kpi-icon" aria-hidden="true"><i class="bi bi-file-medical"></i></span>
         <span class="das-kpi-body">
@@ -71,15 +80,15 @@
 </section>
 {% endif %}
 
-<div class="row g-4">
-    <!-- Левая колонка: Последний пост из Медиа -->
-    <div class="col-lg-7">
+<div class="das-dashboard-grid">
+    <!-- Последняя новость -->
+    <section class="das-dash-block">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Последняя новость</h5>
             <a href="{% url 'media_list' %}" class="small text-decoration-none">Все новости →</a>
         </div>
         {% if latest_post %}
-        <div class="card shadow-sm mb-4 overflow-hidden">
+        <div class="card shadow-sm overflow-hidden">
             {% if latest_post.image %}
                 <a href="{{ latest_post.image.url }}" data-lightbox="true" data-caption="{{ latest_post.title }}" class="d-block bg-body-tertiary text-center border-bottom">
                     <img src="{{ latest_post.image.url }}" alt="{{ latest_post.title }}" class="img-fluid" style="max-height: 400px; width: auto; object-fit: contain;">
@@ -95,12 +104,14 @@
             </div>
         </div>
         {% else %}
-        <div class="card shadow-sm mb-4">
+        <div class="card shadow-sm">
             {% include 'includes/_empty_state.html' with icon='bi-inbox' title='Новостей пока нет.' %}
         </div>
         {% endif %}
+    </section>
 
-        <!-- Последние уведомления -->
+    <!-- Последние уведомления -->
+    <section class="das-dash-block">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Последние уведомления</h5>
             <a href="{% url 'messages_hub' %}" class="small text-decoration-none">Все уведомления →</a>
@@ -120,16 +131,15 @@
                 {% endfor %}
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- Правая колонка: Мероприятие, Дежурство и Ремонт -->
-    <div class="col-lg-5">
-        <!-- Ближайшее мероприятие -->
+    <!-- Ближайшее мероприятие -->
+    <section class="das-dash-block">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Ближайшее мероприятие</h5>
             <a href="{% url 'events_list' %}" class="small text-decoration-none">Все →</a>
         </div>
-        <div class="card shadow-sm mb-4">
+        <div class="card shadow-sm">
             <div class="card-body">
                 {% if upcoming_event %}
                     <span class="badge bg-primary mb-2">{{ upcoming_event.get_category_display }}</span>
@@ -149,9 +159,11 @@
                 {% endif %}
             </div>
         </div>
+    </section>
 
-        <!-- Моё ближайшее дежурство -->
-        <div class="card shadow-sm mb-4">
+    <!-- Моё ближайшее дежурство -->
+    <section class="das-dash-block">
+        <div class="card shadow-sm">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h6 class="fw-bold mb-0"><i class="bi bi-calendar-check text-primary me-1"></i>Ближайшее дежурство</h6>
@@ -167,9 +179,11 @@
                 {% endif %}
             </div>
         </div>
-        
-        {% if merch_progress %}
-        <div class="card shadow-sm mb-4">
+    </section>
+
+    {% if merch_progress %}
+    <section class="das-dash-block">
+        <div class="card shadow-sm">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <h6 class="fw-bold mb-0">
@@ -211,16 +225,18 @@
                 </div>
             </div>
         </div>
-        {% endif %}
+    </section>
+    {% endif %}
 
-        <!-- Статус последней заявки на ремонт -->
+    <!-- Статус последней заявки на ремонт -->
+    <section class="das-dash-block">
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h6 class="fw-bold mb-0"><i class="bi bi-tools text-primary me-1"></i>Последняя заявка на ремонт</h6>
                     <a href="{% url 'repair_list' %}" class="small text-decoration-none">Все →</a>
                 </div>
-                
+
                 {% if last_repair %}
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <strong class="small">{{ last_repair.get_category_display }}</strong>
@@ -234,80 +250,85 @@
                 {% endif %}
             </div>
         </div>
-        <!-- Вопрос дня по Правовухе (только для студсовета) -->
-                {% if daily_quiz %}
-                <div class="card shadow-sm border-warning mt-4">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <h6 class="fw-bold mb-0"><i class="bi bi-mortarboard-fill text-warning me-1"></i>Вопрос дня (СС)</h6>
-                            <a href="{% url 'pravovukha_hub' %}" class="small text-decoration-none">Рейтинг месяца →</a>
-                        </div>
-                        <div class="small fw-semibold mb-2">{{ daily_quiz.question.question_text }}</div>
-                        {% if daily_quiz.answer %}
-                            <div class="alert {% if daily_quiz.answer.is_correct %}alert-success{% else %}alert-danger{% endif %} py-2 small mb-0">
-                                <strong>{% if daily_quiz.answer.is_correct %}Верно (+1 балл)!{% else %}Неверно. Правильный ответ: {{ daily_quiz.question.correct_option }}.{% endif %}</strong>
-                                {% if daily_quiz.question.explanation %}
-                                    <div class="mt-1">{{ daily_quiz.question.explanation }}</div>
-                                {% endif %}
-                            </div>
-                        {% else %}
-                            <form method="post" action="{% url 'daily_quiz_answer' %}">
-                                {% csrf_token %}
-                                <input type="hidden" name="question_id" value="{{ daily_quiz.question.id }}">
-                                <input type="hidden" name="next" value="dashboard">
-                                <div class="d-grid gap-1">
-                                    {% for code, text in daily_quiz.question.get_options %}
-                                    <button type="submit" name="selected_option" value="{{ code }}" class="btn btn-outline-secondary btn-sm text-start">
-                                        <strong>{{ code }}.</strong> {{ text }}
-                                    </button>
-                                    {% endfor %}
-                                </div>
-                            </form>
+    </section>
+
+    <!-- Вопрос дня по Правовухе (только для студсовета) -->
+    {% if daily_quiz %}
+    <section class="das-dash-block">
+        <div class="card shadow-sm border-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-mortarboard-fill text-warning me-1"></i>Вопрос дня (СС)</h6>
+                    <a href="{% url 'pravovukha_hub' %}" class="small text-decoration-none">Рейтинг месяца →</a>
+                </div>
+                <div class="small fw-semibold mb-2">{{ daily_quiz.question.question_text }}</div>
+                {% if daily_quiz.answer %}
+                    <div class="alert {% if daily_quiz.answer.is_correct %}alert-success{% else %}alert-danger{% endif %} py-2 small mb-0">
+                        <strong>{% if daily_quiz.answer.is_correct %}Верно (+1 балл)!{% else %}Неверно. Правильный ответ: {{ daily_quiz.question.correct_option }}.{% endif %}</strong>
+                        {% if daily_quiz.question.explanation %}
+                            <div class="mt-1">{{ daily_quiz.question.explanation }}</div>
                         {% endif %}
                     </div>
+                {% else %}
+                    <form method="post" action="{% url 'daily_quiz_answer' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="question_id" value="{{ daily_quiz.question.id }}">
+                        <input type="hidden" name="next" value="dashboard">
+                        <div class="d-grid gap-1">
+                            {% for code, text in daily_quiz.question.get_options %}
+                            <button type="submit" name="selected_option" value="{{ code }}" class="btn btn-outline-secondary btn-sm text-start">
+                                <strong>{{ code }}.</strong> {{ text }}
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Опросники для всех студентов -->
+    {% for item in active_polls %}
+    <section class="das-dash-block">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-line text-primary me-1"></i>Опрос ДАС</h6>
+                    <small class="text-body-secondary">Голосов: {{ item.total_votes }}</small>
                 </div>
+                <div class="fw-semibold small mb-1">{{ item.poll.title }}</div>
+                {% if item.poll.description %}
+                    <div class="small text-body-secondary mb-2">{{ item.poll.description }}</div>
                 {% endif %}
 
-                <!-- Опросники для всех студентов -->
-                {% for item in active_polls %}
-                <div class="card shadow-sm mt-4">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-line text-primary me-1"></i>Опрос ДАС</h6>
-                            <small class="text-body-secondary">Голосов: {{ item.total_votes }}</small>
+                {% if item.user_vote %}
+                    {% for o in item.options %}
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between small">
+                            <span class="{% if item.user_vote.option_id == o.option.id %}fw-bold text-primary{% endif %}">
+                                {{ o.option.text }}{% if item.user_vote.option_id == o.option.id %} ✓{% endif %}
+                            </span>
+                            <span>{{ o.percent|unlocalize }}% ({{ o.votes }})</span>
                         </div>
-                        <div class="fw-semibold small mb-1">{{ item.poll.title }}</div>
-                        {% if item.poll.description %}
-                            <div class="small text-body-secondary mb-2">{{ item.poll.description }}</div>
-                        {% endif %}
-
-                        {% if item.user_vote %}
-                            {% for o in item.options %}
-                            <div class="mb-2">
-                                <div class="d-flex justify-content-between small">
-                                    <span class="{% if item.user_vote.option_id == o.option.id %}fw-bold text-primary{% endif %}">
-                                        {{ o.option.text }}{% if item.user_vote.option_id == o.option.id %} ✓{% endif %}
-                                    </span>
-                                    <span>{{ o.percent|unlocalize }}% ({{ o.votes }})</span>
-                                </div>
-                                <div class="progress" style="height: 7px;">
-                                    <div class="progress-bar {% if item.user_vote.option_id == o.option.id %}bg-primary{% else %}bg-secondary{% endif %}" role="progressbar" aria-valuenow="{{ o.percent|unlocalize }}" aria-valuemin="0" aria-valuemax="100" style="--progress-width: {{ o.percent|unlocalize }}%; width: var(--progress-width);"></div>
-                                </div>
-                            </div>
-                            {% endfor %}
-                        {% else %}
-                            <form method="post" action="{% url 'dashboard_poll_vote' item.poll.id %}" class="d-grid gap-1 mt-2">
-                                {% csrf_token %}
-                                {% for o in item.options %}
-                                <button type="submit" name="option_id" value="{{ o.option.id }}" class="btn btn-outline-primary btn-sm text-start">
-                                    {{ o.option.text }}
-                                </button>
-                                {% endfor %}
-                            </form>
-                        {% endif %}
+                        <div class="progress" style="height: 7px;">
+                            <div class="progress-bar {% if item.user_vote.option_id == o.option.id %}bg-primary{% else %}bg-secondary{% endif %}" role="progressbar" aria-valuenow="{{ o.percent|unlocalize }}" aria-valuemin="0" aria-valuemax="100" style="--progress-width: {{ o.percent|unlocalize }}%; width: var(--progress-width);"></div>
+                        </div>
                     </div>
-                </div>
-                {% endfor %}
-    </div>
+                    {% endfor %}
+                {% else %}
+                    <form method="post" action="{% url 'dashboard_poll_vote' item.poll.id %}" class="d-grid gap-1 mt-2">
+                        {% csrf_token %}
+                        {% for o in item.options %}
+                        <button type="submit" name="option_id" value="{{ o.option.id }}" class="btn btn-outline-primary btn-sm text-start">
+                            {{ o.option.text }}
+                        </button>
+                        {% endfor %}
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endfor %}
 </div>
 {% endblock %}

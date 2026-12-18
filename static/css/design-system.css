@@ -975,6 +975,17 @@ html[data-ui-style] .btn-outline-primary:focus-visible {
   background-color: var(--das-primary) !important;
   border-color: var(--das-primary) !important;
 }
+/* Активное состояние radio/checkbox-кнопок (.btn-check): без этого правила
+   заливка .btn-outline-primary !important перекрывает checked-состояние Bootstrap. */
+html[data-ui-style] .btn-check:checked + .btn-outline-primary,
+html[data-ui-style] .btn-check:active + .btn-outline-primary,
+html[data-ui-style] .btn-outline-primary.active,
+html[data-ui-style] .btn-outline-primary.dropdown-toggle.show {
+  color: var(--das-on-primary, #ffffff) !important;
+  background-color: var(--das-primary) !important;
+  border-color: var(--das-primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--das-primary) 22%, transparent);
+}
 html[data-ui-style] .btn-outline-secondary {
   color: var(--das-text);
   border-color: var(--das-border-strong);
@@ -1830,8 +1841,30 @@ html[data-ui-style] .das-register-form .form-select-sm {
   border-radius: 0.65rem;
 }
 html[data-ui-style] .das-register-form input[type="file"].form-control {
-  padding-top: 0.35rem;
-  padding-bottom: 0.35rem;
+  min-height: 0;
+  height: auto;
+  padding: 0.3rem 0.35rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow: hidden;
+}
+html[data-ui-style] .das-register-form input[type="file"].form-control::file-selector-button {
+  margin: 0 0.65rem 0 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--das-primary) 26%, transparent);
+  border-radius: 0.5rem;
+  background-color: var(--das-primary-soft);
+  color: var(--das-primary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+html[data-ui-style] .das-register-form input[type="file"].form-control:hover::file-selector-button,
+html[data-ui-style] .das-register-form input[type="file"].form-control:focus-visible::file-selector-button {
+  background-color: color-mix(in srgb, var(--das-primary) 22%, transparent);
+  border-color: color-mix(in srgb, var(--das-primary) 42%, transparent);
 }
 html[data-ui-style] .das-register-form .btn-link {
   color: var(--das-primary);
@@ -2254,6 +2287,30 @@ html[data-ui-style] .das-kpi-card.das-kpi-quiet {
   }
   html[data-ui-style] .das-kpi-label {
     font-size: 0.68rem;
+  }
+}
+
+/* Дашборд: карточки-виджеты сами балансируются по высоте двух колонок,
+   поэтому пустые «Новости»/«Уведомления» больше не оставляют длинную правую колонку. */
+html[data-ui-style] .das-dashboard-grid {
+  column-count: 2;
+  column-gap: 1.5rem;
+}
+html[data-ui-style] .das-dash-block {
+  display: inline-block;
+  width: 100%;
+  margin: 0 0 1.5rem;
+  vertical-align: top;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  page-break-inside: avoid;
+}
+html[data-ui-style] .das-dash-block:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 991.98px) {
+  html[data-ui-style] .das-dashboard-grid {
+    column-count: 1;
   }
 }
 

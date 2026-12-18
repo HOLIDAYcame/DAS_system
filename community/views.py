@@ -1,15 +1,13 @@
-import random
-import secrets
 import json
 import logging
-
+import random
+import secrets
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 
 from django.conf import settings
-from django.views.decorators.csrf import csrf_exempt
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -19,11 +17,10 @@ from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonR
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 
 from accounts.models import AuditLog, Sector, StudentProfile, User
 from accounts.utils import log_audit
-
-from .vk_bot import handle_vk_message, is_duplicate_event
 
 from .models import (
     BoardPost,
@@ -54,6 +51,7 @@ from .models import (
     WorkPlan,
     WorkPlanItem,
 )
+from .vk_bot import handle_vk_message, is_duplicate_event
 
 MERCH_PRESETS = [
     "Кружка",
@@ -559,9 +557,14 @@ def messages_hub(request):
                             student_profile__is_evicted=False,
                         ).distinct()
                 elif target == "user":
-                    user_id = request.POST.get("user_id")
-                    if user_id:
-                        recipients = User.objects.filter(id=user_id)
+                    user_id = (request.POST.get("user_id") or "").strip()
+                    if not user_id.isdigit():
+                        messages.error(request, "Выберите получателя из списка.")
+                        return redirect("messages_hub")
+                    recipients = User.objects.filter(id=int(user_id), is_active=True)
+                    if not recipients.exists():
+                        messages.error(request, "Получатель не найден.")
+                        return redirect("messages_hub")
 
                 notifs = [
                     Notification(
@@ -595,6 +598,7 @@ def messages_hub(request):
     all_users = (
         User.objects.filter(is_active=True)
         .exclude(id=request.user.id)
+        .select_related("student_profile__room")
         .order_by("last_name", "first_name")
     )
 
@@ -2887,7 +2891,7 @@ def pwa_manifest(request):
 def pwa_service_worker(request):
     """Service Worker: оффлайн-доступ к пропуску, кэш статики и оффлайн-страница."""
     js_code = r"""
-const SW_VERSION = 'v11';
+const SW_VERSION = 'v16';
 const STATIC_CACHE = 'das-static-' + SW_VERSION;
 const RUNTIME_CACHE = 'das-runtime-' + SW_VERSION;
 const OFFLINE_URL = '/static/offline.html';
@@ -2900,7 +2904,7 @@ const PRECACHE_URLS = [
     '/static/css/themes.css?v=3',
     '/static/css/mobile.css?v=2',
     '/static/css/skeleton.css?v=3',
-    '/static/css/design-system.css?v=7',
+    '/static/css/design-system.css?v=10',
     '/static/js/qrcode.min.js',
     '/static/img/pwa/icon-192.png',
     '/static/img/pwa/icon-512.png',

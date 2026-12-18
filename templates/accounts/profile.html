@@ -315,6 +315,10 @@
                             <div class="small text-body-secondary">Отправьте в сообщения <a href="{{ vk_group_url }}" target="_blank">сообщества ВК</a> команду:</div>
                             <code class="fs-5 fw-bold user-select-all">привязать {{ user.vk_link_code }}</code>
                         </div>
+                        <button type="button" class="btn btn-outline-secondary btn-sm mt-2"
+                                onclick="navigator.clipboard.writeText('привязать {{ user.vk_link_code }}'); this.textContent='Скопировано!';">
+                            Скопировать команду
+                        </button>
                     {% endif %}
                     <form method="post" class="m-0">
                         {% csrf_token %}

@@ -2,6 +2,9 @@
 {% block title %}Акты о нарушениях{% endblock %}
 
 {% block content %}
+<style>
+    #actStudentSelect option[hidden] { display: none; }
+</style>
 {% include 'includes/_messages.html' %}
 <div class="row g-4">
     <div class="col-md-4">
@@ -12,13 +15,26 @@
                     {% csrf_token %}
                     <input type="hidden" name="action" value="create">
                     <div class="mb-3">
-                        <label class="form-label small">Студент</label>
-                        <select name="student_id" class="form-select form-select-sm" required>
+                        <label class="form-label small" for="actStudentSearch">Студент</label>
+                        <input
+                            type="search"
+                            id="actStudentSearch"
+                            class="form-control form-control-sm mb-1"
+                            placeholder="Поиск: ФИО, комната, группа..."
+                            autocomplete="off"
+                            oninput="filterActStudents()"
+                            onkeydown="if (event.key === 'Enter') event.preventDefault();"
+                        >
+                        <select name="student_id" id="actStudentSelect" class="form-select form-select-sm" required>
                             <option value="">— Выберите студента —</option>
                             {% for s in students %}
-                                <option value="{{ s.id }}">{{ s.user.full_name }} (комн. {{ s.room.number|default:"—" }})</option>
+                                <option
+                                    value="{{ s.id }}"
+                                    data-search="{{ s.user.full_name|lower }} {{ s.user.username|lower }}{% if s.room %} комн. {{ s.room.number|lower }} комната {{ s.room.number|lower }}{% endif %}{% if s.group_number %} группа {{ s.group_number|lower }}{% endif %}"
+                                >{{ s.user.full_name }} (комн. {{ s.room.number|default:"—" }}{% if s.group_number %}, гр. {{ s.group_number }}{% endif %})</option>
                             {% endfor %}
                         </select>
+                        <div id="actNoStudents" class="form-text text-danger d-none">Студенты не найдены — попробуйте изменить запрос.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label small">Причина (кратко)</label>
@@ -97,4 +113,25 @@
     </div>
 </div>
 {% include "includes/pagination.html" %}
+<script>
+    function filterActStudents() {
+        const input = document.getElementById("actStudentSearch");
+        const select = document.getElementById("actStudentSelect");
+        const noStudents = document.getElementById("actNoStudents");
+        if (!input || !select) return;
+        const q = input.value.trim().toLowerCase();
+        const options = select.querySelectorAll("option[data-search]");
+        let visible = 0;
+        options.forEach((option) => {
+            const match = !q || (option.dataset.search || "").includes(q);
+            option.hidden = !match;
+            option.disabled = !match;
+            if (match) visible++;
+        });
+        if (select.selectedOptions.length && select.selectedOptions[0].disabled) {
+            select.value = "";
+        }
+        if (noStudents) noStudents.classList.toggle("d-none", visible > 0);
+    }
+</script>
 {% endblock %}

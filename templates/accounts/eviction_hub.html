@@ -89,7 +89,7 @@
 
         <!-- Список активных обходных листов -->
         {% for p in in_progress %}
-        <div class="card shadow-sm mb-3">
+        <div class="card shadow-sm mb-3 eviction-card" data-profile-id="{{ p.id }}" data-ready="{% if p.linen_returned and p.room_inspected %}true{% else %}false{% endif %}">
             <div class="card-body">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
@@ -110,18 +110,19 @@
                 <div class="row g-3 mb-3">
                     <!-- Пункт 1: Постельное бельё -->
                     <div class="col-md-6">
-                        <div class="p-3 rounded border {% if p.linen_returned %}border-success bg-success-subtle{% else %}border-warning{% endif %}">
+                        <div class="eviction-step p-3 rounded border {% if p.linen_returned %}border-success bg-success-subtle{% else %}border-warning{% endif %}" data-step="linen">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <div class="fw-semibold small">1. Постельное бельё</div>
-                                    <small class="text-body-secondary">
+                                    <small class="text-body-secondary eviction-linen-status" aria-live="polite">
                                         {% if p.linen_returned %}Сдано кастелянше{% else %}Не сдано{% endif %}
                                     </small>
                                 </div>
-                                <form method="post" class="m-0 d-print-none">
+                                <form method="post" class="js-evict-step-form m-0 d-print-none">
                                     {% csrf_token %}
                                     <input type="hidden" name="profile_id" value="{{ p.id }}">
-                                    <button type="submit" name="action" value="toggle_linen" class="btn btn-sm {% if p.linen_returned %}btn-success{% else %}btn-outline-warning{% endif %}">
+                                    <input type="hidden" name="action" value="toggle_linen">
+                                    <button type="submit" data-action="toggle_linen" class="btn btn-sm {% if p.linen_returned %}btn-success{% else %}btn-outline-warning{% endif %}">
                                         {% if p.linen_returned %}<i class="bi bi-check-lg me-1"></i>Сдано{% else %}Отметить сдачу{% endif %}
                                     </button>
                                 </form>
@@ -131,11 +132,11 @@
 
                     <!-- Пункт 2: Приёмка комнаты студсоветом -->
                     <div class="col-md-6">
-                        <div class="p-3 rounded border {% if p.room_inspected %}border-success bg-success-subtle{% else %}border-warning{% endif %}">
+                        <div class="eviction-step p-3 rounded border {% if p.room_inspected %}border-success bg-success-subtle{% else %}border-warning{% endif %}" data-step="room">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <div class="fw-semibold small">2. Проверка и приёмка комнаты</div>
-                                    <small class="text-body-secondary">
+                                    <small class="text-body-secondary eviction-room-status" aria-live="polite">
                                         {% if p.room_inspected %}
                                             Принял: {{ p.room_inspected_by.full_name|default:"Студсовет" }}
                                         {% else %}
@@ -143,10 +144,11 @@
                                         {% endif %}
                                     </small>
                                 </div>
-                                <form method="post" class="m-0 d-print-none">
+                                <form method="post" class="js-evict-step-form m-0 d-print-none">
                                     {% csrf_token %}
                                     <input type="hidden" name="profile_id" value="{{ p.id }}">
-                                    <button type="submit" name="action" value="toggle_room" class="btn btn-sm {% if p.room_inspected %}btn-success{% else %}btn-outline-warning{% endif %}">
+                                    <input type="hidden" name="action" value="toggle_room">
+                                    <button type="submit" data-action="toggle_room" class="btn btn-sm {% if p.room_inspected %}btn-success{% else %}btn-outline-warning{% endif %}">
                                         {% if p.room_inspected %}<i class="bi bi-check-lg me-1"></i>Принята{% else %}Принять комнату{% endif %}
                                     </button>
                                 </form>
@@ -163,15 +165,14 @@
                         type="submit"
                         name="action"
                         value="finalize_eviction"
+                        data-action="finalize_eviction"
                         class="btn btn-danger btn-sm"
                         {% if not p.linen_returned or not p.room_inspected %}disabled{% endif %}
                         onclick="return confirm('Подтвердить выселение? Студент будет удалён из основной базы и перенесён в архив.')"
                     >
                         <i class="bi bi-box-arrow-right me-1"></i>Завершить выселение и перенести в архив
                     </button>
-                    {% if not p.linen_returned or not p.room_inspected %}
-                        <small class="text-body-secondary">Выполните оба пункта обходного листа для завершения.</small>
-                    {% endif %}
+                    <small class="text-body-secondary eviction-finalize-hint{% if p.linen_returned and p.room_inspected %} d-none{% endif %}">Выполните оба пункта обходного листа для завершения.</small>
                 </form>
             </div>
         </div>
@@ -279,5 +280,99 @@
             _evictSelect.selectedIndex = 1;
         }
     }
+
+    function updateEvictionStepBox(box, done) {
+        if (!box) return;
+        box.classList.toggle("border-success", done);
+        box.classList.toggle("bg-success-subtle", done);
+        box.classList.toggle("border-warning", !done);
+    }
+
+    function updateEvictionButton(button, done, doneText, todoText) {
+        if (!button) return;
+        button.classList.toggle("btn-success", done);
+        button.classList.toggle("btn-outline-warning", !done);
+        button.innerHTML = "";
+        if (done) {
+            const icon = document.createElement("i");
+            icon.className = "bi bi-check-lg me-1";
+            button.appendChild(icon);
+        }
+        button.appendChild(document.createTextNode(done ? doneText : todoText));
+    }
+
+    function applyEvictionStep(card, data) {
+        const linenDone = Boolean(data.linen_returned);
+        const roomDone = Boolean(data.room_inspected);
+
+        updateEvictionStepBox(card.querySelector('.eviction-step[data-step="linen"]'), linenDone);
+        updateEvictionStepBox(card.querySelector('.eviction-step[data-step="room"]'), roomDone);
+
+        const linenStatus = card.querySelector(".eviction-linen-status");
+        if (linenStatus) {
+            linenStatus.textContent = linenDone ? "Сдано кастелянше" : "Не сдано";
+        }
+        const roomStatus = card.querySelector(".eviction-room-status");
+        if (roomStatus) {
+            roomStatus.textContent = roomDone
+                ? `Принял: ${data.room_inspected_by || "Студсовет"}`
+                : "Ожидает осмотра студсоветом";
+        }
+
+        updateEvictionButton(
+            card.querySelector('button[data-action="toggle_linen"]'),
+            linenDone,
+            "Сдано",
+            "Отметить сдачу"
+        );
+        updateEvictionButton(
+            card.querySelector('button[data-action="toggle_room"]'),
+            roomDone,
+            "Принята",
+            "Принять комнату"
+        );
+
+        const ready = linenDone && roomDone;
+        card.dataset.ready = ready ? "true" : "false";
+        const finalizeBtn = card.querySelector('button[data-action="finalize_eviction"]');
+        if (finalizeBtn) finalizeBtn.disabled = !ready;
+        const finalizeHint = card.querySelector(".eviction-finalize-hint");
+        if (finalizeHint) finalizeHint.classList.toggle("d-none", ready);
+    }
+
+    document.querySelectorAll(".js-evict-step-form").forEach((form) => {
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            const card = form.closest(".eviction-card");
+            if (!button || !card || button.disabled) return;
+            // FormData нужно собрать до блокировки кнопки: иначе disabled-кнопка
+            // не попадёт в данные формы и поле action потеряется.
+            const formData = new FormData(form);
+            button.disabled = true;
+            try {
+                // Нельзя брать form.action: скрытое поле name="action"
+                // перекрывает одноимённое свойство формы (DOM clobbering).
+                const endpoint = form.getAttribute("action") || window.location.href;
+                const response = await fetch(endpoint, {
+                    method: "POST",
+                    body: formData,
+                    headers: {
+                        "X-Requested-With": "XMLHttpRequest",
+                        "Accept": "application/json",
+                    },
+                    credentials: "same-origin",
+                });
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                const data = await response.json();
+                if (!data.ok) throw new Error(data.error || "Ошибка сохранения");
+                applyEvictionStep(card, data);
+            } catch (error) {
+                alert("Не удалось сохранить изменения. Попробуйте ещё раз.");
+            } finally {
+                if (button.isConnected) button.disabled = false;
+            }
+        });
+    });
 </script>
 {% endblock %}

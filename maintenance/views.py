@@ -49,7 +49,7 @@ def repair_list(request):
             if new_status in dict(RepairRequest.Status.choices):
                 repair_req.status = new_status
                 repair_req.save()
-            return redirect("repair_list")
+            return redirect(request.get_full_path())
 
     if can_manage:
         requests_qs = RepairRequest.objects.select_related("author", "room").all()
@@ -57,6 +57,42 @@ def repair_list(request):
         requests_qs = RepairRequest.objects.select_related("room").filter(
             author=request.user
         )
+
+    status_filter = request.GET.get("status", "all")
+    valid_statuses = {code for code, _ in RepairRequest.Status.choices}
+    if status_filter not in valid_statuses:
+        status_filter = "all"
+
+    sort_by = request.GET.get("sort", "newest")
+    if sort_by not in {"newest", "oldest"}:
+        sort_by = "newest"
+
+    status_counts = {"all": requests_qs.count()}
+    for code, _label in RepairRequest.Status.choices:
+        status_counts[code] = requests_qs.filter(status=code).count()
+
+    status_tabs = [
+        {"code": "all", "label": "Все", "count": status_counts["all"]},
+        {"code": "new", "label": "Новые", "count": status_counts["new"]},
+        {
+            "code": "in_progress",
+            "label": "В работе",
+            "count": status_counts["in_progress"],
+        },
+        {"code": "done", "label": "Выполнены", "count": status_counts["done"]},
+        {
+            "code": "rejected",
+            "label": "Отклонённые",
+            "count": status_counts["rejected"],
+        },
+    ]
+
+    if status_filter != "all":
+        requests_qs = requests_qs.filter(status=status_filter)
+    if sort_by == "oldest":
+        requests_qs = requests_qs.order_by("created_at", "id")
+    else:
+        requests_qs = requests_qs.order_by("-created_at", "-id")
 
     return render(
         request,
@@ -68,6 +104,9 @@ def repair_list(request):
             "rooms": Room.objects.all(),
             "user_room": profile.room if profile else None,
             "can_manage": can_manage,
+            "status_filter": status_filter,
+            "sort_by": sort_by,
+            "status_tabs": status_tabs,
         },
     )
 

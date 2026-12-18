@@ -7,14 +7,14 @@ from accounts.models import StudentProfile, User
 SAMPLE_APPLICANTS = [
     (
         "checkin_1",
-        "Галимов",
-        "Тимур",
-        "Рустемович",
+        "Машарипов",
+        "Азиз",
+        "Юсупович",
         "M",
         "ИУАИТ",
-        "4121-21",
+        "421-21",
         2,
-        "+79171110001",
+        "+7917110001",
     ),
     (
         "checkin_2",

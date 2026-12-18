@@ -48,9 +48,34 @@
     <div class="col-md-8">
         <div class="card shadow-sm">
             <div class="card-body">
-                <h5 class="card-title mb-3">
-                    {% if can_manage %}Все заявки общежития{% else %}Мои заявки{% endif %}
-                </h5>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="card-title mb-0">
+                        {% if can_manage %}Все заявки общежития{% else %}Мои заявки{% endif %}
+                    </h5>
+                    <form method="get" class="d-flex align-items-center gap-2">
+                        {% if status_filter != 'all' %}
+                            <input type="hidden" name="status" value="{{ status_filter }}">
+                        {% endif %}
+                        <label for="repairSort" class="small text-body-secondary mb-0 text-nowrap">Сортировка:</label>
+                        <select id="repairSort" name="sort" class="form-select form-select-sm" onchange="this.form.submit()" style="width: auto;">
+                            <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Сначала новые</option>
+                            <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Сначала старые</option>
+                        </select>
+                    </form>
+                </div>
+
+                {% if can_manage %}
+                <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Фильтр заявок по статусу">
+                    {% for tab in status_tabs %}
+                    <a href="?status={{ tab.code }}&amp;sort={{ sort_by }}"
+                       class="btn btn-sm {% if status_filter == tab.code %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                       {% if status_filter == tab.code %}aria-current="true"{% endif %}>
+                        {{ tab.label }}
+                        <span class="badge {% if status_filter == tab.code %}bg-light text-primary{% else %}bg-body-secondary text-body{% endif %} ms-1">{{ tab.count }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
 
                 {% if requests %}
                 <div class="table-responsive">
@@ -104,7 +129,11 @@
                     </table>
                 </div>
                 {% else %}
-                    {% include 'includes/_empty_state.html' with icon='bi-tools' title='Заявок пока нет.' compact=1 %}
+                    {% if status_filter != 'all' %}
+                        <p class="text-body-secondary small mb-0">Заявок с выбранным статусом нет.</p>
+                    {% else %}
+                        {% include 'includes/_empty_state.html' with icon='bi-tools' title='Заявок пока нет.' compact=1 %}
+                    {% endif %}
                 {% endif %}
             </div>
         </div>

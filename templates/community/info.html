@@ -1,15 +1,121 @@
 {% extends "base.html" %}
+{% load info_tags %}
 {% block title %}Инфо и FAQ{% endblock %}
 
 {% block content %}
 <style>
+    .info-hero {
+        position: relative;
+        overflow: hidden;
+        padding: 1.5rem;
+        border-radius: 1.25rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background-color: var(--das-surface, var(--bs-body-bg));
+        background:
+            radial-gradient(circle at 92% 12%, color-mix(in srgb, var(--das-primary) 24%, transparent) 0, transparent 42%),
+            linear-gradient(135deg, color-mix(in srgb, var(--das-primary) 12%, var(--das-surface, #ffffff)), var(--das-surface, #ffffff) 72%);
+        box-shadow: var(--das-shadow-sm, 0 2px 10px rgba(15, 23, 42, 0.06));
+    }
+    .info-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.55rem;
+        padding: 0.25rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.71rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--das-primary);
+        background: color-mix(in srgb, var(--das-primary) 14%, transparent);
+    }
+    .info-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        flex-shrink: 0;
+    }
+    .info-stat {
+        min-width: 86px;
+        padding: 0.55rem 0.7rem;
+        border-radius: 0.9rem;
+        text-align: center;
+        background: var(--das-surface, var(--bs-body-bg));
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        box-shadow: var(--das-shadow-xs, none);
+    }
+    .info-stat-num {
+        display: block;
+        font-size: 1.15rem;
+        line-height: 1.15;
+        font-weight: 800;
+        color: var(--das-primary);
+    }
+    .info-stat-label {
+        display: block;
+        font-size: 0.68rem;
+        line-height: 1.2;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .info-tabs {
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+    .info-tabs .nav-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.55rem 1rem;
+        border-radius: 0.85rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background: var(--das-surface, var(--bs-body-bg));
+        color: var(--das-text, var(--bs-body-color));
+        font-size: 0.92rem;
+        font-weight: 600;
+        transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .info-tabs .nav-link:hover {
+        border-color: var(--das-primary);
+        color: var(--das-primary);
+    }
+    .info-tabs .nav-link.active {
+        background: var(--das-primary) !important;
+        border-color: var(--das-primary) !important;
+        color: var(--das-on-primary, #ffffff) !important;
+        box-shadow: 0 6px 16px color-mix(in srgb, var(--das-primary) 28%, transparent);
+    }
+    .info-section-head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 0.35rem 0.75rem;
+        margin-bottom: 0.8rem;
+    }
+    .info-section-title {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin: 0;
+        font-size: 1.02rem;
+        font-weight: 700;
+    }
+    .info-section-title i {
+        color: var(--das-primary);
+    }
+    .info-section-hint {
+        font-size: 0.82rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
     .council-slider {
         display: flex;
         gap: 1rem;
         overflow-x: auto;
         scroll-behavior: smooth;
         scroll-snap-type: x mandatory;
-        padding-bottom: 0.75rem;
+        padding: 0.15rem 0.1rem 0.75rem;
+        -webkit-overflow-scrolling: touch;
     }
     .council-slider::-webkit-scrollbar {
         height: 6px;
@@ -19,45 +125,269 @@
         border-radius: 3px;
     }
     .council-card {
+        display: flex;
         flex: 0 0 230px;
+        flex-direction: column;
+        overflow: hidden;
         scroll-snap-align: start;
+        border-radius: 1rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background: var(--das-surface, var(--bs-body-bg));
+        box-shadow: var(--das-shadow-sm, none);
     }
     .council-photo {
         width: 100%;
         height: 210px;
         object-fit: cover;
-        border-top-left-radius: 0.75rem;
-        border-top-right-radius: 0.75rem;
+        background: var(--das-surface-2, var(--bs-secondary-bg));
+    }
+    .council-photo-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .council-photo-empty i {
+        font-size: 4.5rem;
+    }
+    .council-role {
+        align-self: flex-start;
+        margin-bottom: 0.45rem;
+        padding: 0.2rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.69rem;
+        font-weight: 600;
+        line-height: 1.35;
+        text-align: left;
+        white-space: normal;
+        color: var(--das-primary);
+        background: color-mix(in srgb, var(--das-primary) 13%, transparent);
+        border: 1px solid color-mix(in srgb, var(--das-primary) 20%, transparent);
+    }
+    .council-name {
+        margin: 0 0 0.35rem;
+        font-size: 0.98rem;
+        font-weight: 700;
+        line-height: 1.25;
+    }
+    .council-meta {
+        margin-bottom: 0.2rem;
+        font-size: 0.8rem;
+        color: var(--das-text-muted, var(--bs-secondary-color));
+    }
+    .info-article {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        padding: 1rem 1.05rem;
+        border-radius: 1rem;
+        background: var(--das-surface, var(--bs-body-bg));
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        box-shadow: var(--das-shadow-sm, none);
+    }
+    .info-article-head {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        padding-bottom: 0.65rem;
+        margin-bottom: 0.7rem;
+        border-bottom: 1px solid var(--das-border, var(--bs-border-color-translucent));
+    }
+    .info-article-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        flex: 0 0 38px;
+        border-radius: 0.8rem;
+        font-size: 1.05rem;
+        color: var(--das-primary);
+        background: color-mix(in srgb, var(--das-primary) 13%, transparent);
+    }
+    .info-article-title {
+        margin: 0;
+        font-size: 0.98rem;
+        font-weight: 700;
+        line-height: 1.25;
+    }
+    .info-article-body {
+        font-size: 0.87rem;
+        line-height: 1.55;
+        color: var(--das-text, var(--bs-body-color));
+    }
+    .info-article-body p {
+        margin: 0 0 0.5rem;
+    }
+    .info-article-body p:last-child {
+        margin-bottom: 0;
+    }
+    .info-article-body a,
+    .info-faq .accordion-body a {
+        color: var(--das-primary);
+        font-weight: 500;
+        word-break: break-word;
+    }
+    .info-subtitle {
+        margin: 0.7rem 0 0.3rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--das-text, var(--bs-body-color));
+    }
+    .info-article-body .info-subtitle:first-child,
+    .info-faq .accordion-body .info-subtitle:first-child {
+        margin-top: 0;
+    }
+    .info-list {
+        margin: 0 0 0.55rem;
+        padding-left: 1.2rem;
+    }
+    .info-list:last-child {
+        margin-bottom: 0;
+    }
+    .info-list li {
+        margin-bottom: 0.28rem;
+        padding-left: 0.1rem;
+    }
+    .info-list li:last-child {
+        margin-bottom: 0;
+    }
+    .info-list li::marker {
+        color: var(--das-primary);
+        font-weight: 700;
+    }
+    .info-routes .card {
+        border-radius: 1rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        background: var(--das-surface, var(--bs-body-bg));
+        box-shadow: var(--das-shadow-sm, none);
+    }
+    .info-faq .accordion-item {
+        margin-bottom: 0.55rem;
+        border: 1px solid var(--das-border, var(--bs-border-color-translucent));
+        border-radius: 0.95rem !important;
+        overflow: hidden;
+        background: var(--das-surface, var(--bs-body-bg));
+        box-shadow: var(--das-shadow-xs, none);
+    }
+    .info-faq .accordion-item:last-child {
+        margin-bottom: 0;
+    }
+    .info-faq .accordion-button {
+        gap: 0.65rem;
+        padding: 0.8rem 1rem;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--das-text, var(--bs-body-color));
+        background: var(--das-surface, var(--bs-body-bg));
+        box-shadow: none;
+    }
+    .info-faq .accordion-button:not(.collapsed) {
+        color: var(--das-primary);
+        background: color-mix(in srgb, var(--das-primary) 9%, var(--das-surface, var(--bs-body-bg)));
+    }
+    .info-faq .accordion-button:focus {
+        border-color: transparent;
+        box-shadow: none;
+    }
+    .info-faq .accordion-button:focus-visible {
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--das-primary) 24%, transparent);
+    }
+    .info-faq .accordion-button::after {
+        flex-shrink: 0;
+    }
+    .info-faq-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.5rem;
+        height: 1.5rem;
+        flex: 0 0 1.5rem;
+        border-radius: 50%;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--das-primary);
+        background: color-mix(in srgb, var(--das-primary) 14%, transparent);
+    }
+    .info-faq .accordion-button:not(.collapsed) .info-faq-num {
+        color: var(--das-on-primary, #ffffff);
+        background: var(--das-primary);
+    }
+    .info-faq .accordion-body {
+        padding: 0.25rem 1rem 0.95rem 3.15rem;
+        font-size: 0.86rem;
+        line-height: 1.55;
+        color: var(--das-text, var(--bs-body-color));
+    }
+    @media (max-width: 575.98px) {
+        .info-hero {
+            padding: 1.15rem;
+        }
+        .info-stats {
+            width: 100%;
+        }
+        .info-stat {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+        .info-faq .accordion-body {
+            padding-left: 1rem;
+        }
     }
 </style>
 
+<!-- Шапка раздела -->
+<div class="info-hero mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+            <div class="info-eyebrow"><i class="bi bi-life-preserver"></i>Справочник жителя общежития</div>
+            <h1 class="h2 fw-bold mb-2">Инфо и ответы на частые вопросы</h1>
+            <p class="mb-0 text-body-secondary">Студсовет, правила проживания, памятка первокурсника и маршруты до корпусов — всё в одном месте.</p>
+        </div>
+        <div class="info-stats">
+            <div class="info-stat">
+                <span class="info-stat-num">{{ council_members|length }}</span>
+                <span class="info-stat-label">в студсовете</span>
+            </div>
+            <div class="info-stat">
+                <span class="info-stat-num">{{ articles|length }}</span>
+                <span class="info-stat-label">важных статей</span>
+            </div>
+            <div class="info-stat">
+                <span class="info-stat-num">{{ faqs|length }}</span>
+                <span class="info-stat-label">ответов в FAQ</span>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Переключатель вкладок -->
-<ul class="nav nav-pills mb-4" id="infoTabs" role="tablist">
+<ul class="nav info-tabs mb-4" id="infoTabs" role="tablist">
     <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="general-tab" data-bs-toggle="pill" data-bs-target="#general-pane" type="button" role="tab">
-            <i class="bi bi-info-circle me-1"></i>Общее, Студсовет и FAQ
+        <button class="nav-link active" id="general-tab" data-bs-toggle="pill" data-bs-target="#general-pane" type="button" role="tab" aria-controls="general-pane" aria-selected="true">
+            <i class="bi bi-grid-1x2"></i>Общее и FAQ
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button class="nav-link" id="guide-tab" data-bs-toggle="pill" data-bs-target="#guide-pane" type="button" role="tab">
-            <i class="bi bi-compass me-1"></i>Гид первокурсника
+        <button class="nav-link" id="guide-tab" data-bs-toggle="pill" data-bs-target="#guide-pane" type="button" role="tab" aria-controls="guide-pane" aria-selected="false">
+            <i class="bi bi-compass"></i>Гид первокурсника
         </button>
     </li>
 </ul>
 
 <div class="tab-content" id="infoTabsContent">
     <!-- ВКЛАДКА 1: Общее, Студсовет и FAQ -->
-    <div class="tab-pane fade show active" id="general-pane" role="tabpanel">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="tab-pane fade show active" id="general-pane" role="tabpanel" aria-labelledby="general-tab">
+        <div class="info-section-head">
             <div>
-                <h4 class="mb-0">Состав студенческого совета</h4>
-                <small class="text-body-secondary">Листайте карточки, чтобы найти нужного ответственного</small>
+                <h2 class="info-section-title"><i class="bi bi-people-fill"></i>Студенческий совет</h2>
+                <div class="info-section-hint">Листайте карточки, чтобы найти нужного ответственного</div>
             </div>
             <div class="d-flex gap-1">
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollCouncil(-260)">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollCouncil(-260)" aria-label="Прокрутить влево">
                     <i class="bi bi-chevron-left"></i>
                 </button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollCouncil(260)">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="scrollCouncil(260)" aria-label="Прокрутить вправо">
                     <i class="bi bi-chevron-right"></i>
                 </button>
             </div>
@@ -65,27 +395,31 @@
 
         <div class="council-slider mb-4" id="councilSlider">
             {% for m in council_members %}
-            <div class="card shadow-sm council-card border-0">
+            <div class="card council-card">
                 {% if m.display_photo_url %}
-                    <img src="{{ m.display_photo_url }}" alt="{{ m.full_name }}" class="council-photo">
+                    <img src="{{ m.display_photo_url }}" alt="{{ m.full_name }}" class="council-photo" loading="lazy">
                 {% else %}
-                    <div class="council-photo bg-body-secondary d-flex align-items-center justify-content-center text-body-secondary">
-                        <i class="bi bi-person-circle" style="font-size: 4.5rem;"></i>
-                    </div>
+                    <div class="council-photo council-photo-empty"><i class="bi bi-person-circle"></i></div>
                 {% endif %}
                 <div class="card-body d-flex flex-column p-3">
-                    <span class="badge bg-primary align-self-start mb-2 text-wrap text-start">{{ m.role_title }}</span>
-                    <h6 class="fw-bold mb-1">{{ m.full_name }}</h6>
+                    <span class="council-role">{{ m.role_title }}</span>
+                    <h3 class="council-name">{{ m.full_name }}</h3>
                     {% if m.room_number %}
-                        <div class="small text-body-secondary mb-1"><i class="bi bi-door-open me-1"></i>{{ m.room_number }}</div>
+                        <div class="council-meta"><i class="bi bi-door-open me-1"></i>{{ m.room_number }}</div>
                     {% endif %}
                     {% if m.phone %}
-                        <div class="small text-body-secondary mb-2"><i class="bi bi-telephone me-1"></i>{{ m.phone }}</div>
+                        <div class="council-meta"><i class="bi bi-telephone me-1"></i>{{ m.phone }}</div>
                     {% endif %}
+                    {% if m.vk_url or m.tg_url %}
                     <div class="mt-auto d-flex gap-2 pt-2">
-                        {% if m.vk_url %}<a href="{{ m.vk_url }}" data-lightbox="true" class="btn btn-outline-primary btn-sm flex-fill">VK</a>{% endif %}
-                        {% if m.tg_url %}<a href="{{ m.tg_url }}" data-lightbox="true" class="btn btn-outline-info btn-sm flex-fill">TG</a>{% endif %}
+                        {% if m.vk_url %}
+                            <a href="{{ m.vk_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm flex-fill" title="VK — {{ m.full_name }}">VK</a>
+                        {% endif %}
+                        {% if m.tg_url %}
+                            <a href="{{ m.tg_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-info btn-sm flex-fill" title="Telegram — {{ m.full_name }}">TG</a>
+                        {% endif %}
                     </div>
+                    {% endif %}
                 </div>
             </div>
             {% empty %}
@@ -93,49 +427,76 @@
             {% endfor %}
         </div>
 
-        <h4 class="mb-3">Важная информация об общежитии</h4>
+        <div class="info-section-head">
+            <div>
+                <h2 class="info-section-title"><i class="bi bi-bookmark-star-fill"></i>Важная информация об общежитии</h2>
+                <div class="info-section-hint">Контакты, нужные места и правила — коротко и по делу</div>
+            </div>
+        </div>
+
         <div class="row g-3 mb-4">
             {% for art in articles %}
-            <div class="col-md-6">
-                <div class="card shadow-sm h-100">
-                    <div class="card-body">
-                        <h5 class="card-title text-primary">{{ art.title }}</h5>
-                        <div class="card-text small">{{ art.content|linebreaksbr|urlize }}</div>
+            <div class="col-lg-6">
+                <article class="info-article">
+                    <div class="info-article-head">
+                        <span class="info-article-icon"><i class="bi {{ art.title|info_icon }}"></i></span>
+                        <h3 class="info-article-title">{{ art.title }}</h3>
                     </div>
-                </div>
+                    <div class="info-article-body">{{ art.content|info_html }}</div>
+                </article>
             </div>
+            {% empty %}
+            <div class="col-12">{% include 'includes/_empty_state.html' with icon='bi-info-circle' title='Статьи пока не добавлены.' compact=1 %}</div>
             {% endfor %}
         </div>
 
-        <h4 class="mb-3">Правила проживания и частые вопросы (FAQ)</h4>
-        <div class="accordion shadow-sm" id="faqAccordion">
+        <div class="info-section-head">
+            <div>
+                <h2 class="info-section-title"><i class="bi bi-question-circle-fill"></i>Правила проживания и частые вопросы</h2>
+                <div class="info-section-hint">Нажмите на вопрос, чтобы раскрыть ответ</div>
+            </div>
+        </div>
+
+        <div class="accordion info-faq" id="faqAccordion">
             {% for faq in faqs %}
             <div class="accordion-item">
                 <h2 class="accordion-header">
-                    <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ faq.id }}">
-                        {{ faq.title }}
+                    <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ faq.id }}" aria-expanded="false" aria-controls="faq{{ faq.id }}">
+                        <span class="info-faq-num">{{ forloop.counter }}</span>
+                        <span>{{ faq.title }}</span>
                     </button>
                 </h2>
                 <div id="faq{{ faq.id }}" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body small">{{ faq.content|linebreaksbr|urlize }}</div>
+                    <div class="accordion-body">{{ faq.content|info_html }}</div>
                 </div>
             </div>
+            {% empty %}
+            {% include 'includes/_empty_state.html' with icon='bi-patch-question' title='Раздел FAQ пока пуст.' compact=1 %}
             {% endfor %}
         </div>
     </div>
 
     <!-- ВКЛАДКА 2: Гид первокурсника -->
-    <div class="tab-pane fade" id="guide-pane" role="tabpanel">
-        {% include "community/_routes_card.html" %}
+    <div class="tab-pane fade" id="guide-pane" role="tabpanel" aria-labelledby="guide-tab">
+        <div class="info-routes">{% include "community/_routes_card.html" %}</div>
+
+        <div class="info-section-head">
+            <div>
+                <h2 class="info-section-title"><i class="bi bi-compass-fill"></i>Памятка первокурсника</h2>
+                <div class="info-section-hint">Что взять, как устроиться и с чего начать — по шагам</div>
+            </div>
+        </div>
+
         <div class="row g-3">
             {% for item in guide_articles %}
-            <div class="col-md-6">
-                <div class="card shadow-sm h-100">
-                    <div class="card-body">
-                        <h5 class="card-title text-primary">{{ item.title }}</h5>
-                        <div class="card-text small">{{ item.content|linebreaksbr|urlize }}</div>
+            <div class="col-lg-6">
+                <article class="info-article">
+                    <div class="info-article-head">
+                        <span class="info-article-icon"><i class="bi {{ item.title|info_icon }}"></i></span>
+                        <h3 class="info-article-title">{{ item.title }}</h3>
                     </div>
-                </div>
+                    <div class="info-article-body">{{ item.content|info_html }}</div>
+                </article>
             </div>
             {% empty %}
             <div class="col-12">{% include 'includes/_empty_state.html' with icon='bi-journal-text' title='Раздел «Гид первокурсника» пока пуст.' compact=1 %}</div>

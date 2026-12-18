@@ -2,6 +2,9 @@
 {% block title %}Сообщения и уведомления{% endblock %}
 
 {% block content %}
+<style>
+    #broadcastUserSelect option[hidden] { display: none; }
+</style>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <ul class="nav nav-pills">
         <li class="nav-item">
@@ -62,12 +65,26 @@
                     </div>
 
                     <div class="mb-2 d-none" id="userBox">
-                        <label class="form-label small">Получатель</label>
-                        <select name="user_id" class="form-select form-select-sm">
+                        <label class="form-label small" for="broadcastUserSearch">Получатель</label>
+                        <input
+                            type="search"
+                            id="broadcastUserSearch"
+                            class="form-control form-control-sm mb-1"
+                            placeholder="Поиск: ФИО, роль, комната, группа..."
+                            autocomplete="off"
+                            oninput="filterRecipientUsers()"
+                            onkeydown="if (event.key === 'Enter') event.preventDefault();"
+                        >
+                        <select name="user_id" id="broadcastUserSelect" class="form-select form-select-sm">
+                            <option value="">— Выберите получателя —</option>
                             {% for u in all_users %}
-                                <option value="{{ u.id }}">{{ u.full_name }} ({{ u.get_role_display }})</option>
+                                <option
+                                    value="{{ u.id }}"
+                                    data-search="{{ u.full_name|lower }} {{ u.username|lower }} {{ u.get_role_display|lower }}{% if u.student_profile and u.student_profile.room %} комн. {{ u.student_profile.room.number|lower }} комната {{ u.student_profile.room.number|lower }}{% endif %}{% if u.student_profile and u.student_profile.group_number %} группа {{ u.student_profile.group_number|lower }}{% endif %}"
+                                >{{ u.full_name }} ({{ u.get_role_display }}{% if u.student_profile and u.student_profile.room %}, комн. {{ u.student_profile.room.number }}{% endif %})</option>
                             {% endfor %}
                         </select>
+                        <div id="broadcastNoUsers" class="form-text text-danger d-none">Никого не найдено — попробуйте изменить запрос.</div>
                     </div>
 
                     <div class="mb-2">
@@ -137,6 +154,25 @@
         const val = document.getElementById("targetSelect").value;
         document.getElementById("sectorBox").classList.toggle("d-none", val !== "sector");
         document.getElementById("userBox").classList.toggle("d-none", val !== "user");
+    }
+    function filterRecipientUsers() {
+        const input = document.getElementById("broadcastUserSearch");
+        const select = document.getElementById("broadcastUserSelect");
+        const noUsers = document.getElementById("broadcastNoUsers");
+        if (!input || !select) return;
+        const q = input.value.trim().toLowerCase();
+        const options = select.querySelectorAll("option[data-search]");
+        let visible = 0;
+        options.forEach((option) => {
+            const match = !q || (option.dataset.search || "").includes(q);
+            option.hidden = !match;
+            option.disabled = !match;
+            if (match) visible++;
+        });
+        if (select.selectedOptions.length && select.selectedOptions[0].disabled) {
+            select.value = "";
+        }
+        if (noUsers) noUsers.classList.toggle("d-none", visible > 0);
     }
     function fillTemplate(cat, title, text) {
         document.getElementById("catSelect").value = cat;

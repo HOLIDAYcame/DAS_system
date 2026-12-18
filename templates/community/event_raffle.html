@@ -5,15 +5,110 @@
 <style>
     .print-only { display: none; }
     @media print {
-        nav, .d-print-none { display: none !important; }
+        @page { size: A4 landscape; margin: 6mm; }
+        nav, .d-print-none, .mobile-bottom-nav, .pwa-install-banner { display: none !important; }
         .print-only { display: block !important; }
-        body, .card { background: #fff !important; color: #000 !important; box-shadow: none !important; border: none !important; }
-        table, th, td { border: 1px solid #000 !important; color: #000 !important; background: #fff !important; }
+        html, body { background: #fff !important; color: #000 !important; }
+        body { margin: 0 !important; padding: 0 !important; }
+        .container {
+            max-width: 100% !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        .card {
+            background: #fff !important;
+            color: #000 !important;
+            box-shadow: none !important;
+            border: none !important;
+            margin: 0 !important;
+        }
+        .raffle-print-header {
+            margin-bottom: 3mm !important;
+            font-size: 9pt;
+        }
+        .raffle-print-header .text-center {
+            margin-bottom: 2mm !important;
+        }
+        .raffle-print-header h4 {
+            font-size: 13pt !important;
+            margin: 1.5mm 0 1mm !important;
+        }
+        .raffle-summary {
+            margin-bottom: 2.5mm !important;
+        }
+        .raffle-summary .card-header {
+            padding: 0.5mm 0 !important;
+            border: none !important;
+            font-size: 8pt !important;
+        }
+        .raffle-summary .card-body {
+            padding: 0 !important;
+            font-size: 8pt !important;
+        }
+        .raffle-summary .badge {
+            border: 1px solid #000 !important;
+            background: #fff !important;
+            color: #000 !important;
+            font-size: 8pt !important;
+            padding: 0.5mm 1mm !important;
+        }
+        .raffle-card .table-responsive {
+            overflow: visible !important;
+        }
+        .raffle-table {
+            width: 100% !important;
+            table-layout: fixed;
+            border-collapse: collapse;
+            margin: 0 !important;
+            font-size: 8pt !important;
+            line-height: 1.2 !important;
+        }
+        .raffle-table thead {
+            display: table-header-group;
+        }
+        .raffle-table th,
+        .raffle-table td {
+            border: 1px solid #000 !important;
+            color: #000 !important;
+            background: #fff !important;
+            padding: 1.2mm 1mm !important;
+            text-align: left;
+            vertical-align: middle !important;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+        .raffle-table th:nth-child(1),
+        .raffle-table td:nth-child(1) { width: 4%; text-align: center; }
+        .raffle-table th:nth-child(2), .raffle-table td:nth-child(2) { width: 22%; }
+        .raffle-table th:nth-child(3), .raffle-table td:nth-child(3) { width: 12%; }
+        .raffle-table th:nth-child(4), .raffle-table td:nth-child(4) { width: 14%; }
+        .raffle-table th:nth-child(5), .raffle-table td:nth-child(5) { width: 20%; }
+        .raffle-table th:nth-child(6), .raffle-table td:nth-child(6) { width: 7%; text-align: center; }
+        .raffle-table th:nth-child(7), .raffle-table td:nth-child(7) { width: 21%; }
+        .raffle-table tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        /* В таблице print-only — это ячейки, а не блоки: display: table-cell обязателен */
+        .raffle-table .print-only {
+            display: table-cell !important;
+        }
+        .raffle-table .badge {
+            background: #fff !important;
+            color: #000 !important;
+            border: 1px solid #000 !important;
+            font-weight: 600;
+        }
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
     }
 </style>
 
 <!-- Шапка ведомости (только для печати в Профком) -->
-<div class="print-only mb-4">
+<div class="print-only mb-4 raffle-print-header">
     <div class="text-center mb-3">
         <div class="small">{{ dorm_settings.university_name|default:"ФГБОУ ВО «КНИТУ»" }} · {{ dorm_settings.dorm_name|default:"ДАС № 2" }}</div>
         <h4 class="fw-bold mt-2 mb-1">ВЕДОМОСТЬ ВЫДАЧИ ПРИЗОВ И РАЗДАТОЧНОГО МАТЕРИАЛА</h4>
@@ -147,7 +242,7 @@
 
 <!-- Сводка выданной раздатки (для Профкома) -->
 {% if merch_summary %}
-<div class="card shadow-sm mb-3">
+<div class="card shadow-sm mb-3 raffle-summary">
     <div class="card-header py-2 fw-semibold small">Итого выдано раздатки по позициям (для Профкома)</div>
     <div class="card-body py-2">
         <div class="d-flex flex-wrap gap-2">
@@ -162,8 +257,8 @@
 {% endif %}
 
 <!-- Полная ведомость победителей -->
-<div class="card shadow-sm">
-    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+<div class="card shadow-sm raffle-card">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center d-print-none">
         <span class="fw-semibold small">Ведомость награждённых (<span id="winnersCount">{{ winners|length }}</span>)</span>
         {% if winners %}
         <form method="post" class="m-0 d-print-none">
@@ -174,7 +269,7 @@
         {% endif %}
     </div>
     <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0 small">
+        <table class="table table-sm table-hover align-middle mb-0 small raffle-table">
             <thead class="table-light">
                 <tr>
                     <th style="width: 40px;">№</th>
